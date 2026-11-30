@@ -12,9 +12,9 @@ _ERROR_PREFIX = "[ParametricCIResult] Error"
 _WARNING_PREFIX = "[ParametricCIResult] Warning"
 
 # What the half-width was built from. Only 'null' exists today: the variance of
-# the coefficient under H0, which is what the published formulas give. An
-# unconstrained variance -- estimated at the observed value rather than at zero
-# -- is the natural next entry, and is not implemented.
+# the coefficient under H0. Fleiss, Cohen & Everitt (1969) also give a non-null
+# variance for Cohen's kappa (Eqs. 8 and 13), which is not implemented; Fleiss,
+# Nee & Landis (1979) give none for Fleiss' kappa.
 _VALID_VARIANCE_SOURCES = ("null",)
 
 
@@ -34,22 +34,16 @@ class ParametricCIResult(CIResult):
     That is the right quantity for a hypothesis test, which asks how far from
     zero an estimate is in units of its spread under zero. It is a mismatched
     quantity for a confidence interval, which should use the spread of the
-    estimator at the value actually observed. An estimate far from zero has a
-    different variance than it would have at zero, and I do not know by how
-    much.
+    estimator at the value actually observed. An estimate far from zero can
+    have a different variance than it would have at zero, and I do not know
+    by how much. Fleiss, Cohen & Everitt (1969, p. 324) give the null variance
+    for testing and a separate variance for confidence limits; Fleiss, Nee &
+    Landis (1979, p. 974) give theirs as valid when the null hypothesis is
+    true.
 
-    The package keeps me as an option to reproduce published analyses that
-    build an interval from the null variance, for coefficients such as
-    Fleiss' kappa. I am the wrong object for reporting the precision
-    of an estimate, and a bootstrap interval is what that calls for.
-
-    **How far off is it?** Against percentile bootstrap intervals on this
-    package's datasets, my width runs from about 60% too narrow (Fleiss'
-    kappa on SR1 prelim) to more than twice as wide (quadratic-weighted
-    Cohen's kappa on Gwet cont3x3). The direction depends on the data, not
-    only on the coefficient: Fleiss' kappa is too narrow on most datasets and
-    too wide on Gwet cont3x3. So there is no correction factor to apply and
-    no safe direction to assume.
+    I exist so that an interval built from a published null variance can be
+    reproduced or compared against. I am the wrong object for reporting the
+    precision of an estimate, and a bootstrap interval is what that calls for.
 
     I warn once when I am built, and my printout carries the caveat. The
     config warns earlier, when parametric_null is chosen. There is one of me
@@ -90,7 +84,7 @@ class ParametricCIResult(CIResult):
     def __post_init__(self) -> None:
         """Validate my attributes after construction, before I freeze."""
 
-        # Parent validates and populates lower, upper, and alpha attributes
+        # Parent validates the bounds, alpha and both methods
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -113,11 +107,8 @@ class ParametricCIResult(CIResult):
             warnings.warn(
                 f"{_WARNING_PREFIX}: this interval is centred on your "
                 f"estimate but scaled as though that estimate were zero -- "
-                f"its width comes from the variance under H0: kappa = 0. "
-                f"Measured against percentile bootstrap intervals on this "
-                f"package's datasets, that width runs from about 60% too "
-                f"narrow to more than twice as wide, and the direction "
-                f"depends on the data. Treat it as a reproduction of "
+                f"its width comes from the variance under H0: coefficient "
+                f"= 0. Treat it as a reproduction of "
                 f"the published formula, not as this estimate's uncertainty.",
                 UserWarning,
                 stacklevel=5,
@@ -133,7 +124,7 @@ class ParametricCIResult(CIResult):
         documentation, because the number is what gets copied into a table:
 
             [0.401, 0.639] (95% CI, null variance of Fleiss, Nee & Landis
-                            (1979), Eq. 12 -- width assumes kappa = 0,
+                            (1979), Eq. 12 -- width assumes coefficient = 0,
                             reproduction only)
 
         I stay on one line. Whoever holds me prints me inside their own
@@ -147,7 +138,7 @@ class ParametricCIResult(CIResult):
         )
         caveat = (
             f"null variance of {self.variance_reference} -- width assumes "
-            f"kappa = 0, reproduction only"
+            f"coefficient = 0, reproduction only"
             if self.variance_source == "null"
             else f"{self.variance_source} variance of {self.variance_reference}"
         )

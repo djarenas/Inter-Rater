@@ -1223,7 +1223,7 @@ class TestParametricNullDisclosure:
         assert "[ParametricCIResult] Warning" in sources
 
     def test_the_two_messages_say_different_things(self):
-        """One points at the knob, the other at the magnitude.
+        """One points at the knob, the other at what the width means.
 
         Two identical warnings for one call is how people learn to filter
         warnings, which would cost us both.
@@ -1239,9 +1239,10 @@ class TestParametricNullDisclosure:
         assert config_msg != interval_msg
         # The config names the alternatives; the interval does not.
         assert "percentile" in config_msg and "bca" in config_msg
-        # The interval names the magnitude; the config does not.
-        assert "%" in interval_msg
-        assert "%" not in config_msg
+        assert "percentile" not in interval_msg
+        # The interval says what its width is scaled as; the config does not.
+        assert "scaled as though" in interval_msg
+        assert "scaled as though" not in config_msg
 
     def test_interval_says_so_when_printed(self):
         """Channel three: visible to anyone who prints the result.
@@ -1256,7 +1257,7 @@ class TestParametricNullDisclosure:
 
         rendered = str(result)
         assert "null variance" in rendered
-        assert "kappa = 0" in rendered
+        assert "coefficient = 0" in rendered
         assert "reproduction only" in rendered
 
     def test_direct_construction_warns_too(self):

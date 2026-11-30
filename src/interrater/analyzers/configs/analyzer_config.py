@@ -216,16 +216,16 @@ class AnalyzerConfig:
         appears, because this is the moment the choice was made and the
         moment the caller still knows which parameter to change. The interval
         warns again when it is built, in different words: by then the useful
-        thing to say is how far off the width is, not where the knob lives.
+        thing to say is what the width is scaled as, not where the knob lives.
         """
         import warnings
 
         warnings.warn(
             f"{_WARNING_PREFIX}: ci_method='parametric_null' builds the "
-            f"interval from the variance under H0: kappa = 0, which is the "
-            f"right variance for a hypothesis test and the wrong one for an "
-            f"interval around a non-zero estimate. It is here to reproduce "
-            f"or compare against published analyses that used this formula. "
+            f"interval from the variance under H0: coefficient = 0, which is "
+            f"the right variance for a hypothesis test and the wrong one for an "
+            f"interval around a non-zero estimate. It is here so that such an "
+            f"interval can be reproduced or compared against. "
             f"For reporting uncertainty, set ci_method='percentile' or "
             f"'bca'.",
             UserWarning,

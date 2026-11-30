@@ -18,18 +18,19 @@ class CIResult(ABC):
 
     I hold what every interval has whatever produced it: two bounds, the
     level they were taken at, the method asked for and the method that ran.
-    How that method works -- resampling, a variance formula, something later
-    -- belongs to my subclasses, and so does the account of what could go wrong on the way.
+    How that method works (resampling, a variance formula, something later)
+    belongs to my subclasses, as does the account of what could go wrong on
+    the way.
 
     I carry alpha because an interval without its level is ambiguous, and
     because the thing holding me should not have to consult a config to
     print me.
 
-    **I may have no bounds.** When whatever was meant to compute them could
-    not run, both are NaN and :attr:`is_defined` is False. That is an outcome
-    rather than an error: the point estimate an interval accompanies is
-    usually perfectly well defined even when the interval is not, so refusing
-    to exist would destroy the useful half of the answer.
+    **I may have no bounds.** When something tried to compute bounds but could
+    not run, both bounds are populated as NaN and :attr:`is_defined` is False.
+    That is an outcome rather than an error. It is possible that the point
+    estimate an interval accompanies is well defined even when the interval is
+    not; therefore, my refusing to exist would destroy useful information.
 
     I do not check my bounds against the point estimate. A
     strongly bias-corrected interval can sit entirely to one side of it,

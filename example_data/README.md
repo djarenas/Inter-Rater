@@ -126,8 +126,8 @@ reviewers.
 | V1 published | 0.62 | [0.55, 0.69] | 0.14 | |
 | V2 parametric null | — | — | — | not computed: needs the same number of raters per subject (here 2–3) |
 | V2 bootstrap | 0.619 | [0.553, 0.680] | 0.127 | BCa bootstrap |
-| Gwet AC1 | 0.926 | [0.911, 0.939] | 0.028 | BCa bootstrap, Gwet (2014) formula for missing ratings |
-| Brennan-Prediger | 0.898 | [0.879, 0.916] | 0.037 | BCa bootstrap, Gwet (2014) formula for missing ratings |
+| Gwet AC1 | 0.926 | [0.911, 0.939] | 0.028 | BCa bootstrap, Gwet (2016) formula for missing ratings |
+| Brennan-Prediger | 0.898 | [0.879, 0.916] | 0.037 | BCa bootstrap, Gwet (2016) formula for missing ratings |
 | Krippendorff's alpha | 0.618 | [0.553, 0.679] | 0.126 | BCa bootstrap, exact formula (unbalanced data) |
 
 - The data is unbalanced (1,614 subjects rated twice, 3 rated three
@@ -162,8 +162,8 @@ assessments performed by free health clinics (Arenas et al. 2019a).
 | V1 published | 0.42 | [0.34, 0.52] | 0.18 | |
 | V2 parametric null | — | — | — | not computed: needs the same number of raters per subject (here 2–4) |
 | V2 bootstrap | 0.431 | [0.282, 0.607] | 0.325 | BCa bootstrap |
-| Gwet AC1 | 0.782 | [0.694, 0.849] | 0.155 | BCa bootstrap, Gwet (2014) formula for missing ratings |
-| Brennan-Prediger | 0.725 | [0.623, 0.802] | 0.179 | BCa bootstrap, Gwet (2014) formula for missing ratings |
+| Gwet AC1 | 0.782 | [0.694, 0.849] | 0.155 | BCa bootstrap, Gwet (2016) formula for missing ratings |
+| Brennan-Prediger | 0.725 | [0.623, 0.802] | 0.179 | BCa bootstrap, Gwet (2016) formula for missing ratings |
 
 - With 80% of ratings "exclude", Fleiss' κ (0.431) is far below B-P (0.725)
   and AC1 (0.782).
@@ -344,9 +344,9 @@ Synthetic dataset for testing 2-rater agreement coefficients.
 
 ---
 
-## Gwet Handbook Data
+## Gwet Example Data
 
-Source: Gwet, K. L. (2014). *Handbook of Inter-Rater Reliability* (4th ed.). Advanced Analytics, LLC.
+Source: the `cont3x3abstractors` dataset of the R package irrCAC (Gwet, 2026).
 
 ### Gwet_example/gwet_cont3x3_data.csv
 
@@ -358,7 +358,7 @@ Ratings format of the cont3x3abstractors dataset.
 | Raters | 2 (Rater1, Rater2) |
 | Categories | 3: Ectopic, AIU, NIU |
 | Balance | Balanced (all subjects rated by both raters) |
-| Source table | Gwet Handbook Table 4.1 (cont3x3abstractors) |
+| Source | irrCAC dataset `cont3x3abstractors` |
 | Domain | Emergency room pregnancy classification |
 
 Expanded from the contingency table below: rater identity is real (rows are
@@ -482,3 +482,6 @@ with seed 42.
 - Gwet, K. L. (2015). *On Krippendorff's alpha coefficient* (revised
   October 5, 2015). Advanced Analytics, LLC.
   https://www.agreestat.com/papers/onkrippendorffalpha_rev10052015.pdf
+- Gwet, K. L. (2026). *irrCAC: Computing the Extent of Agreement among Raters
+  with Chance-Corrected Agreement Coefficient (CAC)*. R package version 1.4.
+  https://CRAN.R-project.org/package=irrCAC

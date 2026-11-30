@@ -44,7 +44,7 @@ including anything that qualifies its bounds. Real output examples:
 [0.481, 0.565] (95% CI, bca, n=1200, 12 failed)
 [0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
 [undefined] (95% CI, no method ran [bca requested], n=200, all 200 failed)
-[0.401, 0.639] (95% CI, null variance -- width assumes kappa = 0, reproduction only)
+[0.401, 0.639] (95% CI, null variance of Fleiss, Nee & Landis (1979), Eq. 12 -- width assumes coefficient = 0, reproduction only)
 ```
 
 Each stays on one line, because the holder prints it inside its own line.
@@ -54,8 +54,9 @@ has 999 usable draws, below the minimum, and would also print
 
 ## BootstrapCIResult
 
-- **Failed draws.** A draw fails when its coefficient is undefined (a
-  resample with a single category drives Pe to 1). Failed draws are left out
+- **Failed draws.** A draw fails when its coefficient is undefined (for
+  Cohen's, Scott's and Fleiss' kappa, for example, a resample with a single
+  category drives Pe to 1). Failed draws are left out
   of the bounds and counted in `n_failed`. There is no threshold: whether
   failures matter depends on whether failing correlates with the
   coefficient's value, which a count cannot show.
@@ -84,8 +85,10 @@ has 999 usable draws, below the minimum, and would also print
 Its half-width comes from the null variance, the spread of the coefficient
 when the true value is zero. That is right for a hypothesis test and wrong
 for an interval around a non-zero estimate, so the interval is centred on the
-estimate but scaled as if the estimate were zero. It is kept for reproducing
-published numbers and comparing with other packages.
+estimate but scaled as if the estimate were zero. It is kept so that an
+interval built from a published null variance can be reproduced or compared
+against (Fleiss, Cohen & Everitt 1969, p. 324; Fleiss, Nee & Landis 1979,
+p. 974).
 
 It warns once at construction (there is one per analysis, and only when
 someone chose `parametric_null`) and prints its caveat every time. The config
@@ -120,22 +123,6 @@ data and published values in `tests/fixtures/efron1986_lawschool_*`.
 - The paper used B = 100,000, "about 100 times more than actually
   necessary"; at 10,000 the bounds move by about .01 and z0 by about .015.
 
-**The null-variance width against the bootstrap,** on the shipped datasets
-(percentile, B = 1000, `random_state=42`):
-
-| dataset / coefficient | bootstrap width | null-variance width | |
-|---|---|---|---|
-| Fleiss 1971 / Fleiss κ | 0.2186 | 0.0955 | -56% |
-| SR1 prelim / Fleiss κ | 0.2298 | 0.0942 | -59% |
-| Gwet cont3x3 / Fleiss κ | 0.2347 | 0.2986 | +27% |
-| Gwet cont3x3 / Cohen κ | 0.2332 | 0.2979 | +28% |
-| Gwet cont3x3 / Cohen κ, quadratic weights | 0.1482 | 0.3916 | +164% |
-| Synthetic / Scott π | 0.2627 | 0.2948 | +12% |
-
-The direction depends on the data, not only on the coefficient: Fleiss' κ
-is too narrow on Fleiss 1971 and SR1 prelim and too wide on Gwet cont3x3.
-So there is no correction factor and no safe direction to assume.
-
 ## Where the minimums live
 
 `MIN_RESAMPLES_PERCENTILE` and `MIN_RESAMPLES_BCA` are defined in
@@ -145,8 +132,9 @@ reach into this package.
 
 ## Dependencies
 
-- `numpy` (finiteness checks, numeric coercion). No `scipy`; the arithmetic
-  is in `analyzers/ci_methods.py`.
+- `numpy` throughout; `scipy.stats.norm` in `bca_bootstrap_ci_result.py`.
+  The formulas live in the interval classes, and `analyzers/ci_methods.py`
+  calls them.
 
 ## References
 
@@ -154,3 +142,11 @@ reach into this package.
   Confidence Intervals, and Other Measures of Statistical Accuracy."
   *Statistical Science* 1(1): 54-77. §9 p. 72 for the resample minimums;
   eq. 8.5 for the acceleration; Example 3 p. 71 for the law school check.
+- Fleiss, J. L., Cohen, J. & Everitt, B. S. 1969. "Large Sample Standard
+  Errors of Kappa and Weighted Kappa." *Psychological Bulletin* 72(5):
+  323-327. p. 324: the null variance for testing, a separate one for
+  confidence limits.
+- Fleiss, J. L., Nee, J. C. M. & Landis, J. R. 1979. "Large Sample Variance
+  of Kappa in the Case of Different Sets of Raters." *Psychological
+  Bulletin* 86(5): 974-977. p. 974: the null variance, valid when the null
+  hypothesis is true.

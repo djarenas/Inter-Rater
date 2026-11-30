@@ -15,12 +15,21 @@ _ERROR_PREFIX = "[EmptyBootstrapCIResult] Error"
 @dataclass(frozen=True)
 class EmptyBootstrapCIResult(BootstrapCIResult):
     """
-    I am a bootstrap interval that produced nothing: every draw failed, so
-    no method could run and I have no bounds.
+    I am a bootstrap interval that produced nothing. Every draw failed;
+    therefore, no method could run and I hold no bounds.
 
-    That is an outcome rather than an error. The point estimate I would have
-    accompanied may be well defined even when no resample of it is, and I
-    still say what was asked for and how many draws failed.
+    As an object rather than a raised error, I let the outcome where no
+    method ran be handled the standard way, and I carry more than an error
+    message would. The point estimate I would have accompanied may be well
+    defined even when no resample of it is, and I still say what was asked
+    for and how many draws failed.
+
+    The permutation analyses also build me for a pair or subset with fewer
+    than two subjects. No resample of it could give a coefficient, so they
+    record every draw as failed without computing any.
+
+    I check that no method ran and that every draw failed. Neither needs the
+    draws, so I am fully checked whether or not they were kept.
 
     Attributes
     ----------

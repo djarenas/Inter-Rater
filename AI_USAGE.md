@@ -56,6 +56,13 @@ throughout. The author reviewed, edited and validated the AI-generated code
 and documentation, and checked every class. As in any software, errors may
 remain; reports are welcome (see `CONTRIBUTING.md`).
 
+This review mattered. It caught AI-written claims in docstrings and error
+messages that the cited sources do not support, AI-supplied citations to
+material that is not in the cited work, and code that did not match its
+own documentation even though every test passed. It also caught edits
+where the AI, asked for a small correction, rewrote the author's wording
+and changed what it said.
+
 ## Verification
 
 Correctness does not rest on the AI. The test suite (2,297 tests as of 2.1.0)

@@ -147,10 +147,10 @@ were enough of them.
   plain percentile and `method_used` says so.
 - **Parametric null** (`ci_method="parametric_null"`): the closed-form null
   variance (Fleiss, Nee & Landis 1979 for Fleiss' kappa; Fleiss, Cohen &
-  Everitt 1969 for Cohen's). It assumes kappa = 0, so its width is wrong for
-  a non-zero estimate, too narrow or too wide depending on the coefficient.
-  It is for reproducing published analyses. Only Cohen, Scott and Fleiss
-  have one; the other configs refuse it.
+  Everitt 1969 for Cohen's). It assumes coefficient = 0, and both papers
+  give it for testing, not for an interval around a non-zero estimate. It is
+  kept so that such an interval can be reproduced or compared against. Only
+  Cohen, Scott and Fleiss have one; the other configs refuse it.
 
 Draws whose coefficient is undefined are left out and counted (`n_failed`).
 An interval with fewer usable draws than Efron & Tibshirani's rough minimum

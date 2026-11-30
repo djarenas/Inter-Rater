@@ -38,13 +38,11 @@ class BootstrapCIResult(CIResult):
     I am an interval from a bootstrap, and a clear account of what it was
     computed from.
 
-    I am what a CI method returns and not a panel result: I hold no
-    coefficient name and no opinion about the data. Only my BCa child holds a
-    point, the one its bias correction was measured against.
-
-    I carry the number of resamples that failed. A resample commonly fails
-    when it contains only one category, which drives chance agreement to 1.
-    Those draws arrive as NaN and are excluded from my bounds.
+    I carry the number of resamples that failed. A resample fails when its
+    coefficient is undefined. For Cohen's, Scott's and Fleiss' kappa, for
+    example, a resample holding only one category has chance agreement 1, so
+    the coefficient is 0/0. Those draws arrive as NaN and are excluded from my
+    bounds.
     How much that matters depends on whether
     failing correlates with the coefficient's value, which no count can tell
     you, so I report the count and leave the judgement to whoever holds me.
@@ -57,14 +55,15 @@ class BootstrapCIResult(CIResult):
     I also say when my bounds rest on fewer usable draws than my method is
     normally given -- 1000 for BCa, 250 for percentile, from Efron &
     Tibshirani (1986) section 9. I compare against the usable count rather
-    than the requested one, because 1000 draws with 900 failures leaves 100,
-    and 100 is what the quantiles were taken over. This is disclosure, not a
-    verdict.
+    than the requested one (e.g. 1000 draws with 900 failures leaves 100).
 
     I hold the draws themselves, and check them against my counts: one draw
-    per resample, and as many non-finite draws as I counted failed. Each of
-    my children checks its own bounds against the draws: Percentile,
-    BCA and Empty.
+    per resample, and as many non-finite draws as I counted failed.
+    Percentile and BCa recompute their bounds from the draws when the draws
+    were kept; Empty checks that every draw failed.
+
+    I hold no coefficient name and no opinion about the data. Only my BCa
+    child holds a point, the one its bias correction was measured against.
 
     Attributes
     ----------
@@ -98,8 +97,11 @@ class BootstrapCIResult(CIResult):
     # Populated at this level
     n_resamples:     int
     n_failed:        int
-    # Left out of equality and repr: an array has no single truth value,
-    # and a thousand numbers do not belong in a one-line repr
+    # Despite the "=", this is not a default value: draws must still be passed.
+    # In a dataclass, "= field(...)" attaches settings to an attribute. These
+    # two leave draws out of the == and repr methods that dataclass writes
+    # automatically: arrays compared with == give many True/False values, not
+    # one, and 1000 draws would flood the print.
     draws:           np.ndarray | NotComputed = field(compare=False, repr=False)
 
     # Constructor ------------------------------------------------------------ #
@@ -114,7 +116,7 @@ class BootstrapCIResult(CIResult):
         is a real concern, but is not one of mine. I hold the counts, so
         whoever holds or prints me can weigh them.
         """
-        # Parent validates and populates lower, upper, and alpha attributes
+        # Parent validates the bounds, alpha and both methods
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -191,8 +193,9 @@ class BootstrapCIResult(CIResult):
         Mean and bootstrap standard error of my usable draws.
 
         The standard error divides by B - 1, B being my usable draws (Efron
-        & Tibshirani 1986, eq. 2.4). The mean is None with no usable draw; the standard error is
-        None with fewer than two. Raises when my draws were not kept.
+        & Tibshirani 1986, eq. 2.4). The mean is None with no usable draw;
+        the standard error is None with fewer than two. Raises when my draws
+        were not kept.
         """
         if isinstance(self.draws, NotComputed):
             raise ValueError(

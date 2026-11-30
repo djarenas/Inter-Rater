@@ -23,11 +23,13 @@ class PercentileBootstrapCIResult(BootstrapCIResult):
 
     I am also what BCa returns when it cannot apply its corrections: then
     method_intended is 'bca', method_used is 'percentile', and my bounds are
-    still plain quantiles, with the bias correction dropped too.
+    plain quantiles: the bias correction is dropped as well as the
+    acceleration.
 
     When my draws are kept, I recompute my bounds from them and refuse to be
-    built if they differ. When they were not kept, I was checked when I was
-    first built, before they were dropped.
+    built if they differ. When they were not kept, I cannot check my bounds.
+    The package always builds me with my draws and drops them afterwards, so
+    the intervals it builds were checked once.
 
     Attributes
     ----------

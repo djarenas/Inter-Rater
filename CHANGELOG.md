@@ -142,6 +142,13 @@ versioning follows [semver](https://semver.org/).
   `method_used=None` when the formula gave no bounds. A `PointEstimateResult`
   is refused when its `ci_method` is not its interval's `method_intended`.
 
+- The `parametric_null` warnings no longer quote widths measured on this
+  package's own datasets, and a `ParametricCIResult` prints "width assumes
+  coefficient = 0" instead of "kappa = 0", since Scott's pi uses it too.
+  The null variance is now cited to the papers that give it for testing:
+  Fleiss, Cohen & Everitt (1969, p. 324) and Fleiss, Nee & Landis (1979,
+  p. 974).
+
 - A `PointEstimateResult` must have a confidence interval:
   `confidence_interval=None` is refused. The analyzers always compute one.
 

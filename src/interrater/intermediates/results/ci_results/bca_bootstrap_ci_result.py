@@ -26,8 +26,9 @@ class BCABootstrapCIResult(BootstrapCIResult):
     is measured against, and the leave-one-subject-out estimates a is read
     from. With those and my draws I recompute a, z0 and my bounds, and refuse
     to be built if any of them differs. When my draws or jackknife estimates
-    were not kept, I was checked when I was first built, before they were
-    dropped.
+    were not kept, I cannot check what depends on them. The package always
+    builds me with both and drops them afterwards, so the intervals it builds
+    were checked once.
 
     I always ran as BCa: when BCa cannot apply its corrections the interval
     is a PercentileBootstrapCIResult, and when no draw was usable it is an
@@ -62,7 +63,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
 
     # Populated at this level
     point: float
-    # Left out of equality and repr, as the draws are
+    # As with draws: not a default value; left out of == and repr
     jackknife_estimates: np.ndarray | NotComputed = field(compare=False, repr=False)
     acceleration: float
     bias_correction: float
@@ -160,10 +161,12 @@ class BCABootstrapCIResult(BootstrapCIResult):
             a = sum(d_i^3) / (6 * [sum(d_i^2)]^(3/2)),  d_i = mean(theta_(.)) - theta_(i)
 
         where ``theta_(i)`` is the coefficient recomputed with subject i left
-        out. The published formula is written in empirical influence values
-        ``U_i^0``, which differ from these ``d_i`` by a factor of (n-1); the
-        factor cancels between numerator and denominator, so the two forms
-        agree exactly.
+        out. Eq. (8.5) is written in the infinitesimal-jackknife values
+        ``U_i^0`` of eq. (10.11). This uses the delete-one jackknife values
+        ``U_i = (n-1) d_i`` of eq. (10.8) instead; the factor (n-1) cancels,
+        so a is computed from ``d_i`` directly. The two inputs differ, so a
+        does too: on Efron & Tibshirani's law school data, -0.0757 here
+        against the published -0.0817.
 
         Parameters
         ----------
