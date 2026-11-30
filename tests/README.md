@@ -1,11 +1,11 @@
 # Tests
 
-2308 tests across nine packages and two top-level files, run with `pytest tests/`.
+2322 tests across nine packages and two top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 1929 functions expand to 2308 collected tests.
+each run separately; right now 1942 functions expand to 2322 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -202,7 +202,7 @@ with their provenance and shapes, are in `example_data/README.md`.
 | README.md | Which datasets are validated against which source, and what each test asserts | -- |
 
 
-## test_visualizers/ (61 tests)
+## test_visualizers/ (75 tests)
 
 Tests for the plots, on the Agg backend. Each test reads the figure back
 (legend labels, tick labels, bar heights, captions) and checks that it states
@@ -216,6 +216,7 @@ how it looks.
 | test_plot_permutation.py | Pairwise and subset plots: the legend says the independent mean's interval ignores the correlation between combinations sharing raters, wherever it is drawn | 10 |
 | test_rater_profile_plotter.py | draw_overlap (shared counts, white diagonal outside the colouring, thin-pair label) and draw_counts (subjects per rater), built from ratings or a result | 17 |
 | test_balance_profile_plotter.py | One bar per rater count from fewest to most, built from ratings or a result | 9 |
+| test_agreement_profile_plotter.py | draw_rater_marginals (each rater's shares, by category) and draw_specific_agreement (prevalence and specific agreement, values written, n/a for an unused category); with two raters, specific agreement equals p_pos and p_neg of Byrt, Bishop & Carlin (1993, p. 428); built from ratings or a coefficient's result, a permutation result refused | 14 |
 
 
 ## test_exports.py (3 tests)

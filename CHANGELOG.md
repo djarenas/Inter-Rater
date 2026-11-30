@@ -76,6 +76,12 @@ versioning follows [semver](https://semver.org/).
 
 ### Added
 
+- `AgreementProfilePlotter`, built from `Ratings` or a coefficient's result
+  like the other profile plotters. `draw_rater_marginals()` shows each
+  rater's share in each category; `draw_specific_agreement()` shows each
+  category's prevalence and specific agreement, with the values written on
+  the bars.
+
 - Parametric results name their null variance: `HypothesisTestResult`
   gains `null_variance_source` (required for `parametric_null`) and
   `ParametricCIResult` gains `variance_reference`. Both are printed, e.g.
@@ -112,6 +118,9 @@ versioning follows [semver](https://semver.org/).
 - `ScottsAnalyzer` checked for two raters before the injection, so an
   injected rater gave Fleiss' kappa under Scott's name. It now checks
   after.
+- `NijMatrix.build_from_dataframe` cast to integers before checking, so
+  1.5 became 1 without an error. It now refuses any non-integer column with
+  a `TypeError`, including one of whole floats such as 1.0.
 
 ### Changed
 

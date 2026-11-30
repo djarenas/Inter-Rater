@@ -109,6 +109,7 @@ _LAZY_EXPORTS = {
     "plot_null_distribution": "interrater.visualizers",
     "RaterProfilePlotter": "interrater.visualizers",
     "BalanceProfilePlotter": "interrater.visualizers",
+    "AgreementProfilePlotter": "interrater.visualizers",
 }
 
 
@@ -230,4 +231,5 @@ __all__ = [
     "plot_null_distribution",
     "RaterProfilePlotter",
     "BalanceProfilePlotter",
+    "AgreementProfilePlotter",
 ]

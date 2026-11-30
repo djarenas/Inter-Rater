@@ -17,9 +17,10 @@ class PrevalenceBiasIndex:
     I hold the prevalence and bias indices of Byrt, Bishop and Carlin (1993)
     for two raters and two categories, with their orientation.
 
-    Kappa can be low while raters agree on almost every subject, when one
-    category dominates (prevalence) or when one rater says "positive" more
-    often than the other (bias). These two numbers show which.
+    At the same observed agreement, kappa falls as one category comes to
+    dominate (prevalence) and rises as one rater says "positive" more often
+    than the other (bias): Byrt, Bishop & Carlin (1993, p. 425), Eq. 1. These
+    two numbers show how much of each there is.
 
     The signs depend on which category is "positive" and which rater comes
     first, so I carry both and say them in words:
@@ -29,11 +30,16 @@ class PrevalenceBiasIndex:
       called positive and d the subjects both called negative. Above zero:
       more agreement on the positive category than on the negative one.
     - bias_index = P(rater_b says positive) - P(rater_a says positive)
-      = (b - c) / N, as in R's epiR. Above zero: rater_b says positive more
-      often.
+      = (b - c) / N (Byrt, Bishop & Carlin 1993, p. 424). Above zero:
+      rater_b says positive more often.
 
     I store the four cells and work the indices out from them, so they can
     never disagree with the counts.
+
+    References
+    ----------
+    Byrt, T., Bishop, J., & Carlin, J. B. (1993). Bias, prevalence and
+        kappa. Journal of Clinical Epidemiology, 46(5), 423--429.
 
     Attributes
     ----------

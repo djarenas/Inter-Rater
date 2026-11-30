@@ -17,6 +17,7 @@ only when a plot is first used.
 | `plot_subset_strip(result)` | a `MultiKSubsetResult` | Every subset at every size, and how the mean moves with panel size. |
 | `RaterProfilePlotter` | `Ratings`, or any result built from ratings | `draw_overlap()`: subjects shared by each pair of raters. `draw_counts()`: subjects each rater rated. |
 | `BalanceProfilePlotter` | `Ratings`, an `NijMatrix`, or any result | `draw()`: how many subjects got 1, 2, 3, ... raters. |
+| `AgreementProfilePlotter` | `Ratings`, or a coefficient's result | `draw_rater_marginals()`: each rater's share in each category. `draw_specific_agreement()`: each category's prevalence and specific agreement. |
 
 In the three permutation plots, a pair, subset or mean whose bootstrap ran
 and produced no interval (every draw failed) is drawn hollow, with a legend
@@ -25,17 +26,23 @@ bootstrapped.
 
 ## The profile plotters
 
-The two profile plotters are classes, one per profile. Each holds its profile
-and is built by the constructor that fits what you have:
+The three profile plotters are classes, one per profile. Each holds its
+profile and is built by the constructor that fits what you have:
 
 ```python
-from interrater import RaterProfilePlotter, BalanceProfilePlotter
+from interrater import (
+    AgreementProfilePlotter, BalanceProfilePlotter, RaterProfilePlotter,
+)
 
 raters = RaterProfilePlotter.build_from_ratings(ratings)
 raters.draw_overlap()      # heatmap of shared subjects
 raters.draw_counts()       # bar per rater
 
 BalanceProfilePlotter.build_from_result(result).draw()
+
+agreement = AgreementProfilePlotter.build_from_result(result)
+agreement.draw_rater_marginals()      # each rater's share in each category
+agreement.draw_specific_agreement()   # prevalence and specific agreement
 ```
 
 - **`RaterProfilePlotter`** draws the result's rater profile.
@@ -49,6 +56,23 @@ BalanceProfilePlotter.build_from_result(result).draw()
 - **`BalanceProfilePlotter`** draws the subject side. `draw()` has one bar for every count of raters from
   the fewest to the most, so a count no subject had shows as a zero bar, and
   each bar's count is written on it.
+- **`AgreementProfilePlotter`** draws the result's agreement profile. A
+  permutation result carries none, so it is built from `Ratings` or a
+  coefficient's result.
+  - `draw_rater_marginals()`: bars grouped by category, one per rater.
+    Raters who use a category at different rates show as bars of different
+    heights; for two raters and two categories, the gap on the first
+    category is Byrt, Bishop & Carlin's (1993) bias index.
+  - `draw_specific_agreement()`: two bars per category, prevalence and
+    specific agreement, with each value written on its bar. A category
+    nobody used is marked n/a. Prevalence is specific agreement's chance
+    level: under Fleiss's (1971, p. 380) null model, a pair involving a
+    category agrees on it with probability equal to its prevalence, so each
+    specific agreement is read against its prevalence, not against zero.
+    With two raters, specific agreement is the
+    proportion of positive and of negative agreement, which Byrt, Bishop &
+    Carlin (1993, p. 428) give, after Cicchetti and Feinstein, as a way to
+    resolve the paradoxes of high agreement with low kappa.
 
 The overlap heatmap is the context a pairwise or subset table needs on
 partially crossed data: a pair resting on 8 shared subjects and one resting
@@ -56,7 +80,7 @@ on 400 print the same way.
 
 ## Functions now, classes later
 
-The five result plots are functions, as in 2.0. The two profile plotters are
-classes because they take several kinds of input (ratings, counts, results)
-through named constructors. Converting the five to the same pattern is on
+The five result plots are functions, as in 2.0. The three profile plotters
+are classes because they take several kinds of input (ratings, counts,
+results) through named constructors. Converting the five to the same pattern is on
 the 2.2 list.

@@ -37,6 +37,11 @@ class AgreementProfile:
     I am computed from subjects rated at least twice. A subject rated once
     forms no pair, so it enters neither agreement nor chance.
 
+    References
+    ----------
+    Byrt, T., Bishop, J., & Carlin, J. B. (1993). Bias, prevalence and
+        kappa. Journal of Clinical Epidemiology, 46(5), 423--429.
+
     Attributes
     ----------
     category_names : tuple[str, ...]

@@ -11,7 +11,7 @@ without re-inspecting the raw arrays.
 | `BalanceProfile`    | Whether ratings are balanced, and how many ratings each subject got | Reports and visualizations need to know data shape, not just coefficient values. |
 | `RaterProfile`      | The raters: names, how many subjects each rated, and their overlap (a `RaterSharedMatrix`) | Who rated what. Needs rater identity, so it exists only for data built from ratings. |
 | `RaterSharedMatrix` | (n_raters, n_raters) symmetric matrix of shared subject counts | Overlap diagnostics: which rater pairs share enough subjects for a stable estimate. |
-| `PrevalenceBiasIndex` | Two raters, two categories: the four cells, the prevalence index and the bias index, with the positive category and rater order | Shows why kappa is low despite high agreement: a dominant category (prevalence) or one rater saying "positive" more often (bias). |
+| `PrevalenceBiasIndex` | Two raters, two categories: the four cells, the prevalence index and the bias index, with the positive category and rater order | Shows how prevalence and bias move kappa at the same observed agreement: a dominant category lowers it, one rater saying "positive" more often raises it (Byrt, Bishop & Carlin 1993). |
 
 ## AgreementProfile
 
@@ -27,7 +27,7 @@ without re-inspecting the raw arrays.
 - `prevalence_bias` -- a `PrevalenceBiasIndex` for two raters and two
   categories, otherwise `NotComputed` with the reason.
 
-Computed on the subjects every coefficient uses (rated at least twice).
+Computed on the subjects rated at least twice.
 
 It prints two labelled tables: how often each category was used (an
 "overall" row, then one row per rater under it), and how often raters agreed
@@ -35,7 +35,9 @@ on each category. On unbalanced data the overall row is the per-subject
 average the coefficients use, so it is not exactly the mean of the rater
 rows.
 
-Built with `build_from_ratings()`.
+Built with `build_from_ratings()`. Plotted by `AgreementProfilePlotter` (see
+`visualizers/README.md`): `draw_rater_marginals()` and
+`draw_specific_agreement()`.
 
 ## BalanceProfile
 
@@ -61,8 +63,8 @@ The printed tables, `to_frame()`, summaries and plots name raters through
 
 ## PrevalenceBiasIndex
 
-Byrt, Bishop and Carlin (1993), for two raters and two categories. The signs
-follow R's epiR:
+Byrt, Bishop and Carlin (1993), for two raters and two categories. The
+definitions and signs are theirs (pp. 424–425):
 
 - prevalence index = (a - d) / N: above zero, more agreement on the positive
   category than on the negative one;
@@ -90,3 +92,8 @@ and `render()` for diagnostics.
 ## Dependencies
 
 - `array_utils` (is_balanced, n_per_subject, n_per_rater, subject_count_distribution, pairwise_overlap)
+
+## References
+
+- Byrt, T., Bishop, J., & Carlin, J. B. (1993). Bias, prevalence and kappa.
+  *Journal of Clinical Epidemiology*, 46(5), 423–429.
