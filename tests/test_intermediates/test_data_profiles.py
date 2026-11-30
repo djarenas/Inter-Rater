@@ -466,6 +466,11 @@ class TestRaterProfile:
         with pytest.raises(ValueError, match=r"n_per_rater has shape \(3,\) but there are 2 raters"):
             _rater_profile(rater_names=("a", "b"))
 
+    def test_counts_must_be_integers(self):
+        """Counts of subjects are integers: 3.5 is refused, not truncated."""
+        with pytest.raises(TypeError, match="n_per_rater must hold integers"):
+            _rater_profile(n_per_rater=np.array([4.0, 4.0, 3.5]))
+
     def test_counts_within_the_subjects(self):
         per = np.array([5, 4, 3])
         with pytest.raises(ValueError, match="between 0 and the 4 subjects"):
