@@ -14,26 +14,30 @@ _KINDS = ("identity", "linear", "quadratic", "custom")
 @dataclass(frozen=True, eq=False)
 class Weights:
     """
-    I say how much credit a disagreement still earns.
+    I hold weights as a standardized object. Weight quantities tell you how
+    close some categories are to each other, and help coefficients decide
+    how much partial credit to give for disagreements.
 
-    A numpy array of size K by K. Entry (i, j) is the credit given when one
-    rater says category i and another says category j: 1.0 for the same
-    category, 0.0 for maximally different, something between for a
-    disagreement that is only partly wrong.
+    I hold the data as a numpy array of size K by K. Entry (i, j) is the
+    credit given when one rater says category i and another says category j:
+    1.0 for the same category, 0.0 for maximally different, something between
+    for a disagreement that is only partly wrong.
 
-    Unweighted agreement is not a separate idea -- it is me with an identity
-    matrix, where every disagreement costs everything. That is why nothing in
-    this package has a weighted and an unweighted code path: there is one path,
-    and identity is the default position on it.
+    Unweighted agreement needs no separate object: it is me with an identity
+    matrix, where every disagreement costs everything. The coefficient
+    functions take a shorter route when the weights are None or identity,
+    with the same result.
 
-    I only mean anything when the categories are ordered or otherwise have a
-    notion of distance. 'cat', 'dog' and 'car' can be given weights saying the
-    first two are closer, but a nominal scale with no such claim should use
-    identity and say nothing it cannot defend.
+    I depart from the identity matrix when the categories are ordered or
+    otherwise have a notion of distance. 'cat', 'dog' and 'car' can be given
+    weights saying the first two are closer. Another example would be
+    'invasive carcinoma', 'carcinoma in situ', and 'healthy'.
 
-    I remember which kind I am. A report that says a coefficient was weighted
-    should be able to say *how*, and 'quadratic' is a great deal more useful to
-    a reader than a printed matrix.
+    There are different ways to express the distance idea, here saved as
+    'kinds': identity, linear, quadratic, and custom. I remember what I am. A
+    report that says a coefficient was weighted should be able to say *how*,
+    and 'quadratic' is a great deal more useful to a reader than a printed
+    matrix.
 
     Attributes
     ----------
@@ -124,8 +128,7 @@ class Weights:
         For an ordered scale only: position is taken to be rank, so categories
         one step apart are treated as more alike than categories three steps
         apart. Penalises distance evenly, where quadratic forgives near misses.
-        Neither is more correct and the choice changes the coefficient, which
-        is why it has to be made rather than defaulted.
+        Neither is more correct, and the choice changes the coefficient.
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64)
@@ -136,9 +139,9 @@ class Weights:
         """
         Credit falls with the square of the distance between categories.
 
-        The usual choice in the medical literature. Forgives adjacent
-        disagreements much more readily than linear weighting does -- on a
-        four-point scale, neighbours keep 0.89 of their credit against 0.67.
+        Forgives adjacent disagreements much more readily than linear
+        weighting does -- on a four-point scale, neighbours keep 0.89 of their
+        credit against 0.67.
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64) ** 2
