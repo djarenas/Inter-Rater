@@ -41,10 +41,11 @@ Built with `build_from_ratings()`. Plotted by `AgreementProfilePlotter` (see
 
 ## BalanceProfile
 
-The subject side only: `is_balanced`, `n_per_subject`, `subject_counts`
-({raters: subjects}) and `raters_per_subject` (when balanced), with
-`n_subjects` and `n_raters_lower_bound` as properties. Every result carries
-one. Built with `build_from_ratings()`.
+The subject side only. Its one field is `n_per_subject`; `is_balanced`,
+`subject_counts` ({raters: subjects}), `raters_per_subject` (when
+balanced), `n_subjects` and `max_raters_per_subject` are properties worked
+out from it, so they cannot disagree. Every result carries one. Built with
+`build_from_ratings()`.
 
 Plotted by `BalanceProfilePlotter` (see `visualizers/README.md`).
 

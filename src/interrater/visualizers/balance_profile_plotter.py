@@ -11,7 +11,6 @@ from ..intermediates.data_profiles import BalanceProfile
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.estimator_parts import NijMatrix
     from ..intermediates.results import PermutationResult, PointEstimateResult
 
 _ERROR_PREFIX = "[BalanceProfilePlotter] Error"
@@ -28,9 +27,8 @@ class BalanceProfilePlotter:
     3 subjects with three would otherwise be invisible. The title says
     whether the data is balanced.
 
-    A BalanceProfile is subject-side only, so a counts matrix has one too:
-    I can be built from Ratings, an NijMatrix, or any result. How much each
-    rater rated is RaterProfilePlotter.draw_counts.
+    I can be built from Ratings or any result. How much each rater rated is
+    RaterProfilePlotter.draw_counts.
 
     Attributes
     ----------

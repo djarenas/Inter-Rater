@@ -1,11 +1,11 @@
 # Tests
 
-2322 tests across nine packages and two top-level files, run with `pytest tests/`.
+2327 tests across nine packages and two top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 1942 functions expand to 2322 collected tests.
+each run separately; right now 1945 functions expand to 2327 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -68,7 +68,7 @@ RatingsCleaner pipeline.
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
-## test_intermediates/ (702 tests)
+## test_intermediates/ (707 tests)
 
 Tests for the intermediates layer: estimator parts, data profiles, utility
 functions, and the full analysis-result hierarchy. One test file per
@@ -95,7 +95,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_estimator_parts.py | NijMatrix (construction, validation, properties, build_from_dataframe, equality, error prefix), Weights (identity/linear/quadratic/custom, validation, equality, error prefix), EstimatorInput (construction, validation, properties, subsetting, equality, error prefix) | 109 |
-| test_data_profiles.py | BalanceProfile (n_subjects/n_categories/n_raters, is_balanced, rater_counts, summary, equality, error prefix), RaterSharedMatrix (shape, values, symmetry, self-counts, equality, error prefix) | 60 |
+| test_data_profiles.py | BalanceProfile (n_per_subject validation and own copy; is_balanced, subject_counts and raters_per_subject derived from it, so they cannot be passed or disagree; max_raters_per_subject, summary, error prefix), RaterSharedMatrix (shape, values, symmetry, self-counts, equality, error prefix) | 65 |
 | test_agreement_parts.py | AgreementParts: observed and chance terms rebuild the coefficient, agreement vs disagreement kinds, validation | 19 |
 | test_agreement_profile.py | AgreementProfile: prevalence equals the p_j the chance terms use, per-category agreement, per-rater marginals | 18 |
 | test_prevalence_bias_index.py | PrevalenceBiasIndex (Byrt, Bishop and Carlin 1993): the four cells, prevalence and bias indices, positive category and rater order | 11 |

@@ -7,11 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ...array_utils import (
-    is_balanced as check_balanced,
-    n_per_subject as get_n_per_subject,
-    subject_count_distribution,
-)
+from ...array_utils import n_per_subject as get_n_per_subject
 
 if TYPE_CHECKING:
     from ...data_objects.ratings import Ratings
@@ -24,108 +20,84 @@ class BalanceProfile:
     """
     I describe whether ratings are balanced and how they are distributed.
 
-    I answer structural questions about data: Are all subjects rated the same
+    In the ratings context, balance means: Are all subjects rated the same
     number of times? If not, what's the distribution? I exist because
-    visualization and interpretation may depend on understanding the data shape,
-    and not just the coefficient value.
+    visualization and interpretation may depend on understanding the data
+    shape, and not just the coefficient value. Notice that data can be
+    incomplete (i.e. not every subject was rated by all raters, but still it
+    can be balanced).
 
-    If is_balanced is True, the data is uniform and I report it simply. If
-    False, I hold the granular distribution for diagnostics and visualization.
-
-    I describe subjects only: how many ratings each one got. That much is in
-    a counts matrix as well as in Ratings, so I am always built, from
-    either. Who the raters are, how much each one rated and who overlapped
-    with whom need rater identity, which a counts matrix does not have;
-    that is RaterProfile, built only from Ratings.
+    If is_balanced is True, raters_per_subject says how many raters every
+    subject had. If False, it is None, and subject_counts holds the
+    distribution for diagnostics and visualization. subject_counts is there
+    in either case: {2: 199} for 199 subjects rated twice.
 
     Attributes
     ----------
-    is_balanced : bool
-        Every subject was rated the same number of times.
     n_per_subject : ndarray
-        how many raters rated each subject.
+        How many raters rated each subject. My only field: everything below
+        is worked out from it, so none of it can disagree with it.
+    is_balanced : bool
+        Every subject was rated the same number of times. A property.
     subject_counts : dict[int, int]
         Distribution: {n_raters: count}. Example: {2: 1614, 3: 3} means 1614
-        subjects had 2 raters, 3 subjects had 3 raters.
+        subjects had 2 raters, 3 subjects had 3 raters. A property.
     raters_per_subject : int | None
         If is_balanced, the constant number of raters per subject. None if
-        unbalanced.
+        unbalanced. A property.
     """
 
-    is_balanced: bool
     n_per_subject: np.ndarray
-    subject_counts: dict[int, int]
-    raters_per_subject: int | None
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
-        """Validate my attributes after construction."""
-
-        # n_per_subject must be a numpy array of positive integers
-        if not isinstance(self.n_per_subject, np.ndarray):
+        """Validate n_per_subject, then keep my own int64 copy of it."""
+        values = self.n_per_subject
+        if not isinstance(values, np.ndarray):
             raise TypeError(
                 f"{_ERROR_PREFIX}: n_per_subject must be numpy array, "
-                f"got {type(self.n_per_subject).__name__}"
+                f"got {type(values).__name__}"
             )
-        if self.n_per_subject.size == 0:
+        if values.ndim != 1:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: n_per_subject must be 1-dimensional, one "
+                f"entry per subject, got shape {values.shape}"
+            )
+        if values.dtype.kind not in "iu":
+            raise TypeError(
+                f"{_ERROR_PREFIX}: n_per_subject must hold integers (counts "
+                f"of raters), got dtype {values.dtype}"
+            )
+        if values.size == 0:
             raise ValueError(f"{_ERROR_PREFIX}: n_per_subject is empty")
-        if np.any(self.n_per_subject <= 0):
+        if np.any(values <= 0):
             raise ValueError(
                 f"{_ERROR_PREFIX}: all values in n_per_subject must be > 0, "
-                f"got min {self.n_per_subject.min()}"
+                f"got min {values.min()}"
             )
-
-        # subject_counts must be a dict with positive int keys and values
-        if not isinstance(self.subject_counts, dict):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: subject_counts must be dict, "
-                f"got {type(self.subject_counts).__name__}"
-            )
-        for k, v in self.subject_counts.items():
-            if not isinstance(k, int) or k <= 0:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: subject_counts keys must be positive ints, got {k}"
-                )
-            if not isinstance(v, int) or v <= 0:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: subject_counts values must be positive ints, got {v}"
-                )
-
-        # is_balanced consistency: if balanced, raters_per_subject should match
-        if self.is_balanced:
-            if self.raters_per_subject is None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: if is_balanced=True, raters_per_subject must not be None"
-                )
-            if not isinstance(self.raters_per_subject, int) or self.raters_per_subject <= 0:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: raters_per_subject must be positive int, "
-                    f"got {self.raters_per_subject}"
-                )
-            # All n_per_subject should equal raters_per_subject
-            if not np.all(self.n_per_subject == self.raters_per_subject):
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: is_balanced=True but n_per_subject is not constant "
-                    f"(got values {np.unique(self.n_per_subject)})"
-                )
-        else:
-            # If unbalanced, raters_per_subject should be None
-            if self.raters_per_subject is not None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: if is_balanced=False, raters_per_subject must be None, "
-                    f"got {self.raters_per_subject}"
-                )
-            # subject_counts should reflect the distribution of n_per_subject
-            unique_counts, count_frequencies = np.unique(self.n_per_subject, return_counts=True)
-            observed_counts = {int(k): int(v) for k, v in zip(unique_counts, count_frequencies)}
-            if observed_counts != self.subject_counts:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: subject_counts does not match n_per_subject distribution "
-                    f"(expected {observed_counts}, got {self.subject_counts})"
-                )
+        # My own copy: a later edit to the caller's array must not reach me
+        object.__setattr__(
+            self, "n_per_subject", np.array(values, dtype=np.int64, copy=True)
+        )
 
     # Properties ------------------------------------------------------------- #
+
+    @property
+    def is_balanced(self) -> bool:
+        """Whether every subject was rated the same number of times."""
+        return bool(np.all(self.n_per_subject == self.n_per_subject[0]))
+
+    @property
+    def subject_counts(self) -> dict[int, int]:
+        """How many subjects had each number of raters: {2: 1614, 3: 3}."""
+        values, howmany = np.unique(self.n_per_subject, return_counts=True)
+        return {int(v): int(n) for v, n in zip(values, howmany)}
+
+    @property
+    def raters_per_subject(self) -> int | None:
+        """The constant number of raters per subject, or None if unbalanced."""
+        return int(self.n_per_subject[0]) if self.is_balanced else None
 
     @property
     def n_subjects(self) -> int:
@@ -133,15 +105,8 @@ class BalanceProfile:
         return len(self.n_per_subject)
 
     @property
-    def n_raters_lower_bound(self) -> int:
-        """
-        At least this many raters -- max of n_per_subject.
-
-        All a counts matrix can say about the raters: a rater who rated zero
-        subjects is invisible in the counts, so the true number is at least
-        this but may be higher. The exact number is RaterProfile.n_raters,
-        when there is rater identity.
-        """
+    def max_raters_per_subject(self) -> int:
+        """The most raters any subject had."""
         return int(self.n_per_subject.max())
 
     # Public API ------------------------------------------------------------- #
@@ -161,20 +126,7 @@ class BalanceProfile:
         BalanceProfile
             A profile describing the balance structure.
         """
-        index = ratings.category_index
-
-        is_balanced_flag = check_balanced(index)
-        n_per_subject_arr = get_n_per_subject(index)
-        subject_counts_dict = subject_count_distribution(index)
-
-        raters_per_subject = int(n_per_subject_arr[0]) if is_balanced_flag else None
-
-        return cls(
-            is_balanced=is_balanced_flag,
-            n_per_subject=n_per_subject_arr,
-            subject_counts=subject_counts_dict,
-            raters_per_subject=raters_per_subject,
-        )
+        return cls(n_per_subject=get_n_per_subject(ratings.category_index))
 
     def summary(self) -> dict:
         """
@@ -184,13 +136,13 @@ class BalanceProfile:
         -------
         dict
             Keys always include 'is_balanced', 'n_subjects',
-            'n_raters_lower_bound'. If balanced, adds 'raters_per_subject'.
+            'max_raters_per_subject'. If balanced, adds 'raters_per_subject'.
             If unbalanced, adds 'subject_counts'.
         """
         result: dict = {
             "is_balanced": self.is_balanced,
             "n_subjects": self.n_subjects,
-            "n_raters_lower_bound": self.n_raters_lower_bound,
+            "max_raters_per_subject": self.max_raters_per_subject,
         }
 
         if self.is_balanced:

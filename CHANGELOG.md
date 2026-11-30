@@ -7,6 +7,15 @@ versioning follows [semver](https://semver.org/).
 
 ### Breaking
 
+- `BalanceProfile` has one field, `n_per_subject`. `is_balanced`,
+  `subject_counts` and `raters_per_subject` are now properties worked out
+  from it, so they can no longer be passed. Before, two contradictions were
+  accepted: `is_balanced=False` on constant counts, and a balanced profile
+  with any `subject_counts`. `n_per_subject` must hold integers.
+  `n_raters_lower_bound` is renamed `max_raters_per_subject`, in the
+  property and in `summary()`: with the counts route gone it is no longer
+  a bound, just the most raters any subject had.
+
 - The default hypothesis test alternative is now `greater` (agreement above
   chance), not `two-sided`. A config that does not set `alternative` gives
   a one-sided p-value; set `alternative: two-sided` for the old behaviour.

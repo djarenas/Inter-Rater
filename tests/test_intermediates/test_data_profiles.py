@@ -52,32 +52,15 @@ def gappy_ratings():
 
 
 def _balanced_profile(**overrides):
-    """Build a valid balanced BalanceProfile, overriding specific fields.
-
-    Default: 4 subjects, every subject rated 3 times.
-    """
-    defaults = dict(
-        is_balanced=True,
-        n_per_subject=np.array([3, 3, 3, 3]),
-        subject_counts={3: 4},
-        raters_per_subject=3,
-    )
+    """A balanced BalanceProfile: 4 subjects, every subject rated 3 times."""
+    defaults = dict(n_per_subject=np.array([3, 3, 3, 3]))
     defaults.update(overrides)
     return BalanceProfile(**defaults)
 
 
 def _unbalanced_profile(**overrides):
-    """Build a valid unbalanced BalanceProfile, overriding specific fields.
-
-    Default: 4 subjects, n_per_subject = [3, 2, 4, 2].
-    subject_counts = {2: 2, 3: 1, 4: 1}.
-    """
-    defaults = dict(
-        is_balanced=False,
-        n_per_subject=np.array([3, 2, 4, 2]),
-        subject_counts={2: 2, 3: 1, 4: 1},
-        raters_per_subject=None,
-    )
+    """An unbalanced BalanceProfile: 4 subjects, rated [3, 2, 4, 2] times."""
+    defaults = dict(n_per_subject=np.array([3, 2, 4, 2]))
     defaults.update(overrides)
     return BalanceProfile(**defaults)
 
@@ -91,13 +74,13 @@ class TestBalanceProfileConstruction:
     """How BalanceProfile validates and stores its fields."""
 
     def test_balanced_valid(self):
-        """A balanced profile with consistent fields is accepted."""
+        """Constant counts give a balanced profile."""
         bp = _balanced_profile()
         assert bp.is_balanced is True
         assert bp.raters_per_subject == 3
 
     def test_unbalanced_valid(self):
-        """An unbalanced profile with consistent fields is accepted."""
+        """Varying counts give an unbalanced profile."""
         bp = _unbalanced_profile()
         assert bp.is_balanced is False
         assert bp.raters_per_subject is None
@@ -106,7 +89,14 @@ class TestBalanceProfileConstruction:
         """BalanceProfile is immutable."""
         bp = _balanced_profile()
         with pytest.raises(AttributeError):
-            bp.is_balanced = False
+            bp.n_per_subject = np.array([2, 2, 2, 2])
+
+    def test_keeps_its_own_copy(self):
+        """A later edit to the caller's array does not reach me."""
+        counts = np.array([3, 3, 3, 3])
+        bp = BalanceProfile(n_per_subject=counts)
+        counts[0] = 2
+        assert bp.is_balanced is True
 
 
 class TestBalanceProfileValidationRejects:
@@ -128,6 +118,16 @@ class TestBalanceProfileValidationRejects:
         with pytest.raises(ValueError, match="n_per_subject is empty"):
             _balanced_profile(n_per_subject=np.array([], dtype=int))
 
+    def test_n_per_subject_not_integers(self):
+        """Counts of raters are integers: 2.5 is refused, not truncated."""
+        with pytest.raises(TypeError, match="must hold integers"):
+            _balanced_profile(n_per_subject=np.array([2.5, 2.5]))
+
+    def test_n_per_subject_not_1d(self):
+        """One entry per subject."""
+        with pytest.raises(ValueError, match="1-dimensional"):
+            _balanced_profile(n_per_subject=np.array([[3, 3], [3, 3]]))
+
     def test_n_per_subject_has_zero(self):
         """Every subject must have at least one rater."""
         with pytest.raises(ValueError, match="must be > 0"):
@@ -139,28 +139,32 @@ class TestBalanceProfileValidationRejects:
             _balanced_profile(n_per_subject=np.array([3, 0, 3, 3]))
 
 
-class TestBalanceProfileConsistencyRejects:
-    """Cross-field consistency checks between balanced/unbalanced state."""
+class TestBalanceProfileDerived:
+    """
+    is_balanced, subject_counts and raters_per_subject are worked out from
+    n_per_subject, so they cannot be passed and cannot disagree with it.
+    They used to be fields, and two contradictions were accepted:
+    is_balanced=False on constant counts, and a balanced profile with any
+    subject_counts at all.
+    """
 
-    def test_balanced_missing_raters_per_subject(self):
-        """Balanced profile must have raters_per_subject."""
-        with pytest.raises(ValueError, match="raters_per_subject must not be None"):
-            _balanced_profile(raters_per_subject=None)
+    @pytest.mark.parametrize(
+        "field", ["is_balanced", "subject_counts", "raters_per_subject"]
+    )
+    def test_cannot_be_passed(self, field):
+        with pytest.raises(TypeError, match=f"unexpected keyword argument '{field}'"):
+            _balanced_profile(**{field: None})
 
-    def test_balanced_n_per_subject_not_constant(self):
-        """Balanced but n_per_subject varies -- contradiction."""
-        with pytest.raises(ValueError, match="n_per_subject is not constant"):
-            _balanced_profile(n_per_subject=np.array([3, 3, 2, 3]))
+    def test_constant_counts_are_balanced(self):
+        """The first contradiction can no longer be built."""
+        assert BalanceProfile(n_per_subject=np.array([2, 2, 2])).is_balanced is True
 
-    def test_unbalanced_raters_per_subject_not_none(self):
-        """Unbalanced must have raters_per_subject=None."""
-        with pytest.raises(ValueError, match="raters_per_subject must be None"):
-            _unbalanced_profile(raters_per_subject=3)
+    def test_subject_counts_balanced(self):
+        """The second: a balanced profile's subject_counts are its counts."""
+        assert _balanced_profile().subject_counts == {3: 4}
 
-    def test_unbalanced_subject_counts_mismatch(self):
-        """subject_counts must match n_per_subject distribution."""
-        with pytest.raises(ValueError, match="subject_counts does not match"):
-            _unbalanced_profile(subject_counts={2: 1, 3: 2, 4: 1})
+    def test_subject_counts_unbalanced(self):
+        assert _unbalanced_profile().subject_counts == {2: 2, 3: 1, 4: 1}
 
 
 class TestBalanceProfileProperties:
@@ -171,15 +175,15 @@ class TestBalanceProfileProperties:
         bp = _balanced_profile()
         assert bp.n_subjects == 4
 
-    def test_n_raters_lower_bound(self):
-        """n_raters_lower_bound is max of n_per_subject."""
+    def test_max_raters_per_subject(self):
+        """max_raters_per_subject is max of n_per_subject."""
         bp = _unbalanced_profile()
-        assert bp.n_raters_lower_bound == 4  # max of [3, 2, 4, 2]
+        assert bp.max_raters_per_subject == 4  # max of [3, 2, 4, 2]
 
-    def test_n_raters_lower_bound_balanced(self):
-        """For balanced data, lower bound equals raters_per_subject."""
+    def test_max_raters_per_subject_balanced(self):
+        """For balanced data, it equals raters_per_subject."""
         bp = _balanced_profile()
-        assert bp.n_raters_lower_bound == 3
+        assert bp.max_raters_per_subject == 3
 
 
 
@@ -192,7 +196,7 @@ class TestBalanceProfileSummary:
         s = bp.summary()
         assert s["is_balanced"] is True
         assert s["n_subjects"] == 4
-        assert s["n_raters_lower_bound"] == 3
+        assert s["max_raters_per_subject"] == 3
         assert s["raters_per_subject"] == 3
         assert "subject_counts" not in s
 
@@ -201,14 +205,14 @@ class TestBalanceProfileSummary:
         bp = _unbalanced_profile()
         s = bp.summary()
         assert s["is_balanced"] is False
-        assert s["n_raters_lower_bound"] == 4
+        assert s["max_raters_per_subject"] == 4
         assert s["subject_counts"] == {2: 2, 3: 1, 4: 1}
         assert "raters_per_subject" not in s
 
     def test_summary_has_no_rater_fields(self, balanced_nij):
         """The subject side only; who rated what is RaterProfile's."""
         s = BalanceProfile.build_from_ratings(ratings_from_counts(balanced_nij.matrix)).summary()
-        assert set(s) == {"is_balanced", "n_subjects", "n_raters_lower_bound", "raters_per_subject"}
+        assert set(s) == {"is_balanced", "n_subjects", "max_raters_per_subject", "raters_per_subject"}
 
 
 # ============================================================================ #

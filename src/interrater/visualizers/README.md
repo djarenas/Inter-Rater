@@ -16,7 +16,7 @@ only when a plot is first used.
 | `plot_subset_sorted(result)` | one `SubsetPermutationResult` (`result[k]` from a multi-k run) | Every subset of one size, sorted by value, with intervals and the mean. |
 | `plot_subset_strip(result)` | a `MultiKSubsetResult` | Every subset at every size, and how the mean moves with panel size. |
 | `RaterProfilePlotter` | `Ratings`, or any result built from ratings | `draw_overlap()`: subjects shared by each pair of raters. `draw_counts()`: subjects each rater rated. |
-| `BalanceProfilePlotter` | `Ratings`, an `NijMatrix`, or any result | `draw()`: how many subjects got 1, 2, 3, ... raters. |
+| `BalanceProfilePlotter` | `Ratings`, or any result | `draw()`: how many subjects got 1, 2, 3, ... raters. |
 | `AgreementProfilePlotter` | `Ratings`, or a coefficient's result | `draw_rater_marginals()`: each rater's share in each category. `draw_specific_agreement()`: each category's prevalence and specific agreement. |
 
 In the three permutation plots, a pair, subset or mean whose bootstrap ran
