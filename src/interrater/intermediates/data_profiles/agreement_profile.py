@@ -22,24 +22,25 @@ _TOL = 1e-9
 @dataclass(frozen=True)
 class AgreementProfile:
     """
-    I describe agreement in the data itself, before any coefficient: how
-    often each category was used, how often raters agreed on each one, how
-    each rater used the categories. In the case of two raters and two
-    categories, I also hold information on the prevalence and bias indices.
+    I describe agreement in the data itself, before any coefficient is
+    computed. I store how often each category was used, how often raters
+    agreed on each one, and how each rater used the categories. In the case of
+    two raters and two categories, I also hold information on the prevalence
+    and bias indices.
 
     This information helps a reader understand the context of agreement
-    coefficients. For example, kappa falls when one category dominates, or when raters differ in how
-    often they use a category, even if they agree on almost every subject.
+    coefficients. For example, for two raters and two categories at the same
+    observed agreement, kappa falls as one category comes to dominate and
+    rises as the raters differ in how often they use a category (Byrt, Bishop
+    & Carlin 1993, p. 425).
 
-    I am computed from the subjects every coefficient uses: those rated at
-    least twice. A subject rated once forms no pair, so it enters neither
-    agreement nor chance.
+    I am computed from subjects rated at least twice. A subject rated once
+    forms no pair, so it enters neither agreement nor chance.
 
     Attributes
     ----------
     category_names : tuple[str, ...]
-        In declared order. From a nij matrix, which carries no names, they
-        are "column 0", "column 1", ...
+        In declared order.
     n_subjects : int
         Subjects rated at least twice: the pool the coefficients use.
     n_ratings : int
@@ -145,14 +146,14 @@ class AgreementProfile:
     @classmethod
     def build_from_ratings(cls, ratings: Ratings) -> AgreementProfile:
         """Build from ratings, where each rater's answers are known."""
-        return cls.build_from_category_index(
+        return cls._build_from_category_index(
             ratings.category_index,
             tuple(ratings.semantics.categories.names),
             tuple(ratings.semantics.raters),
         )
 
     @classmethod
-    def build_from_category_index(
+    def _build_from_category_index(
         cls,
         category_index: np.ndarray,
         category_names: tuple,
@@ -241,7 +242,8 @@ class AgreementProfile:
             f"Agreement profile ({self.n_subjects:,} subjects rated at least "
             f"twice, {self.n_ratings:,} ratings)",
             "",
-            "  How often each category was used (share of ratings)",
+            "  How often each category was used (overall: averaged over "
+            "subjects; each rater: share of their ratings)",
             header,
             row("overall", [self.prevalence[c] for c in names], label_width),
         ]

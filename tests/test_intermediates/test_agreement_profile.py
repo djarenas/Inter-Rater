@@ -37,9 +37,9 @@ def _ratings(index, raters, cats=("yes", "no", "maybe")):
 
 
 def _profile(index, raters, cats=("yes", "no", "maybe")):
-    # From the array, as internal steps build it: Ratings refuses a subject
+    # From the array, through the private builder: Ratings refuses a subject
     # rated once, and these tests need one.
-    return AgreementProfile.build_from_category_index(
+    return AgreementProfile._build_from_category_index(
         np.array(index, dtype=np.int8), tuple(cats), tuple(raters)
     )
 
@@ -192,7 +192,7 @@ class TestOutputs:
     def test_printed(self):
         text = str(AgreementProfile.build_from_ratings(_ratings(BALANCED, "abc")))
         assert "5 subjects rated at least twice, 15 ratings" in text
-        assert "How often each category was used (share of ratings)" in text
+        assert "How often each category was used (overall: averaged over subjects; each rater: share of their ratings)" in text
         assert "How often raters agreed on each category" in text
         assert "Prevalence and bias: not computed (defined for two raters" in text
 
