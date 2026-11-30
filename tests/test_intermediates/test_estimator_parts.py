@@ -175,6 +175,12 @@ class TestNijMatrixDataFrame:
         with pytest.raises(TypeError, match=r"\[NijMatrix\] Error.*DataFrame"):
             NijMatrix.build_from_dataframe(np.array([[1, 0], [0, 1]]))
 
+    @pytest.mark.parametrize("values", [[[1.5, 0.5]], [[np.nan, 1.0]], [[1.0, 0.0]]])
+    def test_build_from_dataframe_refuses_non_integers(self, values):
+        """Floats are refused, not truncated: 1.5 used to become 1."""
+        with pytest.raises(TypeError, match=r"\[NijMatrix\] Error.*integers"):
+            NijMatrix.build_from_dataframe(pd.DataFrame(values))
+
     def test_to_dataframe_shape(self, balanced_nij):
         """to_dataframe returns the right shape."""
         df = balanced_nij.to_dataframe()

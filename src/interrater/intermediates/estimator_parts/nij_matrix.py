@@ -18,10 +18,10 @@ class NijMatrix:
     raters chose category j for subject i. Rater identity is discarded; only
     counts remain.
 
-    I am the sole input to group coefficients. Pairwise coefficients read
-    EstimatorInput directly and compute me on demand, which is why I exist
-    separately: group coefficients are written around me, and they need me
-    to be the thing they read.
+    Coefficients take an EstimatorInput and convert it to me
+    (``EstimatorInput.nij``) when they need counts: the group coefficients'
+    parts (Po, Pe, Do, De) and Conger's observed agreement read me. Cohen's
+    kappa never does; it reads the two rater columns directly.
 
     I allow rows with fewer than two ratings. Pairs, subsets and resampling
     draws build me from part of the data, and a subject can keep only one
@@ -60,8 +60,10 @@ class NijMatrix:
 
     def to_dataframe(self):
         """
-        Return the counts matrix as a bare pandas DataFrame. No column names, no index names -- just the raw integer counts
-        so the caller gets a clean numeric frame without metadata.
+        Return the counts matrix as a bare pandas DataFrame. No column names,
+        no index names -- just the raw integer counts, so the caller gets a
+        clean numeric frame without metadata.
+
         Returns
         -------
         pd.DataFrame
@@ -102,19 +104,20 @@ class NijMatrix:
             Shape (n_subjects, n_categories), values are counts.
             Row index: subject identifiers (for reference only).
             Column names: category labels (for reference only).
-            All values must be non-negative integers.
+            All values must be non-negative integers, held in an integer
+            dtype: a float column is refused even if its values are whole.
 
         Returns
         -------
         NijMatrix
-            Instance created from df.values (the underlying numpy array).
+            Instance created from df.to_numpy() (the underlying numpy array).
 
         Raises
         ------
         TypeError
-            If df is not a pandas DataFrame.
+            If df is not a pandas DataFrame, or does not hold integers.
         ValueError
-            If df contains non-integer or negative values.
+            If df contains negative values.
         """
         import pandas as pd
 
@@ -124,8 +127,9 @@ class NijMatrix:
                 f"got {type(df).__name__}."
             )
 
-        # Extract numpy array from DataFrame
-        matrix = df.values.astype(np.int64)
+        # Uncast, so that __post_init__ refuses non-integers rather than a
+        # cast silently truncating them (1.5 would become 1)
+        matrix = df.to_numpy()
 
         # Create and return NijMatrix (validation happens in __post_init__)
         return cls(matrix=matrix)
