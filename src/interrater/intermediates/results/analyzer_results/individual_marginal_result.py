@@ -44,33 +44,21 @@ class IndividualMarginalResult(PointEstimateResult):
     coefficients that use each rater's own category distribution rather than
     pooling marginals across all raters.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult.
-
     Individual marginal coefficients (Cohen, Conger, Light) require rater
     identity: you must know which rater gave which rating to compute
-    per-rater marginals. So my agreement profile must carry each rater's
-    marginals, one row per rater in my rater profile: they are what my
-    children's chance terms are built from, and they check their parts
-    against them.
+    per-rater marginals. My children build their chance terms from the
+    marginals in my agreement profile, one row per rater, and check their
+    parts against them. PointEstimateResult checks that those rows are my
+    rater profile's raters, in order.
 
-    I exist so that these guards are written once instead of repeated
-    on every leaf. Downstream code can also check
+    I mirror IndividualMarginalAnalyzer, which produces my children, and
+    give them _marginal_rows. Downstream code can also check
     isinstance(result, IndividualMarginalResult) to know the coefficient
     came from rater-identity-aware analysis.
 
     Attributes
     ----------
-    point : float
-        The coefficient value (inherited from PointEstimateResult).
-    confidence_interval : CIResult
-        The interval, bootstrap or parametric (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Must not be None for
-        individual marginal coefficients.
-    rater_profile : RaterProfile
-        The raters (inherited). Must be a RaterProfile, not NotComputed:
-        rater identity is always known for these coefficients.
+    (All inherited from PointEstimateResult and PanelResult; I add none.)
     """
 
     # Attribute declaration
@@ -90,26 +78,11 @@ class IndividualMarginalResult(PointEstimateResult):
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
-        """Validate individual marginal result constraints.
-
-        Enforces that the agreement profile has one row of marginals per
-        rater in the rater profile.
-        """
-        # Call parent validation (validates point, confidence_interval,
-        # balance_profile type)
+        """Validate my attributes; all my checks are my parents'."""
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
-
-        # Each rater's marginals, one row per rater
-        marginals = self.agreement_profile.rater_marginals
-        if len(marginals) != self.rater_profile.n_raters:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: agreement_profile has marginals for "
-                f"{len(marginals)} raters but rater_profile has "
-                f"{self.rater_profile.n_raters}"
-            )
 
     def _marginal_rows(self) -> np.ndarray:
         """Each rater's marginals from my profile, shape (n_raters, K)."""

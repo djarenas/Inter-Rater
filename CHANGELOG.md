@@ -16,6 +16,18 @@ versioning follows [semver](https://semver.org/).
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- `LightKappaResult.pair_parts` and `pair_kappa_max` are keyed by each
+  pair's positions in `rater_profile`, e.g. `(0, 2)`, not by rater names:
+  a result's rater names live in `rater_profile`, as for the permutation
+  results. In `summary()`, each pair gives `raters` (names) and
+  `positions` instead of `rater_a` and `rater_b`.
+
+- A result's agreement profile must name the same raters as its
+  `rater_profile`, in the same order. The agreement profile keeps its own
+  copy of the names because it prints and plots on its own; the result now
+  checks that copy. Before, only individual-marginal results checked, and
+  only the number of raters.
+
 - Every result records `random_state`, the seed the analysis was run
   with, and must be given it: an int, or None when no random draws were
   made, checked when the result is built, and in `summary()`. A result
@@ -147,6 +159,9 @@ versioning follows [semver](https://semver.org/).
   a `TypeError`, including one of whole floats such as 1.0.
 
 ### Changed
+
+- `LightKappaResult` is now an `IndividualMarginalResult`, as
+  `LightKappaAnalyzer` is an `IndividualMarginalAnalyzer`.
 
 - Printed intervals name their method as `method: percentile`, `method:
   bca` or `method: parametric null`. An interval that ran another method

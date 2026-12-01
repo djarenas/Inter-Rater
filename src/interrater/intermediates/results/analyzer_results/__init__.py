@@ -3,7 +3,7 @@
 Every class here descends from ``PointEstimateResult``, which is the shape an
 analyzer returns when it has estimated one coefficient. ``IndividualMarginalResult``
 is deliberately absent from ``__all__``: it is an internal base carrying the
-invariant that Cohen and Conger share, not a result any analyzer produces.
+base Cohen, Conger and Light share, not a result any analyzer produces.
 """
 
 from .point_estimate_result import PointEstimateResult

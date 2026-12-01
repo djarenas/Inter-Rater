@@ -198,11 +198,26 @@ class PointEstimateResult(PanelResult):
                 f"got {type(self.agreement_profile).__name__}"
             )
 
+        self._check_rater_names()
         self._check_subjects()
 
     def _accepts_weights(self) -> bool:
         """Whether my coefficient has a weighted form: my _ACCEPTS_WEIGHTS."""
         return self._ACCEPTS_WEIGHTS
+
+    def _check_rater_names(self) -> None:
+        """My agreement profile's raters are my rater profile's, in order."""
+        # rater_profile is where a result's rater names live. The agreement
+        # profile keeps its own copy because it prints and plots on its own,
+        # so here that copy is checked against the original.
+        profile_names = tuple(self.agreement_profile.rater_marginals)
+        rater_names = tuple(self.rater_profile.rater_names)
+        if profile_names != rater_names:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: the agreement profile's raters are "
+                f"{list(profile_names)}, but rater_profile's are "
+                f"{list(rater_names)}; they must be the same, in the same order"
+            )
 
     def _check_subjects(self) -> None:
         """Every subject in my data is one the coefficient used."""

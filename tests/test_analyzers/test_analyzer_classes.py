@@ -1515,9 +1515,11 @@ class TestResultsCarryTheirParts:
         result = analyzer.estimate()
         assert isinstance(result.parts, NotComputed)
         assert isinstance(result.kappa_max, NotComputed)
+        # Keyed by position in rater_profile, as permutation results are
+        assert list(result.pair_parts) == [(0, 1), (0, 2), (1, 2)]
         kappas = []
-        for n, (pair, parts) in enumerate(result.pair_parts.items()):
-            i, j = [(0, 1), (0, 2), (1, 2)][n]
+        for pair, parts in result.pair_parts.items():
+            i, j = pair
             pair_data = analyzer.estimator_input.select_raters(np.array([i, j]))
             assert parts.compute_coefficient() == pytest.approx(cohen_kappa(pair_data))
             assert parts.compute_coefficient() <= result.pair_kappa_max[pair] + 1e-12

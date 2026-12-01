@@ -105,6 +105,12 @@ def _raters(
     )
 
 
+# _PROFILE's raters: ratings_from_counts names them slot_1, slot_2, slot_3,
+# and a result's rater profile must name the same raters as its agreement
+# profile
+_PROFILE_RATERS = _raters(3, names=tuple(_PROFILE.rater_marginals))
+
+
 # The fields every point estimate carries that most tests here are not
 # about. The parts and kappa_max say they were left out; the agreement and
 # rater profiles are small real ones. Tests about these fields build their
@@ -116,7 +122,7 @@ _NOT_UNDER_TEST = dict(
     parts=NotComputed("not under test"),
     kappa_max=NotComputed("not under test"),
     agreement_profile=_PROFILE,
-    rater_profile=_raters(3),
+    rater_profile=_PROFILE_RATERS,
 )
 
 
@@ -134,7 +140,7 @@ def _fields(point: float, pe: float, weighted: bool = False) -> dict:
         ),
         kappa_max=NotComputed("no limit below 1"),
         agreement_profile=_PROFILE,
-        rater_profile=_raters(3),
+        rater_profile=_PROFILE_RATERS,
     )
 
 
@@ -173,6 +179,9 @@ _PAIR = _rater_profile([[0, 0], [1, 1], [2, 1], [1, 2]])
 # Three raters, the BALANCED_NIJ subjects with rater identity
 _PANEL = _rater_profile([[0, 0, 1], [1, 1, 1], [2, 1, 2], [0, 0, 0]])
 
+# _PANEL's raters, by name; results refer to them by position
+_PANEL_RATER_NAMES = tuple(_PANEL.rater_marginals)
+
 # As _NOT_UNDER_TEST, for the individual-marginal results, which need each
 # rater's marginals and the raters themselves: three raters
 _PANEL_NOT_UNDER_TEST = dict(_NOT_UNDER_TEST, agreement_profile=_PANEL, rater_profile=_raters(3))
@@ -198,8 +207,11 @@ def _conger(point: float) -> dict:
 
 
 def _light(point: float) -> dict:
-    """Light's kappa for _PANEL: every pair's kappa is ``point``, ceiling 1."""
-    pairs = list(itertools.combinations(_PANEL.rater_marginals, 2))
+    """Light's kappa for _PANEL: every pair's kappa is ``point``, ceiling 1.
+
+    Pairs are keyed by position in the rater profile, (0, 1), (0, 2), (1, 2).
+    """
+    pairs = list(itertools.combinations(range(3), 2))
     pair = _fields(point, 0.5)["parts"]
     return dict(
         parts=NotComputed("a mean of pairs"),
@@ -220,7 +232,7 @@ def _alpha(point: float, weighted: bool = False) -> dict:
         ),
         kappa_max=NotComputed("no limit below 1"),
         agreement_profile=_PROFILE,
-        rater_profile=_raters(3),
+        rater_profile=_PROFILE_RATERS,
     )
 
 
@@ -825,8 +837,20 @@ class TestPointEstimateResultRaterProfile:
             )
 
     def test_summary_names_the_raters(self):
-        r = PointEstimateResult(point=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=_raters(2)))
-        assert r.summary()["raters"]["rater_names"] == ["rater0", "rater1"]
+        r = PointEstimateResult(point=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+        assert r.summary()["raters"]["rater_names"] == ["slot_1", "slot_2", "slot_3"]
+
+    def test_agreement_profile_names_other_raters_refused(self):
+        """rater_profile holds the names; the agreement profile's copy must match."""
+        fields = dict(_NOT_UNDER_TEST, rater_profile=_raters(3, names=("ann", "bob", "cat")))
+        with pytest.raises(ValueError, match="the agreement profile's raters are"):
+            PointEstimateResult(point=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **fields)
+
+    def test_agreement_profile_raters_in_another_order_refused(self):
+        """Same names, another order: positions would point at the wrong raters."""
+        reordered = _raters(3, names=("slot_2", "slot_1", "slot_3"))
+        with pytest.raises(ValueError, match="in the same order"):
+            PointEstimateResult(point=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=reordered))
 
 
 class TestPointEstimateResultSummary:
@@ -3606,9 +3630,14 @@ class TestIndividualMarginalResultProfile:
     """These coefficients need each rater's marginals, one row per rater."""
 
     def test_rater_count_must_match(self):
+        """Two raters' marginals for three raters: the names check refuses it."""
         fields = dict(_NOT_UNDER_TEST, agreement_profile=_PAIR, rater_profile=_raters(3))
-        with pytest.raises(ValueError, match="marginals for 2 raters but rater_profile has 3"):
+        with pytest.raises(ValueError, match="the agreement profile's raters are"):
             IndividualMarginalResult(point=0.6, confidence_interval=_ci_around(0.6), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **fields)
+
+    def test_light_is_individual_marginal(self):
+        """Light sits under IndividualMarginalResult, as its analyzer does."""
+        assert issubclass(LightKappaResult, IndividualMarginalResult)
 
 
 # ============================================================================ #
@@ -4021,7 +4050,7 @@ class TestLightKappaResultPairs:
                 **dict(_light(0.55), rater_profile=incomplete),
             )
 
-    PAIRS = list(itertools.combinations(_PANEL.rater_marginals, 2))
+    PAIRS = list(itertools.combinations(range(3), 2))
 
     def _result(self, point=0.55, **fields):
         kwargs = dict(_light(point), **fields)
@@ -4084,9 +4113,22 @@ class TestLightKappaResultPairs:
         with pytest.raises(TypeError, match=f"{name} must be NotComputed for Light's kappa"):
             self._result(**{name: value})
 
+    def test_pairs_keyed_by_name_refused(self):
+        """A pair is keyed by its positions; the names are in rater_profile."""
+        by_name = {
+            (_PANEL_RATER_NAMES[i], _PANEL_RATER_NAMES[j]): parts
+            for (i, j), parts in _light(0.55)["pair_parts"].items()
+        }
+        with pytest.raises(ValueError, match="pair of rater positions"):
+            self._result(pair_parts=by_name)
+
     def test_summary_lists_the_pairs(self):
+        """Each pair as a permutation result gives it: names and positions."""
         d = self._result().summary()
-        assert [(e["rater_a"], e["rater_b"]) for e in d["pairs"]] == self.PAIRS
+        assert [e["positions"] for e in d["pairs"]] == [list(p) for p in self.PAIRS]
+        assert [e["raters"] for e in d["pairs"]] == [
+            [_PANEL_RATER_NAMES[i], _PANEL_RATER_NAMES[j]] for i, j in self.PAIRS
+        ]
         assert d["pairs"][0]["kappa_max"] == 1.0
         assert d["parts"]["not_computed"] == "a mean of pairs"
 
@@ -4130,7 +4172,7 @@ class TestPrintedForm:
 
     def test_light_spread_and_undefined_pairs(self):
         nan = float("nan")
-        pairs = list(itertools.combinations(_PANEL.rater_marginals, 2))
+        pairs = list(itertools.combinations(range(3), 2))
         parts = {
             pairs[0]: _fields(0.4, 0.5)["parts"],
             pairs[1]: _fields(0.6, 0.5)["parts"],

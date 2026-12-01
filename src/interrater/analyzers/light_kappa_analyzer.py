@@ -182,12 +182,12 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         Each pair's Po and Pe, from the function light_kappa is built from,
         and each pair's Cohen ceiling on the subjects the pair shares (NaN
-        where they share fewer than two). Keyed by the pair's rater names.
+        where they share fewer than two). Keyed by the pair's positions,
+        e.g. (0, 2); the names are in my rater profile.
         """
-        names = [str(r) for r in self.ratings.semantics.raters]
         pair_parts, pair_kappa_max = {}, {}
         for (i, j), (po, pe) in light_pair_parts(self.estimator_input).items():
-            key = (names[i], names[j])
+            key = (int(i), int(j))
             pair_parts[key] = AgreementParts(
                 observed=po, chance=pe, kind="agreement", weighted=False,
             )

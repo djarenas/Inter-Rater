@@ -11,7 +11,7 @@ import numpy as np
 
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
-from .point_estimate_result import PointEstimateResult
+from .individual_marginal_result import IndividualMarginalResult
 
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
@@ -35,13 +35,13 @@ KAPPA_MAX_NOT_COMPUTED = (
 
 
 @dataclass(frozen=True, kw_only=True)
-class LightKappaResult(PointEstimateResult):
+class LightKappaResult(IndividualMarginalResult):
     """
     I am Light's kappa -- the mean of all C(n_raters, 2) pairwise Cohen's
     kappas.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult.
+    I am an individual marginal coefficient: each pair's chance term is
+    built from that pair's own marginals.
 
     I am the headline number: one summary of average pairwise agreement.
     Spread and per-rater diagnostics belong to the pairwise permutation
@@ -53,11 +53,12 @@ class LightKappaResult(PointEstimateResult):
 
     I am not one Po and Pe, so my parts and kappa_max are NotComputed.
     Instead I carry each pair's: pair_parts holds every pair's Po and Pe,
-    and pair_kappa_max its Cohen ceiling, both keyed by the pair's rater
-    names. I check that they cover every pair of the raters in my agreement
-    profile, that each pair's kappa is within its ceiling, and that the mean
-    of the pair kappas (skipping undefined ones, as Light's kappa does) is
-    my point estimate.
+    and pair_kappa_max its Cohen ceiling, both keyed by the pair's
+    positions in rater_profile, e.g. (0, 2); the names are looked up there.
+    I check that they cover every pair of positions, in order, that each
+    pair's kappa is within its ceiling, and that the mean of the pair
+    kappas (skipping undefined ones, as Light's kappa does) is my point
+    estimate.
 
     At exactly two raters (n_pairs=1) I reduce to Cohen's unweighted kappa.
 
@@ -92,10 +93,11 @@ class LightKappaResult(PointEstimateResult):
         Number of rater pairs: C(n_raters, 2).
     ci_method : str
         Method used: "percentile" or "bca".
-    pair_parts : dict[tuple[str, str], AgreementParts]
-        Each pair's Po and Pe, unweighted, keyed by (rater_a, rater_b) in
-        declared order. NaN terms for a pair sharing fewer than two subjects.
-    pair_kappa_max : dict[tuple[str, str], float]
+    pair_parts : dict[tuple[int, int], AgreementParts]
+        Each pair's Po and Pe, unweighted, keyed by the pair's positions in
+        rater_profile.rater_names, e.g. (0, 2), in order. NaN terms for a
+        pair sharing fewer than two subjects.
+    pair_kappa_max : dict[tuple[int, int], float]
         Each pair's Cohen ceiling, same keys. NaN where the pair's kappa is.
     """
 
@@ -115,7 +117,8 @@ class LightKappaResult(PointEstimateResult):
     weight_matrix: list[list[float]] | None
     random_state: int | None
 
-    # Inherited from parent class PointEstimateResult
+    # Inherited from parent class PointEstimateResult (through
+    # IndividualMarginalResult)
     point: float
     confidence_interval: CIResult
     parts: NotComputed
@@ -169,8 +172,7 @@ class LightKappaResult(PointEstimateResult):
                     f"{_ERROR_PREFIX}: {name} must be NotComputed for Light's "
                     f"kappa; each pair's is in pair_{name}"
                 )
-        marginals = self.agreement_profile.rater_marginals
-        pairs = list(combinations(marginals, 2))
+        pairs = list(combinations(range(self.rater_profile.n_raters), 2))
         for name in ("pair_parts", "pair_kappa_max"):
             value = getattr(self, name)
             if not isinstance(value, dict):
@@ -181,7 +183,7 @@ class LightKappaResult(PointEstimateResult):
             if list(value) != pairs:
                 raise ValueError(
                     f"{_ERROR_PREFIX}: {name} must have one entry for each "
-                    f"pair of the raters in the agreement profile, in order: "
+                    f"pair of rater positions in rater_profile, in order: "
                     f"{pairs}, got {list(value)}"
                 )
 
@@ -259,19 +261,20 @@ class LightKappaResult(PointEstimateResult):
         dict
             Keys from parent (including balance, ci_method, weights_type,
             weight_matrix) plus 'n_pairs' and 'pairs': one dict per pair
-            with 'rater_a', 'rater_b', its parts and its 'kappa_max'.
+            with 'raters' (names), 'positions', its parts and its
+            'kappa_max', as a permutation result gives its pairs.
         """
         result = super().summary()
         result.update({
             "n_pairs": self.n_pairs,
             "pairs": [
                 {
-                    "rater_a": a,
-                    "rater_b": b,
-                    **self.pair_parts[(a, b)].summary(),
-                    "kappa_max": float(self.pair_kappa_max[(a, b)]),
+                    "raters": [self.rater_profile.rater_names[i] for i in pair],
+                    "positions": list(pair),
+                    **self.pair_parts[pair].summary(),
+                    "kappa_max": float(self.pair_kappa_max[pair]),
                 }
-                for a, b in self.pair_parts
+                for pair in self.pair_parts
             ],
         })
         return result

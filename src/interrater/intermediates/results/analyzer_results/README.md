@@ -12,7 +12,8 @@ analyzer returns when it has estimated a single coefficient. It holds:
 - `kappa_max`: the ceiling the raters' marginals allow, where that applies.
 - `balance_profile`: ratings per subject.
 - `rater_profile`: rater names, subjects rated by each, and their overlap.
-- `agreement_profile`: prevalence and per-category agreement.
+- `agreement_profile`: prevalence and per-category agreement. Its raters must
+  be `rater_profile`'s, in the same order.
 
 ```
 PointEstimateResult
@@ -21,10 +22,10 @@ PointEstimateResult
 ├── GwetsAC1Result             is_exact
 ├── BrennanPredigerResult      is_exact
 ├── KrippendorffAlphaResult    is_exact (always True)
-├── IndividualMarginalResult   (internal -- requires a RaterProfile and per-rater marginals)
-│   ├── CohenKappaResult
-│   └── CongerKappaResult
-└── LightKappaResult           n_pairs + pair_parts + pair_kappa_max
+└── IndividualMarginalResult   (internal -- coefficients built from each rater's own marginals)
+    ├── CohenKappaResult
+    ├── CongerKappaResult
+    └── LightKappaResult       n_pairs + pair_parts + pair_kappa_max
 ```
 
 Every result also has `ci_method`, `weights_type`, `weight_matrix` and
@@ -46,7 +47,7 @@ bootstrap one.
 | `KrippendorffAlphaResult`  | is_exact (always True)                           | Krippendorff's alpha. Handles unbalanced data natively -- always exact.       |
 | `CohenKappaResult`         | --                                               | Cohen's kappa for two identified raters. Weighted or unweighted.              |
 | `CongerKappaResult`        | --                                               | Conger's kappa. No weights. Rejects `parametric_null` (not available).        |
-| `LightKappaResult`         | n_pairs, pair_parts, pair_kappa_max              | Light's kappa -- mean of C(n_raters, 2) pairwise Cohen's kappas, each pair's Po, Pe and ceiling keyed by rater names. Always unweighted. |
+| `LightKappaResult`         | n_pairs, pair_parts, pair_kappa_max              | Light's kappa -- mean of C(n_raters, 2) pairwise Cohen's kappas, each pair's Po, Pe and ceiling keyed by the pair's positions in `rater_profile`. Always unweighted. |
 
 ## Why the fields differ by coefficient
 
@@ -100,10 +101,12 @@ draw counts are in the interval's own summary, under `ci`.
 
 ## `IndividualMarginalResult` is internal
 
-It validates what Cohen and Conger share: the agreement profile must carry
-one row of marginals per rater in the rater profile, which the children
-check their chance term against. It is a base, not an outcome, so
-it is deliberately absent from `__all__`.
+It groups Cohen, Conger and Light, as `IndividualMarginalAnalyzer` groups
+their analyzers, and gives them `_marginal_rows`: each rater's marginals
+from the agreement profile, which the children check their chance terms
+against. Every result checks that the agreement profile's raters are
+`rater_profile`'s, in order. It is a base, not an outcome, so it is
+deliberately absent from `__all__`.
 
 ## Dependencies
 
