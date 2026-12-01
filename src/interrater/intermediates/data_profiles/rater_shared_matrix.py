@@ -21,29 +21,28 @@ class RaterSharedMatrix:
     """
     I count, for every pair of raters, how many subjects both of them rated.
 
-    My diagonal is each rater's own total, the number of subjects that rater
-    rated at all. That makes it redundant with ``n_per_rater``, but it is the
-    natural value for the cell and it is useful to have to hand. Since no pair can
-    share more subjects than either of its members rated, the diagonal terms
-    helps with validation.
+    I hold the counts as a square numpy array, one row and one column per
+    rater. My diagonal is each rater's own total, the number of subjects that
+    rater rated at all. That repeats RaterProfile.n_per_rater, but it is
+    useful for validation: no pair can share more subjects than either of its
+    members rated.
 
-    Every question I answer is about pairs, so I never report a cell twice and
-    never report the diagonal. Pairs come back as ``(a, b, value)`` with
-    ``a < b``, so a list of them has one entry per pair rather than one per
-    ordered pair.
+    Every pair question I answer reports each pair once, as ``(a, b, value)``
+    with ``a < b``, and never the diagonal. So a list of them has one entry
+    per pair rather than one per ordered pair.
 
     I hold indices, not names. A bootstrapper resampling rows has no use for
     rater names and should not have to carry them; whoever renders me has the
-    semantics to hand and can supply them. That is also why my shape does not
-    depend on where I came from: a two-rater dataset gives me a 2x2 matrix
-    whose only pair is (0, 1), and every method behaves the same as it would
-    on twenty raters.
+    semantics to hand and can supply them.
+
+    Two raters are not a special case: they give me a 2x2 matrix whose only
+    pair is (0, 1), and every method behaves as it would on twenty.
 
     Attributes
     ----------
     shared:
-        (n_raters, n_raters) matrix, integers, symmetric. Cell (a, b) is how many
-        subjects both a and b rated.
+        (n_raters, n_raters) matrix, integers, symmetric. Cell (a, b) is how
+        many subjects both a and b rated.
 
     Examples
     --------
@@ -62,7 +61,9 @@ class RaterSharedMatrix:
     # Constructor ------------------------------------------------------------  #
 
     def __post_init__(self) -> None:
-        # My own copy, so a later edit to the caller's array cannot reach me
+        # Keep my own copy: a numpy array can be changed in place even inside
+        # a frozen dataclass, so without a copy, a later edit to the caller's
+        # array would change me too
         object.__setattr__(self, "shared", np.array(self.shared, copy=True))
         self._validate()
 
@@ -177,13 +178,11 @@ class RaterSharedMatrix:
         """
         The pair sharing the fewest subjects, as ``(a, b, shared)``.
 
-        The weakest link: whatever coefficient this pair produces is the least
-        trustworthy one in the set.
+        The pair whose coefficient rests on the fewest subjects.
 
-        Found by a single pass rather than by sorting, because the ordering of
-        everything else is not wanted here. That matters at crowdsourcing
-        scale, where sorting half a million pairs to read the first is most of
-        a second for no reason.
+        Found in a single pass, without sorting or building the list
+        sorted_pairs makes; at a thousand raters that list has half a million
+        entries.
         """
         rows, cols, values = self._upper_triangle()
         i = int(np.argmin(values))
@@ -235,7 +234,8 @@ class RaterSharedMatrix:
         header:      bool = True,
     ) -> str:
         """
-        Me, as a person would want to read me.
+        Me as text, for printing: a grid or a list of pairs, returned as a
+        string.
 
         Two views, because they answer different questions. The grid shows a
         whole row at once, which is how you notice a rater who is thin against
@@ -252,6 +252,11 @@ class RaterSharedMatrix:
 
         ``header`` names me at the top, which is right when I am printed on my
         own and redundant when a parent has already said what I am.
+
+        Returns
+        -------
+        str
+            The grid or the list of pairs, ready to print.
         """
         if style not in self._STYLES:
             raise ValueError(
