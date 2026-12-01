@@ -24,12 +24,11 @@ _TOL = 1e-9
 @dataclass(frozen=True, kw_only=True)
 class PointEstimateResult(PanelResult):
     """
-    I hold a point estimate, its confidence interval, and the bootstrap
-    distribution when the interval is a bootstrap one.
+    I hold a point estimate and its confidence interval.
 
-    I am the result for any coefficient that produces a single number: Fleiss'
-    kappa, Cohen's kappa, Conger's kappa, Gwet's AC1, Brennan-Prediger,
-    Krippendorff's alpha, etc...
+    I am the result for any coefficient that produces a single number:
+    Fleiss', Cohen's, Conger's and Light's kappa, Scott's pi, Gwet's AC1,
+    Brennan-Prediger and Krippendorff's alpha.
 
     I am immutable (frozen dataclass) because a result is a snapshot of what
     the data said at one moment and should never change.
@@ -37,13 +36,13 @@ class PointEstimateResult(PanelResult):
     I do not compute my own confidence interval. That is the analyzer's job,
     and it always computes one, so I require it. It is a CIResult (a
     BootstrapCIResult or a ParametricCIResult), which carries what is needed
-    to understand the interval. When every resample failed it is still a
-    BootstrapCIResult, with no bounds.
+    to understand the interval. When every resample failed it is an
+    EmptyBootstrapCIResult: a BootstrapCIResult with no bounds.
 
     I do not require my point estimate to fall inside my interval. A strongly
-    bias-corrected BCa interval can sit entirely to one side of it -- that is
-    correct behaviour, not a contradiction, and refusing to exist would be the
-    wrong response to it. I say so instead, three ways
+    bias-corrected BCa interval can sit entirely to one side of it, which is
+    correct behaviour, and refusing to exist would be the wrong response to
+    it. Instead, I state this in three ways
     (point_outside_interval, summary()["point_outside_interval"], and POINT
     OUTSIDE INTERVAL in my printed form), because it is also the signature of
     a degenerate bootstrap.
@@ -127,8 +126,8 @@ class PointEstimateResult(PanelResult):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        # point must be a float
-        if not isinstance(self.point, (int, float)):
+        # point must be a float (bool is a kind of int, so refuse it by name)
+        if isinstance(self.point, bool) or not isinstance(self.point, (int, float)):
             raise TypeError(
                 f"{_ERROR_PREFIX}: point must be float, got {type(self.point).__name__}"
             )
@@ -340,8 +339,9 @@ class PointEstimateResult(PanelResult):
         Returns
         -------
         dict
-            Keys: 'point' (float); 'ci' (the interval's own summary dict) plus 'ci_lower', 'ci_upper' and
-            'point_outside_interval' hoisted to the top level, since those are
+            Keys: 'point' (float); 'ci' (the interval's own summary dict)
+            plus 'ci_lower', 'ci_upper' and 'point_outside_interval' hoisted
+            to the top level, since those are
             what a reader scans for; for a bootstrap interval,
             'bootstrap_draws_mean' and 'bootstrap_se' (the mean and standard
             error of the usable draws, None when too few are usable -- the

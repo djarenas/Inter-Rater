@@ -670,6 +670,11 @@ class TestPointEstimateResultValidationRejects:
         with pytest.raises(TypeError, match="point must be float"):
             PointEstimateResult(point="0.5", confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
 
+    def test_point_bool_rejected(self):
+        """True is an int to Python, but it is not a coefficient value."""
+        with pytest.raises(TypeError, match="point must be float, got bool"):
+            PointEstimateResult(point=True, confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+
     def test_ci_tuple_rejected(self):
         """A bare pair of floats is no longer an interval."""
         with pytest.raises(TypeError, match="confidence_interval must be"):
