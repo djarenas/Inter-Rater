@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from ...not_computed import NotComputed
 from ..ci_results import BootstrapCIResult
 from ..analyzer_results import result_class_for
@@ -151,7 +153,10 @@ class PairwisePermutationResult(PermutationResult):
         # --- Each pair ------------------------------------------------------- #
 
         # Validate n_pairs
-        if not isinstance(self.n_pairs, int):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.n_pairs, bool) or not isinstance(
+            self.n_pairs, (int, np.integer)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: n_pairs must be int, "
                 f"got {type(self.n_pairs).__name__}"
@@ -163,7 +168,10 @@ class PairwisePermutationResult(PermutationResult):
             )
 
         # Validate mean_over_pairs
-        if not isinstance(self.mean_over_pairs, (int, float)):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.mean_over_pairs, bool) or not isinstance(
+            self.mean_over_pairs, (int, float, np.integer, np.floating)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: mean_over_pairs must be float, "
                 f"got {type(self.mean_over_pairs).__name__}"

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from ..analyzer_results import result_class_for
 from .permutation_result import (
     INDEPENDENT_MEAN_CAVEAT,
@@ -106,7 +108,10 @@ class MultiKSubsetResult(PermutationResult):
                 f"{_ERROR_PREFIX}: ks must not be empty"
             )
         for i, k in enumerate(self.ks):
-            if not isinstance(k, int):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(k, bool) or not isinstance(
+                k, (int, np.integer)
+            ):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: ks elements must be int, "
                     f"got {type(k).__name__} at index {i}"

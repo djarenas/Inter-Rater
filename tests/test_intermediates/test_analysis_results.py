@@ -1291,6 +1291,12 @@ class TestHypothesisTestResultValidation:
         with pytest.raises(TypeError, match="n_permutations must be int"):
             _permutation_test(n_permutations=value)
 
+    @pytest.mark.parametrize("name", ["p_value", "alpha", "point", "z_statistic", "null_variance"])
+    def test_bool_refused_as_number(self, name):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match=f"{name} must be float"):
+            _parametric_test(**{name: True})
+
     def test_n_permutations_zero(self):
         with pytest.raises(ValueError, match="n_permutations must be >= 1"):
             _permutation_test(n_permutations=0)
@@ -1790,6 +1796,14 @@ class TestPairwisePermutationResultValidation:
         with pytest.raises(TypeError, match="random_state must be int or None"):
             PairwisePermutationResult(**_pairwise_kwargs(random_state="42", n_pairs=0))
 
+    @pytest.mark.parametrize("name, match", [
+        ("n_pairs", "n_pairs must be int"), ("mean_over_pairs", "mean_over_pairs must be float"),
+    ])
+    def test_bool_refused_as_number(self, name, match):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match=match):
+            PairwisePermutationResult(**_pairwise_kwargs(**{name: True}))
+
     def test_n_pairs_not_int(self):
         """Non-int n_pairs raises TypeError."""
         with pytest.raises(TypeError, match="n_pairs must be int"):
@@ -2103,6 +2117,15 @@ class TestSubsetPermutationResultValidation:
         """Parents first: a bad seed is reported before a bad subset_k."""
         with pytest.raises(TypeError, match="random_state must be int or None"):
             SubsetPermutationResult(**_subset_kwargs(random_state="42", subset_k=1))
+
+    @pytest.mark.parametrize("name, match", [
+        ("subset_k", "subset_k must be int"), ("n_subsets", "n_subsets must be int"),
+        ("mean_over_subsets", "mean_over_subsets must be float"),
+    ])
+    def test_bool_refused_as_number(self, name, match):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match=match):
+            SubsetPermutationResult(**_subset_kwargs(**{name: True}))
 
     def test_subset_k_not_int(self):
         with pytest.raises(TypeError, match="subset_k must be int"):
@@ -2442,6 +2465,11 @@ class TestMultiKSubsetResultValidation:
     def test_ks_element_not_int(self):
         with pytest.raises(TypeError, match="ks elements must be int"):
             MultiKSubsetResult(**_multi_k_kwargs(ks=[2.0, 3]))
+
+    def test_ks_element_bool_refused(self):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="ks elements must be int"):
+            MultiKSubsetResult(**_multi_k_kwargs(ks=[True, 3]))
 
     def test_ks_value_too_small(self):
         with pytest.raises(ValueError, match="ks values must be >= 2"):
@@ -3841,6 +3869,15 @@ class TestLightKappaResult:
             LightKappaResult(
                 point=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state="42", weight_matrix=None,
                 n_pairs=3.0, ci_method="bca",
+                **_light(0.55),
+            )
+
+    def test_n_pairs_bool_refused(self):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="n_pairs must be int"):
+            LightKappaResult(
+                point=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None,
+                n_pairs=True, ci_method="bca",
                 **_light(0.55),
             )
 

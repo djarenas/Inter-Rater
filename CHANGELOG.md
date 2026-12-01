@@ -180,6 +180,13 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- Several result fields accepted True or False as a number: `n_pairs`,
+  `n_subsets`, `subset_k`, multi-k's `ks`, `mean_over_pairs`,
+  `mean_over_subsets`, and a hypothesis test's `p_value`, `alpha`,
+  `point`, `z_statistic` and `null_variance`. In Python, `bool` is a
+  subclass of `int` (PEP 285), so `n_pairs=True` passed as 1. They now
+  refuse bool, as the other numeric fields already did, and accept numpy
+  numbers.
 - Comparing two `HypothesisTestResult`s with `==` raised a ValueError:
   `null_distribution` is an array, and `==` on two arrays gives an array
   of True/False values, not one. It is now left out of `==` and `repr`,

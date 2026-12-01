@@ -151,7 +151,10 @@ class HypothesisTestResult:
             )
 
         # Validate p_value
-        if not isinstance(self.p_value, (int, float)):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.p_value, bool) or not isinstance(
+            self.p_value, (int, float, np.integer, np.floating)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: p_value must be float, "
                 f"got {type(self.p_value).__name__}"
@@ -163,7 +166,10 @@ class HypothesisTestResult:
             )
 
         # Validate alpha
-        if not isinstance(self.alpha, (int, float)):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.alpha, bool) or not isinstance(
+            self.alpha, (int, float, np.integer, np.floating)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: alpha must be float, "
                 f"got {type(self.alpha).__name__}"
@@ -207,7 +213,10 @@ class HypothesisTestResult:
             )
 
         # Validate point
-        if not isinstance(self.point, (int, float)):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.point, bool) or not isinstance(
+            self.point, (int, float, np.integer, np.floating)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: point must be float, "
                 f"got {type(self.point).__name__}"
@@ -262,13 +271,19 @@ class HypothesisTestResult:
 
         # Validate the values of the fields that are set
         if self.z_statistic is not None:
-            if not isinstance(self.z_statistic, (int, float)):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(self.z_statistic, bool) or not isinstance(
+                self.z_statistic, (int, float, np.integer, np.floating)
+            ):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: z_statistic must be float, "
                     f"got {type(self.z_statistic).__name__}"
                 )
         if self.null_variance is not None:
-            if not isinstance(self.null_variance, (int, float)):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(self.null_variance, bool) or not isinstance(
+                self.null_variance, (int, float, np.integer, np.floating)
+            ):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: null_variance must be float, "
                     f"got {type(self.null_variance).__name__}"

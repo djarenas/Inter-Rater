@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from ...not_computed import NotComputed
 from ..ci_results import BootstrapCIResult
 from ..analyzer_results import result_class_for
@@ -156,7 +158,10 @@ class SubsetPermutationResult(PermutationResult):
         # --- Each subset ----------------------------------------------------- #
 
         # Validate subset_k first (needed by key validation below)
-        if not isinstance(self.subset_k, int):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.subset_k, bool) or not isinstance(
+            self.subset_k, (int, np.integer)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: subset_k must be int, "
                 f"got {type(self.subset_k).__name__}"
@@ -168,7 +173,10 @@ class SubsetPermutationResult(PermutationResult):
             )
 
         # Validate n_subsets
-        if not isinstance(self.n_subsets, int):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.n_subsets, bool) or not isinstance(
+            self.n_subsets, (int, np.integer)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: n_subsets must be int, "
                 f"got {type(self.n_subsets).__name__}"
@@ -180,7 +188,10 @@ class SubsetPermutationResult(PermutationResult):
             )
 
         # Validate mean_over_subsets
-        if not isinstance(self.mean_over_subsets, (int, float)):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.mean_over_subsets, bool) or not isinstance(
+            self.mean_over_subsets, (int, float, np.integer, np.floating)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: mean_over_subsets must be float, "
                 f"got {type(self.mean_over_subsets).__name__}"

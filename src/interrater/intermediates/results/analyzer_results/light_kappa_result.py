@@ -143,7 +143,10 @@ class LightKappaResult(IndividualMarginalResult):
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         # Validate n_pairs
-        if not isinstance(self.n_pairs, int):
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.n_pairs, bool) or not isinstance(
+            self.n_pairs, (int, np.integer)
+        ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: n_pairs must be int, "
                 f"got {type(self.n_pairs).__name__}"
