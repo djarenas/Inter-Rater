@@ -808,7 +808,7 @@ class TestPValueAgreesAcrossCoefficients:
         ht = HypothesisTestConfig(n_permutations=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(_make_ratings(3), config).hypothesis_test()
-        assert result.coefficient == key
+        assert result.coefficient_name == key
 
     @pytest.mark.parametrize("name, key", [
         ("Scotts", "scotts_pi"), ("CohenKappa", "cohen_kappa"),
@@ -824,7 +824,7 @@ class TestPValueAgreesAcrossCoefficients:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # parametric_null warns; not the subject
             result = getattr(A, f"{name}Analyzer")(_make_ratings(2), config).hypothesis_test()
-        assert result.coefficient == key
+        assert result.coefficient_name == key
 
     def test_same_two_sided_p(self):
         names = ["FleissKappa", "GwetAC1", "BrennanPrediger",
@@ -1724,7 +1724,7 @@ class TestParametricResultsNameTheirVariance:
             )
             analyzer = analyzer_cls(_three_cat_ratings(n_raters), config)
             assert analyzer.estimate().confidence_interval.variance_reference == source
-            assert analyzer.hypothesis_test().null_variance_source == source
+            assert analyzer.hypothesis_test().null_variance_reference == source
 
 
 class TestResultsCarryTheRaters:

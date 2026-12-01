@@ -104,9 +104,12 @@ def test_cap_at_one_is_stated():
     """Both tails hold 7 of 9 shuffles: 2 x 8/10 is capped at 1."""
     null = np.array([-0.2, -0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2])
     result = HypothesisTestResult(
-        p_value=1.0, alpha=0.05, reject_null=False, method="permutation",
-        point=0.0, coefficient="fleiss_kappa", null_distribution=null,
-        n_permutations=9, alternative="two-sided",
+        coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+        point=0.0, method="permutation", alternative="two-sided",
+        p_value=1.0, alpha=0.05, reject_null=False,
+        z_statistic=None, null_variance=None, null_variance_reference=None,
+        null_distribution=null, n_permutations=9,
+        scheme="within_rater_shuffle", random_state=42,
         n_usable=9, n_at_or_above=7, n_at_or_below=7,
     )
     assert "capped at 1" in _box(plot_null_distribution(result))
@@ -127,9 +130,12 @@ def test_caption_counts_usable_shuffles():
     """Undefined shuffles are left out and counted, as the p-value left them out."""
     null = np.array([0.1, np.nan, 0.2, 0.3, np.nan, 0.0, 0.1, 0.2, 0.1, 0.0])
     result = HypothesisTestResult(
-        p_value=1.0, alpha=0.05, reject_null=False, method="permutation",
-        point=0.1, coefficient="fleiss_kappa", null_distribution=null,
-        n_permutations=10, alternative="two-sided",
+        coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+        point=0.1, method="permutation", alternative="two-sided",
+        p_value=1.0, alpha=0.05, reject_null=False,
+        z_statistic=None, null_variance=None, null_variance_reference=None,
+        null_distribution=null, n_permutations=10,
+        scheme="within_rater_shuffle", random_state=42,
         n_usable=8, n_at_or_above=6, n_at_or_below=5,
     )
     assert "8 of 10 shuffles usable" in plot_null_distribution(result).axes[0].get_xlabel()
@@ -151,16 +157,6 @@ def test_parametric_null_refused():
         _ratings(0.5), FleissKappaConfig(hypothesis_test_config=ht),
     ).hypothesis_test()
     with pytest.raises(ValueError, match="only a permutation test"):
-        plot_null_distribution(result)
-
-
-def test_result_without_counts_refused():
-    result = HypothesisTestResult(
-        p_value=0.5, alpha=0.05, reject_null=False, method="permutation",
-        point=0.1, coefficient="fleiss_kappa",
-        null_distribution=np.array([0.0, 0.1, 0.2]), n_permutations=3,
-    )
-    with pytest.raises(ValueError, match="does not record the counts"):
         plot_null_distribution(result)
 
 

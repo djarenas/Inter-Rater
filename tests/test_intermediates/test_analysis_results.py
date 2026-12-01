@@ -1063,89 +1063,105 @@ class TestPointEstimateResultDrawMoments:
 #                         HypothesisTestResult                                 #
 # ============================================================================ #
 
+_NULL_REFERENCE = "Fleiss, Nee & Landis (1979), Eq. 12"
+
+
+def _permutation_test(**overrides) -> HypothesisTestResult:
+    """
+    A valid permutation test, every field passed.
+
+    Hand-worked counts: 10 permutations, one undefined (NaN), so 9 usable;
+    2 at or above the observed 0.2, 7 at or below. With the observed data
+    counted as one more arrangement (Phipson & Smyth 2010): greater = 3/10,
+    less = 8/10, two-sided = 2 * 3/10 = 0.6.
+    """
+    kwargs = dict(
+        coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+        point=0.2, method="permutation", alternative="two-sided",
+        p_value=0.6, alpha=0.05, reject_null=False,
+        z_statistic=None, null_variance=None, null_variance_reference=None,
+        null_distribution=np.array(
+            [-0.3, -0.2, -0.1, 0.0, 0.05, 0.1, 0.15, 0.25, 0.3, np.nan]
+        ),
+        n_permutations=10, scheme="within_rater_shuffle", random_state=42,
+        n_usable=9, n_at_or_above=2, n_at_or_below=7,
+    )
+    kwargs.update(overrides)
+    return HypothesisTestResult(**kwargs)
+
+
+def _parametric_test(**overrides) -> HypothesisTestResult:
+    """A valid parametric-null test, every field passed."""
+    kwargs = dict(
+        coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+        point=0.65, method="parametric_null", alternative="two-sided",
+        p_value=0.0006, alpha=0.05, reject_null=True,
+        z_statistic=3.42, null_variance=0.036, null_variance_reference=_NULL_REFERENCE,
+        null_distribution=None, n_permutations=None, scheme=None, random_state=None,
+        n_usable=None, n_at_or_above=None, n_at_or_below=None,
+    )
+    kwargs.update(overrides)
+    return HypothesisTestResult(**kwargs)
+
+
+_PARAMETRIC_ONLY = ("z_statistic", "null_variance", "null_variance_reference")
+_PERMUTATION_ONLY = (
+    "null_distribution", "n_permutations", "scheme", "random_state",
+    "n_usable", "n_at_or_above", "n_at_or_below",
+)
+
 
 class TestHypothesisTestResultConstruction:
-    """Valid construction with different method flavours."""
+    """Valid construction, keyword-only, with every field passed."""
 
     def test_parametric_null(self):
-        """Parametric null: z_statistic and null_variance populated."""
-        r = HypothesisTestResult(
-            p_value=0.001,
-            alpha=0.05,
-            reject_null=True,
-            method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-            point=0.65,
-            z_statistic=3.42,
-            null_variance=0.036,
-            coefficient="fleiss_kappa",
-        )
-        assert r.p_value == 0.001
-        assert r.reject_null is True
-        assert r.z_statistic == 3.42
-        assert r.null_variance == 0.036
-        assert r.null_distribution is None
-        assert r.n_permutations is None
+        r = _parametric_test()
+        assert (r.p_value, r.reject_null, r.z_statistic, r.null_variance) == (0.0006, True, 3.42, 0.036)
+        assert all(getattr(r, name) is None for name in _PERMUTATION_ONLY)
 
     def test_permutation(self):
-        """Permutation: null_distribution and n_permutations populated."""
-        null_dist = np.array([0.01, -0.02, 0.03, 0.05, -0.01])
-        r = HypothesisTestResult(
-            p_value=0.04,
-            alpha=0.05,
-            reject_null=True,
-            method="permutation",
-            point=0.5,
-            null_distribution=null_dist,
-            n_permutations=5000,
-            coefficient="fleiss_kappa",
-        )
-        assert r.method == "permutation"
-        assert r.n_permutations == 5000
-        np.testing.assert_array_equal(r.null_distribution, null_dist)
-        assert r.z_statistic is None
-
-    def test_permutation_minimal(self):
-        """Permutation with only required optional fields."""
-        r = HypothesisTestResult(
-            p_value=0.5,
-            alpha=0.05,
-            reject_null=False,
-            method="permutation",
-            point=0.1,
-            n_permutations=1000,
-            coefficient="fleiss_kappa",
-        )
-        assert r.null_distribution is None
-        assert r.z_statistic is None
-        assert r.null_variance is None
+        r = _permutation_test()
+        assert (r.method, r.n_permutations, r.n_usable) == ("permutation", 10, 9)
+        assert all(getattr(r, name) is None for name in _PARAMETRIC_ONLY)
 
     def test_is_frozen(self):
-        """Frozen dataclass: cannot reassign attributes."""
-        r = HypothesisTestResult(
-            0.001, 0.05, True, "parametric_null", 0.65,
-            z_statistic=3.42, null_variance=0.036, null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-            coefficient="fleiss_kappa",
-        )
         with pytest.raises(AttributeError):
-            r.p_value = 0.01
+            _parametric_test().p_value = 0.01
+
+    def test_positional_arguments_refused(self):
+        """kw_only: a swapped p-value and alpha cannot pass unseen."""
+        with pytest.raises(TypeError):
+            HypothesisTestResult(0.03, 0.05, True, "permutation", 0.41, "fleiss_kappa")
+
+    def test_every_field_must_be_passed(self):
+        """No defaults: a field left out is an error, even one that would be None."""
+        kwargs = dict(
+            coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+            point=0.65, method="parametric_null", alternative="two-sided",
+            p_value=0.0006, alpha=0.05, reject_null=True,
+            z_statistic=3.42, null_variance=0.036, null_variance_reference=_NULL_REFERENCE,
+        )
+        with pytest.raises(TypeError, match="missing"):
+            HypothesisTestResult(**kwargs)
 
     def test_boundary_p_equals_alpha_reject(self):
         """At p == alpha, either decision is valid -- reject accepted."""
-        r = HypothesisTestResult(
-            p_value=0.05, alpha=0.05, reject_null=True,
-            method="permutation", point=0.3, n_permutations=100,
-            coefficient="fleiss_kappa",
-        )
-        assert r.reject_null is True
+        assert _parametric_test(p_value=0.05, reject_null=True).reject_null is True
 
     def test_boundary_p_equals_alpha_no_reject(self):
         """At p == alpha, either decision is valid -- fail to reject accepted."""
-        r = HypothesisTestResult(
-            p_value=0.05, alpha=0.05, reject_null=False,
-            method="permutation", point=0.3, n_permutations=100,
-            coefficient="fleiss_kappa",
-        )
-        assert r.reject_null is False
+        assert _parametric_test(p_value=0.05, reject_null=False).reject_null is False
+
+    def test_equal_tests_compare_equal(self):
+        """
+        null_distribution is left out of ==: compared with ==, two arrays give
+        an array of True/False values, which used to make == raise.
+        """
+        assert _permutation_test() == _permutation_test()
+        assert _permutation_test() != _permutation_test(random_state=7)
+
+    def test_repr_leaves_out_the_null_distribution(self):
+        assert "null_distribution" not in repr(_permutation_test())
 
 
 class TestHypothesisTestResultValidation:
@@ -1155,319 +1171,240 @@ class TestHypothesisTestResultValidation:
 
     def test_p_value_not_numeric(self):
         with pytest.raises(TypeError, match="p_value must be float"):
-            HypothesisTestResult(
-                p_value="0.5", alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value="0.5")
 
     def test_p_value_negative(self):
         with pytest.raises(ValueError, match=r"p_value must be in \[0, 1\]"):
-            HypothesisTestResult(
-                p_value=-0.1, alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=-0.1)
 
     def test_p_value_above_one(self):
         with pytest.raises(ValueError, match=r"p_value must be in \[0, 1\]"):
-            HypothesisTestResult(
-                p_value=1.5, alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=1.5)
 
     # --- alpha -------------------------------------------------------------- #
 
     def test_alpha_not_numeric(self):
         with pytest.raises(TypeError, match="alpha must be float"):
-            HypothesisTestResult(
-                p_value=0.5, alpha="0.05", reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(alpha="0.05")
 
     def test_alpha_zero(self):
         with pytest.raises(ValueError, match=r"alpha must be in \(0, 1\)"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.0, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(alpha=0.0)
 
     def test_alpha_one(self):
         with pytest.raises(ValueError, match=r"alpha must be in \(0, 1\)"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=1.0, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(alpha=1.0)
 
     # --- reject_null -------------------------------------------------------- #
 
     def test_reject_null_not_bool(self):
         with pytest.raises(TypeError, match="reject_null must be bool"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=0,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(reject_null=1)
 
     def test_reject_null_false_but_p_below_alpha(self):
         """p < alpha but reject_null=False is inconsistent."""
         with pytest.raises(ValueError, match="reject_null is False but"):
-            HypothesisTestResult(
-                p_value=0.01, alpha=0.05, reject_null=False,
-                method="permutation", point=0.5, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=0.01, reject_null=False)
 
     def test_reject_null_true_but_p_above_alpha(self):
         """p > alpha but reject_null=True is inconsistent."""
         with pytest.raises(ValueError, match="reject_null is True but"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=True,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=0.5, reject_null=True)
 
     # --- method ------------------------------------------------------------- #
 
     def test_method_not_str(self):
         with pytest.raises(TypeError, match="method must be str"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method=42, point=0.1,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(method=42)
 
     def test_method_invalid(self):
         with pytest.raises(ValueError, match="method must be"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method="custom", point=0.1,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(method="custom")
 
     # --- point -------------------------------------------------------------- #
 
     def test_point_not_numeric(self):
         with pytest.raises(TypeError, match="point must be float"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method="permutation", point="0.1", n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(point="0.1")
 
     def test_point_nan_refused(self):
         """What a permutation test used to return for an undefined coefficient."""
         with pytest.raises(ValueError, match="undefined"):
-            HypothesisTestResult(
-                p_value=0.0, alpha=0.05, reject_null=True,
-                method="permutation", point=float("nan"), n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _permutation_test(point=float("nan"))
 
-    # --- Cross-validation: method-specific required fields ------------------ #
+    # --- alternative -------------------------------------------------------- #
 
-    def test_parametric_null_requires_z_statistic(self):
-        with pytest.raises(ValueError, match="z_statistic must not be None"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12", point=0.65,
-                null_variance=0.036,
-                coefficient="fleiss_kappa",
-            )
+    @pytest.mark.parametrize("build", [_permutation_test, _parametric_test])
+    @pytest.mark.parametrize("alternative", [None, "sideways"])
+    def test_alternative_required_and_known(self, build, alternative):
+        """Both methods' p-values depend on the alternative."""
+        with pytest.raises(ValueError, match="alternative must be"):
+            build(alternative=alternative)
 
-    def test_parametric_null_requires_null_variance(self):
-        with pytest.raises(ValueError, match="null_variance must not be None"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12", point=0.65,
-                z_statistic=3.42,
-                coefficient="fleiss_kappa",
-            )
+    # --- Each method fills its own fields and only those -------------------- #
 
-    def test_permutation_requires_n_permutations(self):
-        with pytest.raises(ValueError, match="n_permutations must not be None"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                coefficient="fleiss_kappa",
-            )
+    @pytest.mark.parametrize("name", _PERMUTATION_ONLY)
+    def test_permutation_needs_its_fields(self, name):
+        with pytest.raises(ValueError, match=f"{name} must be given for method='permutation'"):
+            _permutation_test(**{name: None})
 
-    # --- Optional field type/value checks ----------------------------------- #
+    @pytest.mark.parametrize("name", _PARAMETRIC_ONLY)
+    def test_parametric_needs_its_fields(self, name):
+        with pytest.raises(ValueError, match=f"{name} must be given for method='parametric_null'"):
+            _parametric_test(**{name: None})
+
+    @pytest.mark.parametrize("name, value", [
+        ("z_statistic", 3.42), ("null_variance", 0.036),
+        ("null_variance_reference", _NULL_REFERENCE),
+    ])
+    def test_permutation_refuses_parametric_fields(self, name, value):
+        with pytest.raises(ValueError, match=f"{name} must be None for method='permutation'"):
+            _permutation_test(**{name: value})
+
+    @pytest.mark.parametrize("name, value", [
+        ("scheme", "within_rater_shuffle"), ("random_state", 42), ("n_permutations", 10),
+    ])
+    def test_parametric_refuses_permutation_fields(self, name, value):
+        with pytest.raises(ValueError, match=f"{name} must be None for method='parametric_null'"):
+            _parametric_test(**{name: value})
+
+    # --- Values of the fields that are set ---------------------------------- #
 
     def test_z_statistic_not_numeric(self):
         with pytest.raises(TypeError, match="z_statistic must be float"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12", point=0.65,
-                z_statistic="3.42", null_variance=0.036,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(z_statistic="3.42")
 
     def test_null_variance_not_numeric(self):
         with pytest.raises(TypeError, match="null_variance must be float"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12", point=0.65,
-                z_statistic=3.42, null_variance="0.036",
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(null_variance="0.036")
 
     def test_null_variance_negative(self):
         with pytest.raises(ValueError, match="null_variance must be >= 0"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12", point=0.65,
-                z_statistic=3.42, null_variance=-0.01,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(null_variance=-0.01)
 
     def test_null_distribution_not_ndarray(self):
         with pytest.raises(TypeError, match="null_distribution must be"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                null_distribution=[0.1, 0.2], n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _permutation_test(null_distribution=[0.1, 0.2])
 
-    def test_n_permutations_not_int(self):
+    @pytest.mark.parametrize("value", [10.0, True])
+    def test_n_permutations_not_int(self, value):
         with pytest.raises(TypeError, match="n_permutations must be int"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                n_permutations=100.0,
-                coefficient="fleiss_kappa",
-            )
+            _permutation_test(n_permutations=value)
 
     def test_n_permutations_zero(self):
         with pytest.raises(ValueError, match="n_permutations must be >= 1"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                n_permutations=0,
-                coefficient="fleiss_kappa",
-            )
+            _permutation_test(n_permutations=0)
 
     # --- Error prefix ------------------------------------------------------- #
 
     def test_error_prefix(self):
         with pytest.raises(TypeError, match=r"\[HypothesisTestResult\] Error"):
-            HypothesisTestResult(
-                p_value="bad", alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
+            _parametric_test(p_value="bad")
+
+
+class TestHypothesisTestResultCoefficientAndWeights:
+    """Which coefficient was tested, and with which weighting."""
+
+    def test_coefficient_name_unknown_refused(self):
+        """Checked against COEFFICIENT_RESULTS, where every result's name lives."""
+        with pytest.raises(ValueError, match="coefficient_name must be one of"):
+            _permutation_test(coefficient_name="fleiss")
+
+    def test_every_coefficient_accepted(self):
+        from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS
+
+        for name in COEFFICIENT_RESULTS:
+            assert _permutation_test(coefficient_name=name).coefficient_name == name
+
+    def test_weighted_test_recorded_and_printed(self):
+        r = _permutation_test(
+            coefficient_name="cohen_kappa", weights_type="quadratic",
+            weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
+        )
+        assert str(r).startswith("H₀: Cohen's κ (quadratic weights) = 0,")
+        assert r.summary()["weights_type"] == "quadratic"
+        assert r.summary()["weight_matrix"] == [[1.0, 0.75], [0.75, 1.0]]
+
+    def test_unweighted_prints_no_weighting(self):
+        assert str(_permutation_test()).startswith("H₀: Fleiss' κ = 0,")
+
+    def test_weights_on_coefficient_without_weighted_form_refused(self):
+        with pytest.raises(ValueError, match="no weighted form"):
+            _permutation_test(
+                coefficient_name="scotts_pi", weights_type="quadratic",
+                weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
             )
+
+    def test_matrix_without_weighting_refused(self):
+        with pytest.raises(ValueError, match="weight_matrix must be None exactly when"):
+            _permutation_test(weight_matrix=[[1.0, 0.0], [0.0, 1.0]])
 
 
 class TestHypothesisTestResultStr:
-    """Two __str__ branches: parametric and permutation."""
+    """The two printouts, parametric and permutation."""
 
     def test_parametric_format(self):
-        """Parametric: shows z statistic."""
-        r = HypothesisTestResult(
-            p_value=0.0006,
-            alpha=0.05,
-            reject_null=True,
-            method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-            point=0.65,
-            z_statistic=3.42,
-            null_variance=0.036,
-            coefficient="fleiss_kappa",
+        assert str(_parametric_test()) == (
+            "H₀: Fleiss' κ = 0, z = 3.42, two-sided p = 0.000600 (method: "
+            "parametric null, null variance: Fleiss, Nee & Landis (1979), "
+            "Eq. 12), reject at α = 0.05"
         )
-        s = str(r)
-        assert "z = 3.42" in s
-        assert "reject" in s
-        assert "α = 0.05" in s
-        assert "H₀: Fleiss' κ = 0" in s
 
     def test_permutation_format(self):
-        """Permutation: shows n_permutations."""
-        r = HypothesisTestResult(
-            p_value=0.003,
-            alpha=0.05,
-            reject_null=True,
-            method="permutation",
-            point=0.5,
-            n_permutations=5000,
-            coefficient="fleiss_kappa",
+        assert str(_permutation_test()) == (
+            "H₀: Fleiss' κ = 0, two-sided p = 0.600000 (method: permutation, "
+            "9 of 10 permutations usable, within_rater_shuffle, seed 42), fail "
+            "to reject at α = 0.05. Two-sided p is twice the smaller one-sided p "
+            "(Fisher's rule; Kulinskaya 2008)"
         )
-        s = str(r)
-        assert "5000 permutations" in s
-        assert "reject" in s
-        assert "H₀: Fleiss' κ = 0" in s
+
+    def test_all_permutations_usable(self):
+        """No undefined permutation: just the count."""
+        r = _permutation_test(
+            null_distribution=np.zeros(9), n_permutations=9, alternative="greater", p_value=0.3,
+        )
+        assert "(method: permutation, 9 permutations, within_rater_shuffle, seed 42)" in str(r)
 
     def test_very_small_p_value(self):
         """p < 0.000001 uses 'p < 0.000001' format."""
-        r = HypothesisTestResult(
-            1e-10, 0.05, True, "parametric_null", 0.9,
-            z_statistic=8.0, null_variance=0.012, null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-            coefficient="fleiss_kappa",
-        )
-        s = str(r)
-        assert "p < 0.000001" in s
+        assert "two-sided p < 0.000001" in str(_parametric_test(p_value=1e-10))
 
-    def test_normal_p_value_format(self):
-        """Normal p-values show 6 decimal places."""
-        r = HypothesisTestResult(
-            0.042, 0.05, True, "permutation", 0.5, n_permutations=1000,
-            coefficient="fleiss_kappa",
-        )
-        s = str(r)
-        assert "p = 0.042000" in s
+    def test_one_sided_permutation_has_no_doubling_note(self):
+        r = _permutation_test(alternative="greater", p_value=0.3)
+        assert "greater p = 0.300000" in str(r)
+        assert "Kulinskaya" not in str(r)
 
 
 class TestHypothesisTestResultSummary:
-    """summary() returns method-specific keys."""
+    """summary() gives every field but null_distribution; the other method's are None."""
 
-    def test_required_keys_always_present(self):
-        """Permutation with only required extras has base keys + n_permutations."""
-        d = HypothesisTestResult(
-            0.5, 0.05, False, "permutation", 0.1, n_permutations=100,
-            coefficient="fleiss_kappa",
-        ).summary()
-        assert set(d.keys()) == {
-            "p_value", "alpha", "reject_null", "method", "point",
-            "coefficient", "n_permutations",
-        }
+    KEYS = {
+        "coefficient_name", "weights_type", "weight_matrix", "point", "method",
+        "alternative", "p_value", "alpha", "reject_null",
+        "z_statistic", "null_variance", "null_variance_reference",
+        "n_permutations", "scheme", "random_state",
+        "n_usable", "n_at_or_above", "n_at_or_below",
+    }
 
-    def test_parametric_keys(self):
-        """z_statistic and null_variance included when present."""
-        d = HypothesisTestResult(
-            0.001, 0.05, True, "parametric_null", 0.65,
-            z_statistic=3.42, null_variance=0.036, null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-            coefficient="fleiss_kappa",
-        ).summary()
-        assert d["z_statistic"] == 3.42
-        assert d["null_variance"] == 0.036
-        assert d["null_variance_source"] == "Fleiss, Nee & Landis (1979), Eq. 12"
-        assert "n_permutations" not in d
+    @pytest.mark.parametrize("build", [_permutation_test, _parametric_test])
+    def test_same_keys_for_both_methods(self, build):
+        assert set(build().summary()) == self.KEYS
 
-    def test_permutation_keys(self):
-        """n_permutations included when present; null_distribution is not."""
-        d = HypothesisTestResult(
-            0.04, 0.05, True, "permutation", 0.5,
-            null_distribution=np.array([0.0, 0.1]),
-            n_permutations=5000,
-            coefficient="fleiss_kappa",
-        ).summary()
-        assert d["n_permutations"] == 5000
-        assert "null_distribution" not in d
-        assert "z_statistic" not in d
+    def test_parametric_values(self):
+        d = _parametric_test().summary()
+        assert (d["z_statistic"], d["null_variance"]) == (3.42, 0.036)
+        assert d["null_variance_reference"] == _NULL_REFERENCE
+        assert all(d[name] is None for name in _PERMUTATION_ONLY if name != "null_distribution")
+
+    def test_permutation_values(self):
+        d = _permutation_test().summary()
+        assert (d["n_permutations"], d["scheme"], d["random_state"]) == (10, "within_rater_shuffle", 42)
+        assert (d["n_usable"], d["n_at_or_above"], d["n_at_or_below"]) == (9, 2, 7)
+        assert all(d[name] is None for name in _PARAMETRIC_ONLY)
 
 
 class TestHypothesisTestResultCounts:
-    """
-    The p-value follows from the counts the result records.
-
-    Hand-worked counts: 9 usable permutations, 2 at or above the observed
-    value, 7 at or below. With the observed data counted as one more
-    arrangement (Phipson & Smyth 2010): greater = 3/10, less = 8/10,
-    two-sided = 2 * 3/10.
-    """
+    """The permutation p-value follows from the counts the result records."""
 
     @pytest.mark.parametrize("alternative, expected", [
         ("greater", 0.3), ("less", 0.8), ("two-sided", 0.6),
@@ -1483,30 +1420,12 @@ class TestHypothesisTestResultCounts:
         """No permutation as extreme as the observed: 1/(B+1), not 0."""
         assert HypothesisTestResult.compute_permutation_p_value(0, 9, 9, "greater") == pytest.approx(0.1)
 
-    def _result(self, **overrides):
-        kwargs = dict(
-            p_value=0.6, alpha=0.05, reject_null=False, method="permutation",
-            point=0.2, coefficient="fleiss_kappa", n_permutations=10,
-            alternative="two-sided",
-            n_usable=9, n_at_or_above=2, n_at_or_below=7,
-        )
-        kwargs.update(overrides)
-        return HypothesisTestResult(**kwargs)
-
     def test_consistent_counts_accepted(self):
-        assert self._result().n_usable == 9
+        assert _permutation_test().n_usable == 9
 
     def test_p_value_not_following_counts_refused(self):
         with pytest.raises(ValueError, match="does not follow from the counts"):
-            self._result(p_value=0.3)
-
-    def test_counts_without_alternative_refused(self):
-        with pytest.raises(ValueError, match="alternative must be too"):
-            self._result(alternative=None)
-
-    def test_counts_recorded_together(self):
-        with pytest.raises(ValueError, match="recorded together"):
-            self._result(n_at_or_below=None)
+            _permutation_test(p_value=0.3)
 
     @pytest.mark.parametrize("overrides, match", [
         (dict(n_usable=11), "cannot exceed n_permutations"),
@@ -1516,68 +1435,23 @@ class TestHypothesisTestResultCounts:
     ])
     def test_counts_out_of_range_refused(self, overrides, match):
         with pytest.raises(ValueError, match=match):
-            self._result(**overrides)
+            _permutation_test(**overrides)
 
-    def test_alternative_invalid_refused(self):
-        with pytest.raises(ValueError, match="alternative must be"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=10,
-                alternative="sideways",
-                coefficient="fleiss_kappa",
-            )
-
-    def test_str_names_alternative_and_usable_draws(self):
-        s = str(self._result())
-        assert "two-sided p = 0.600000" in s
-        assert "9 of 10 permutations usable" in s
-
-    def test_coefficient_required(self):
-        """Every coefficient returns this class, so it must say which it is."""
-        kwargs = dict(p_value=0.5, alpha=0.05, reject_null=False,
-                      method="permutation", point=0.1, n_permutations=10)
-        with pytest.raises(TypeError, match="coefficient"):
-            HypothesisTestResult(**kwargs)
-
-    def test_coefficient_unknown_refused(self):
-        with pytest.raises(ValueError, match="coefficient must be one of"):
-            self._result(coefficient="fleiss")
-
-    def test_str_names_coefficient(self):
-        assert str(self._result()).startswith("H₀: Fleiss' κ = 0")
-
-    def test_summary_has_counts(self):
-        d = self._result().summary()
-        assert d["alternative"] == "two-sided"
-        assert (d["n_usable"], d["n_at_or_above"], d["n_at_or_below"]) == (9, 2, 7)
+    def test_count_not_int_refused(self):
+        with pytest.raises(TypeError, match="n_usable must be int"):
+            _permutation_test(n_usable=9.0)
 
 
-class TestNullVarianceSource:
+class TestNullVarianceReference:
     """A parametric result names its null variance; a permutation result has none."""
 
-    def _parametric(self, **fields):
-        kwargs = dict(p_value=0.001, alpha=0.05, reject_null=True,
-                      method="parametric_null", point=0.65, z_statistic=3.42,
-                      null_variance=0.036, coefficient="fleiss_kappa",
-                      null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12")
-        kwargs.update(fields)
-        return HypothesisTestResult(**kwargs)
-
     def test_printed(self):
-        assert "z = 3.42 (null variance: Fleiss, Nee & Landis (1979), Eq. 12)" in str(self._parametric())
+        assert "(method: parametric null, null variance: Fleiss, Nee & Landis (1979), Eq. 12)" in str(_parametric_test())
 
-    @pytest.mark.parametrize("source", [None, "", "   "])
-    def test_required_for_parametric(self, source):
-        with pytest.raises(ValueError, match="null_variance_source must name"):
-            self._parametric(null_variance_source=source)
-
-    def test_refused_for_permutation(self):
-        with pytest.raises(ValueError, match="null_variance_source must be None"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False, method="permutation",
-                point=0.1, n_permutations=10, coefficient="fleiss_kappa",
-                null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-            )
+    @pytest.mark.parametrize("reference", ["", "   "])
+    def test_must_name_a_source(self, reference):
+        with pytest.raises(ValueError, match="null_variance_reference must name"):
+            _parametric_test(null_variance_reference=reference)
 
     def test_interval_names_its_variance(self):
         import warnings
@@ -1596,52 +1470,22 @@ class TestNullVarianceSource:
 
 
 class TestHypothesisTestResultSchemeAndSeed:
-    """scheme and random_state: permutation only, validated when given."""
-
-    def _result(self, **fields):
-        kwargs = dict(p_value=0.5, alpha=0.05, reject_null=False,
-                      method="permutation", point=0.1, n_permutations=10,
-                      coefficient="fleiss_kappa")
-        kwargs.update(fields)
-        return HypothesisTestResult(**kwargs)
+    """scheme and random_state: set on every permutation test, checked."""
 
     def test_recorded(self):
-        r = self._result(scheme="pool_and_redistribute", random_state=42)
-        assert (r.scheme, r.random_state) == ("pool_and_redistribute", 42)
-        assert "(10 permutations, pool_and_redistribute, seed 42)" in str(r)
+        r = _permutation_test(scheme="pool_and_redistribute", random_state=7)
+        assert (r.scheme, r.random_state) == ("pool_and_redistribute", 7)
+        assert "pool_and_redistribute, seed 7)" in str(r)
         d = r.summary()
-        assert (d["scheme"], d["random_state"]) == ("pool_and_redistribute", 42)
-
-    def test_two_sided_permutation_names_the_doubling(self):
-        """The printout says how a two-sided permutation p-value was made."""
-        note = "Two-sided p is twice the smaller one-sided p (Fisher's rule; Kulinskaya 2008)"
-        two = self._result(alternative="two-sided", n_usable=9, n_at_or_above=4,
-                           n_at_or_below=5, p_value=1.0)
-        one = self._result(alternative="greater", n_usable=9, n_at_or_above=4,
-                           n_at_or_below=5, p_value=0.5)
-        assert str(two).endswith(note)
-        assert "Kulinskaya" not in str(one)
-
-    def test_seed_not_recorded_is_none(self):
-        r = self._result(scheme="within_rater_shuffle", random_state=None)
-        assert "seed" not in str(r)
-        assert "random_state" not in r.summary()
+        assert (d["scheme"], d["random_state"]) == ("pool_and_redistribute", 7)
 
     def test_unknown_scheme_refused(self):
         with pytest.raises(ValueError, match="scheme must be 'within_rater_shuffle'"):
-            self._result(scheme="within_subject")
+            _permutation_test(scheme="within_subject")
 
     def test_bool_seed_refused(self):
         with pytest.raises(TypeError, match="random_state must be int"):
-            self._result(random_state=True)
-
-    def test_parametric_with_scheme_refused(self):
-        with pytest.raises(ValueError, match="must be None for method='parametric_null'"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False, method="parametric_null", null_variance_source="Fleiss, Nee & Landis (1979), Eq. 12",
-                point=0.1, z_statistic=0.6, null_variance=0.01,
-                coefficient="fleiss_kappa", random_state=42,
-            )
+            _permutation_test(random_state=True)
 
 
 # ============================================================================ #
@@ -1686,10 +1530,8 @@ class TestCoefficientNames:
             SUBSET_PERMUTATION_COEFFICIENTS,
         )
         from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS
-        from interrater.intermediates.results.hypothesis_test_result import TESTED_COEFFICIENTS
 
         known = set(COEFFICIENT_RESULTS)
-        assert TESTED_COEFFICIENTS <= known
         assert PAIRWISE_PERMUTATION_COEFFICIENTS <= known
         assert SUBSET_PERMUTATION_COEFFICIENTS <= known
 

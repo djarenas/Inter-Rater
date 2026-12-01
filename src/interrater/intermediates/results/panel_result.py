@@ -8,14 +8,13 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
+from ..estimator_parts.weights import check_weights
+
 if TYPE_CHECKING:
     from ..data_profiles.balance_profile import BalanceProfile
     from ..data_profiles.rater_profile import RaterProfile
 
 _ERROR_PREFIX = "[PanelResult] Error"
-
-# The weightings a result can record; "identity" is unweighted
-_WEIGHTS_TYPES = ("identity", "linear", "quadratic", "custom")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -139,35 +138,10 @@ class PanelResult(ABC):
 
     def _check_weights(self) -> None:
         """The weighting is stated, matches its matrix, and is allowed."""
-        if not isinstance(self.weights_type, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: weights_type must be str, "
-                f"got {type(self.weights_type).__name__}"
-            )
-        if self.weights_type not in _WEIGHTS_TYPES:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: weights_type must be one of "
-                f"{list(_WEIGHTS_TYPES)}, got '{self.weights_type}'"
-            )
-        if (self.weights_type == "identity") != (self.weight_matrix is None):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: weight_matrix must be None exactly when "
-                f"weights_type is 'identity' (unweighted); got weights_type "
-                f"'{self.weights_type}' with "
-                f"{'no matrix' if self.weight_matrix is None else 'a matrix'}"
-            )
-        if self.weight_matrix is not None:
-            matrix = np.asarray(self.weight_matrix, dtype=float)
-            if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: weight_matrix must be square, "
-                    f"got shape {matrix.shape}"
-                )
-        if self.weights_type != "identity" and not self._accepts_weights():
-            raise ValueError(
-                f"{_ERROR_PREFIX}: this coefficient has no weighted form, so "
-                f"weights_type must be 'identity', got '{self.weights_type}'"
-            )
+        check_weights(
+            self.weights_type, self.weight_matrix, self._accepts_weights(),
+            _ERROR_PREFIX,
+        )
 
     def _check_random_state(self) -> None:
         """The seed is an int, or None when no random draws were made.

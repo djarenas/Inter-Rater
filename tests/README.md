@@ -1,11 +1,11 @@
 # Tests
 
-2353 tests across nine packages and two top-level files, run with `pytest tests/`.
+2369 tests across nine packages and two top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 1967 functions expand to 2353 collected tests.
+each run separately; right now 1967 functions expand to 2369 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -68,7 +68,7 @@ RatingsCleaner pipeline.
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
-## test_intermediates/ (723 tests)
+## test_intermediates/ (740 tests)
 
 Tests for the intermediates layer: estimator parts, data profiles, utility
 functions, and the full analysis-result hierarchy. One test file per
@@ -100,7 +100,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | test_agreement_profile.py | AgreementProfile: prevalence equals the p_j the chance terms use, per-category agreement, per-rater marginals | 18 |
 | test_prevalence_bias_index.py | PrevalenceBiasIndex (Byrt, Bishop and Carlin 1993): the four cells, prevalence and bias indices, positive category and rater order | 11 |
 | test_not_computed.py | NotComputed: carries a reason, no truth value, repr, equality | 8 |
-| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (construction, validation, __str__, summary, scheme and seed, null variance source), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all | 492 |
+| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (keyword-only and no defaults, each method's fields, coefficient and weighting, == and repr, __str__, summary, counts, scheme and seed, null variance reference), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all | 509 |
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
@@ -203,7 +203,7 @@ with their provenance and shapes, are in `example_data/README.md`.
 | README.md | Which datasets are validated against which source, and what each test asserts | -- |
 
 
-## test_visualizers/ (75 tests)
+## test_visualizers/ (74 tests)
 
 Tests for the plots, on the Agg backend. Each test reads the figure back
 (legend labels, tick labels, bar heights, captions) and checks that it states
@@ -213,7 +213,7 @@ how it looks.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_plot_bootstrap_distribution.py | Draws, point and interval drawn; for BCa also the percentile interval and z0 and a in words; one bar per value on discrete data | 12 |
-| test_plot_null_distribution.py | Shuffles, observed value, the tail counted toward p coloured, the p-value's arithmetic in the caption | 13 |
+| test_plot_null_distribution.py | Shuffles, observed value, the tail counted toward p coloured, the p-value's arithmetic in the caption | 12 |
 | test_plot_permutation.py | Pairwise and subset plots: the legend says the independent mean's interval ignores the correlation between combinations sharing raters, wherever it is drawn | 10 |
 | test_rater_profile_plotter.py | draw_overlap (shared counts, white diagonal outside the colouring, thin-pair label) and draw_counts (subjects per rater), built from ratings or a result | 17 |
 | test_balance_profile_plotter.py | One bar per rater count from fewest to most, built from ratings or a result | 9 |

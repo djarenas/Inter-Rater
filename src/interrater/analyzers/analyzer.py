@@ -449,16 +449,26 @@ class Analyzer(ABC):
         )
 
         return HypothesisTestResult(
+            coefficient_name=self._COEFFICIENT_KEY,
+            weights_type=self._weights_kind(),
+            weight_matrix=self._weight_matrix(),
+            point=point,
+            method="permutation",
+            alternative=counts["alternative"],
+            p_value=counts["p_value"],
             alpha=ht_config.alpha,
             reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-            method="permutation",
-            coefficient=self._COEFFICIENT_KEY,
-            point=point,
+            # A permutation test has no null variance
+            z_statistic=None,
+            null_variance=None,
+            null_variance_reference=None,
             null_distribution=null_distribution,
             n_permutations=ht_config.n_permutations,
             scheme=ht_config.scheme,
             random_state=ht_config.random_state,
-            **counts,
+            n_usable=counts["n_usable"],
+            n_at_or_above=counts["n_at_or_above"],
+            n_at_or_below=counts["n_at_or_below"],
         )
 
     def _agreement_profile(self):

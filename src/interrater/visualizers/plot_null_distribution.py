@@ -15,8 +15,6 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[plot_null_distribution] Error"
 
-# Display names, keyed by HypothesisTestResult.coefficient.
-
 def plot_null_distribution(
     result: HypothesisTestResult,
     ax: plt.Axes | None = None,
@@ -58,8 +56,8 @@ def plot_null_distribution(
         If result is not a HypothesisTestResult.
     ValueError
         If the test was parametric_null, which has a formula rather than
-        shuffles, or the result does not record the counts its p-value
-        came from.
+        shuffles. A permutation result always records the counts its
+        p-value came from, so those are not checked here.
     """
     from ..intermediates.results import HypothesisTestResult
 
@@ -68,21 +66,15 @@ def plot_null_distribution(
             f"{_ERROR_PREFIX}: result must be a HypothesisTestResult from "
             f"hypothesis_test(), got {type(result).__name__}"
         )
-    if result.method != "permutation" or result.null_distribution is None:
+    if result.method != "permutation":
         raise ValueError(
             f"{_ERROR_PREFIX}: only a permutation test has a null "
             f"distribution to plot. A parametric_null test uses a formula; "
             f"its z and p are in the result."
         )
-    if result.n_usable is None or result.alternative is None:
-        raise ValueError(
-            f"{_ERROR_PREFIX}: this result does not record the counts its "
-            f"p-value came from (n_usable, n_at_or_above, n_at_or_below, "
-            f"alternative), so the plot cannot show them."
-        )
 
     # Named as the coefficient's own result class names it
-    label = result_class_for(result.coefficient).NAME
+    label = result_class_for(result.coefficient_name).NAME
     draws = np.asarray(result.null_distribution, dtype=float)
     usable = draws[np.isfinite(draws)]
 

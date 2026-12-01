@@ -16,6 +16,32 @@ versioning follows [semver](https://semver.org/).
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- `HypothesisTestResult` follows the rules every other result does:
+  - Every field is passed by name (`kw_only`), with no defaults. The
+    fields of the method that did not run are passed as None, and a value
+    there is refused.
+  - A permutation test must record `null_distribution`, `n_permutations`,
+    `scheme`, `random_state` and the three counts its p-value comes from;
+    before, `scheme`, `random_state` and the counts could be left out.
+    `alternative` is required for both methods, since both p-values
+    depend on it.
+  - It records `weights_type` and `weight_matrix`, checked as a
+    `PanelResult` checks its own (the check is now the function
+    `check_weights` in `estimator_parts/weights.py`, next to the kinds
+    `Weights` defines, called by both). A weighted
+    test prints its weighting: `H₀: Cohen's κ (quadratic weights) = 0`.
+    Before, a weighted and an unweighted test printed the same.
+  - `coefficient` is renamed `coefficient_name`, as on the permutation
+    results, and `null_variance_source` is renamed
+    `null_variance_reference`, as `ParametricCIResult` calls the citation.
+  - The coefficient is checked against `COEFFICIENT_RESULTS`;
+    `TESTED_COEFFICIENTS`, a second copy of the same list, is removed.
+  - `summary()` gives every field but `null_distribution`, under its own
+    name, with None for the other method's fields; before, a key was
+    present only when its value was.
+  - `plot_null_distribution` no longer checks for the counts, which a
+    permutation result now always has.
+
 - `LightKappaResult.pair_parts` and `pair_kappa_max` are keyed by each
   pair's positions in `rater_profile`, e.g. `(0, 2)`, not by rater names:
   a result's rater names live in `rater_profile`, as for the permutation
@@ -151,6 +177,10 @@ versioning follows [semver](https://semver.org/).
 
 ### Fixed
 
+- Comparing two `HypothesisTestResult`s with `==` raised a ValueError:
+  `null_distribution` is an array, and `==` on two arrays gives an array
+  of True/False values, not one. It is now left out of `==` and `repr`,
+  as a bootstrap interval's `draws` already were.
 - `ScottsAnalyzer` checked for two raters before the injection, so an
   injected rater gave Fleiss' kappa under Scott's name. It now checks
   after.
@@ -159,6 +189,11 @@ versioning follows [semver](https://semver.org/).
   a `TypeError`, including one of whole floats such as 1.0.
 
 ### Changed
+
+- A hypothesis test's printout names its method like an interval does:
+  `(method: permutation, 5000 permutations, within_rater_shuffle, seed
+  42)` and `z = 3.42, two-sided p = 0.000600 (method: parametric null,
+  null variance: …)`.
 
 - Every result runs its parents' checks before its own. The pairwise,
   subset and multi-k results, and Light's `n_pairs`, used to check their

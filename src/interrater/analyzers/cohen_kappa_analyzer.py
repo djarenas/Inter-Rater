@@ -180,16 +180,26 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         p_value = self._parametric_p_value(z, ht_config.alternative)
 
         return HypothesisTestResult(
+            coefficient_name=self._COEFFICIENT_KEY,
+            weights_type=self._weights_kind(),
+            weight_matrix=self._weight_matrix(),
+            point=point,
+            method="parametric_null",
+            alternative=ht_config.alternative,
             p_value=p_value,
             alpha=ht_config.alpha,
             reject_null=self._reject_null(p_value, ht_config.alpha),
-            method="parametric_null",
-            coefficient=self._COEFFICIENT_KEY,
-            point=point,
             z_statistic=z,
             null_variance=var_null,
-            null_variance_source=self._null_variance_source(),
-            alternative=ht_config.alternative,
+            null_variance_reference=self._null_variance_source(),
+            # A parametric test draws no permutations
+            null_distribution=None,
+            n_permutations=None,
+            scheme=None,
+            random_state=None,
+            n_usable=None,
+            n_at_or_above=None,
+            n_at_or_below=None,
         )
 
     # Private helpers -------------------------------------------------------- #

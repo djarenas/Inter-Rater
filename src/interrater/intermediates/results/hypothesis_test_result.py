@@ -2,27 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..estimator_parts.weights import check_weights
+
 _ERROR_PREFIX = "[HypothesisTestResult] Error"
 
-# The coefficients with a hypothesis test, by the names the pairwise and
-# subset configs already use.
-TESTED_COEFFICIENTS: frozenset[str] = frozenset([
-    "fleiss_kappa",
-    "scotts_pi",
-    "gwet_ac1",
-    "brennan_prediger",
-    "krippendorff_alpha",
-    "cohen_kappa",
-    "conger_kappa",
-    "light_kappa",
-])
+# The fields only one method fills; the other method must leave them None
+_PARAMETRIC_FIELDS = ("z_statistic", "null_variance", "null_variance_reference")
+_PERMUTATION_FIELDS = (
+    "null_distribution", "n_permutations", "scheme", "random_state",
+    "n_usable", "n_at_or_above", "n_at_or_below",
+)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class HypothesisTestResult:
     """
     I hold the result of a hypothesis test against H₀: coefficient = 0.
@@ -30,10 +26,29 @@ class HypothesisTestResult:
     I store the test outcome and enough metadata to interpret it.
     Different methods produce different statistics: z_statistic
     is only meaningful for parametric_null, while null_distribution
-    is only meaningful for permutation.
+    is only meaningful for permutation. Every field must be passed, by
+    name; the fields of the method that did not run are passed as None,
+    and I refuse a value there.
+
+    I am not a PanelResult: I carry no profiles, only what the test needs
+    to be read on its own.
 
     Attributes
     ----------
+    coefficient_name : str
+        Which coefficient was tested, e.g. 'fleiss_kappa'. Every
+        coefficient returns this same class, so without it a result read
+        on its own -- printed, summarised or plotted -- could not say what
+        it is a test of. One of the coefficients in COEFFICIENT_RESULTS.
+    weights_type : str
+        The weighting the coefficient was tested with: "identity"
+        (unweighted), "linear", "quadratic" or "custom". Checked as
+        PanelResult checks its own.
+    weight_matrix : list[list[float]] | None
+        The matrix used; None exactly when weights_type is "identity".
+    alternative : str
+        "two-sided", "greater" or "less". Both methods' p-values depend
+        on it.
     p_value : float
         The p-value of the test, for the alternative recorded in
         ``alternative``. Must be in [0, 1].
@@ -47,40 +62,34 @@ class HypothesisTestResult:
     point : float
         The observed point estimate being tested. Must not be NaN: an
         undefined coefficient has no agreement to test.
-    coefficient : str
-        Which coefficient was tested, e.g. 'fleiss_kappa'. Every
-        coefficient returns this same class, so without it a result read
-        on its own -- printed, summarised or plotted -- could not say what
-        it is a test of. One of TESTED_COEFFICIENTS.
     z_statistic : float | None
         Z-score (parametric_null only, None for permutation).
     null_variance : float | None
         The null variance used (parametric_null only). Must be >= 0.
-    null_variance_source : str | None
+    null_variance_reference : str | None
         Where the null variance formula comes from, e.g. "Fleiss, Nee &
-        Landis (1979), Eq. 12" (parametric_null only, required there).
+        Landis (1979), Eq. 12" (parametric_null only).
     null_distribution : np.ndarray | None
         The permutation distribution (permutation only, None for parametric).
     n_permutations : int | None
         Number of permutations performed (permutation only). Must be >= 1.
-    alternative : str | None
-        "two-sided", "greater" or "less". None if not recorded.
     n_usable : int | None
         Permutations whose coefficient was defined (permutation only).
         Draws that came out NaN are skipped, and this says how many were
         left. At most n_permutations.
     n_at_or_above : int | None
-        Usable permutations at or above the observed point.
+        Usable permutations at or above the observed point (permutation
+        only).
     n_at_or_below : int | None
-        Usable permutations at or below the observed point.
+        Usable permutations at or below the observed point (permutation
+        only).
     scheme : str | None
         The permutation scheme: "within_rater_shuffle" or
-        "pool_and_redistribute" (permutation only). None if not recorded.
+        "pool_and_redistribute" (permutation only).
     random_state : int | None
-        The seed of the permutations (permutation only). None if not
-        recorded.
+        The seed of the permutations (permutation only).
 
-    When the three counts are recorded, p_value must follow from them, as
+    For a permutation test, p_value must follow from the counts, as
     in Phipson & Smyth (2010), counting the observed data as one of the
     possible arrangements::
 
@@ -91,30 +100,38 @@ class HypothesisTestResult:
     so anyone reading the result can recompute the p-value from it.
     """
 
-    # Required fields
+    # What was tested
+    coefficient_name: str
+    weights_type: str
+    weight_matrix: list[list[float]] | None
+    point: float
+
+    # The test and its outcome
+    method: str
+    alternative: str
     p_value: float
     alpha: float
     reject_null: bool
-    method: str
-    point: float
-    coefficient: str
 
     # Parametric-null fields (None for permutation)
-    z_statistic: float | None = None
-    null_variance: float | None = None
-    null_variance_source: str | None = None
+    z_statistic: float | None
+    null_variance: float | None
+    null_variance_reference: str | None
 
     # Permutation fields (None for parametric)
-    null_distribution: np.ndarray | None = None
-    n_permutations: int | None = None
-    scheme: str | None = None
-    random_state: int | None = None
-
-    # How the p-value was computed
-    alternative: str | None = None
-    n_usable: int | None = None
-    n_at_or_above: int | None = None
-    n_at_or_below: int | None = None
+    # Despite the "=", this is not a default value: null_distribution must
+    # still be passed. In a dataclass, "= field(...)" attaches settings to an
+    # attribute. These two leave null_distribution out of the == and repr
+    # methods that dataclass writes automatically: arrays compared with ==
+    # give many True/False values, not one, and thousands of permutations
+    # would flood the print.
+    null_distribution: np.ndarray | None = field(compare=False, repr=False)
+    n_permutations: int | None
+    scheme: str | None
+    random_state: int | None
+    n_usable: int | None
+    n_at_or_above: int | None
+    n_at_or_below: int | None
 
     # Constructor ------------------------------------------------------------ #
 
@@ -196,51 +213,54 @@ class HypothesisTestResult:
                 f"got {type(self.point).__name__}"
             )
 
-        # Validate coefficient
-        if not isinstance(self.coefficient, str):
+        # Validate coefficient_name, from the same registry every result's
+        # name comes from
+        from .analyzer_results import COEFFICIENT_RESULTS
+
+        if not isinstance(self.coefficient_name, str):
             raise TypeError(
-                f"{_ERROR_PREFIX}: coefficient must be str, "
-                f"got {type(self.coefficient).__name__}"
+                f"{_ERROR_PREFIX}: coefficient_name must be str, "
+                f"got {type(self.coefficient_name).__name__}"
             )
-        if self.coefficient not in TESTED_COEFFICIENTS:
+        if self.coefficient_name not in COEFFICIENT_RESULTS:
             raise ValueError(
-                f"{_ERROR_PREFIX}: coefficient must be one of "
-                f"{sorted(TESTED_COEFFICIENTS)}, got {self.coefficient!r}"
+                f"{_ERROR_PREFIX}: coefficient_name must be one of "
+                f"{sorted(COEFFICIENT_RESULTS)}, got {self.coefficient_name!r}"
             )
 
-        # Cross-validate method-specific fields
+        # Validate the weighting, as PanelResult validates its own
+        check_weights(
+            self.weights_type, self.weight_matrix,
+            COEFFICIENT_RESULTS[self.coefficient_name]._ACCEPTS_WEIGHTS,
+            _ERROR_PREFIX,
+        )
+
+        # Validate alternative: both methods' p-values depend on it
+        if self.alternative not in {"two-sided", "greater", "less"}:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: alternative must be 'two-sided', "
+                f"'greater' or 'less', got {self.alternative!r}"
+            )
+
+        # Each method fills its own fields and leaves the other's None
         if self.method == "parametric_null":
-            if self.z_statistic is None:
+            mine, other = _PARAMETRIC_FIELDS, _PERMUTATION_FIELDS
+        else:
+            mine, other = _PERMUTATION_FIELDS, _PARAMETRIC_FIELDS
+        for name in mine:
+            if getattr(self, name) is None:
                 raise ValueError(
-                    f"{_ERROR_PREFIX}: z_statistic must not be None "
-                    f"for method='parametric_null'"
+                    f"{_ERROR_PREFIX}: {name} must be given for "
+                    f"method='{self.method}'"
                 )
-            if self.null_variance is None:
+        for name in other:
+            if getattr(self, name) is not None:
                 raise ValueError(
-                    f"{_ERROR_PREFIX}: null_variance must not be None "
-                    f"for method='parametric_null'"
-                )
-            if (not isinstance(self.null_variance_source, str)
-                    or not self.null_variance_source.strip()):
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: null_variance_source must name the "
-                    f"formula's source for method='parametric_null', e.g. "
-                    f"'Fleiss, Nee & Landis (1979), Eq. 12'; got "
-                    f"{self.null_variance_source!r}"
-                )
-        if self.method == "permutation" and self.null_variance_source is not None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: null_variance_source must be None for "
-                f"method='permutation'"
-            )
-        if self.method == "permutation":
-            if self.n_permutations is None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: n_permutations must not be None "
-                    f"for method='permutation'"
+                    f"{_ERROR_PREFIX}: {name} must be None for "
+                    f"method='{self.method}'"
                 )
 
-        # Validate optional field values when present
+        # Validate the values of the fields that are set
         if self.z_statistic is not None:
             if not isinstance(self.z_statistic, (int, float)):
                 raise TypeError(
@@ -258,6 +278,15 @@ class HypothesisTestResult:
                     f"{_ERROR_PREFIX}: null_variance must be >= 0, "
                     f"got {self.null_variance}"
                 )
+        if self.null_variance_reference is not None and (
+            not isinstance(self.null_variance_reference, str)
+            or not self.null_variance_reference.strip()
+        ):
+            raise ValueError(
+                f"{_ERROR_PREFIX}: null_variance_reference must name the "
+                f"formula's source, e.g. 'Fleiss, Nee & Landis (1979), "
+                f"Eq. 12'; got {self.null_variance_reference!r}"
+            )
         if self.null_distribution is not None:
             if not isinstance(self.null_distribution, np.ndarray):
                 raise TypeError(
@@ -265,7 +294,9 @@ class HypothesisTestResult:
                     f"got {type(self.null_distribution).__name__}"
                 )
         if self.n_permutations is not None:
-            if not isinstance(self.n_permutations, int):
+            if isinstance(self.n_permutations, bool) or not isinstance(
+                self.n_permutations, (int, np.integer)
+            ):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: n_permutations must be int, "
                     f"got {type(self.n_permutations).__name__}"
@@ -276,58 +307,32 @@ class HypothesisTestResult:
                     f"got {self.n_permutations}"
                 )
 
-        self._validate_counts()
-        self._validate_scheme_and_seed()
+        if self.method == "permutation":
+            self._validate_scheme_and_seed()
+            self._validate_counts()
 
     def _validate_scheme_and_seed(self) -> None:
-        """Validate scheme and random_state; both belong to permutation only."""
-        if self.method == "parametric_null" and (
-            self.scheme is not None or self.random_state is not None
-        ):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: scheme and random_state describe permutations "
-                f"and must be None for method='parametric_null'"
-            )
-        if self.scheme is not None and self.scheme not in {
-            "within_rater_shuffle", "pool_and_redistribute"
-        }:
+        """Validate scheme and random_state, which a permutation test sets."""
+        if self.scheme not in {"within_rater_shuffle", "pool_and_redistribute"}:
             raise ValueError(
                 f"{_ERROR_PREFIX}: scheme must be 'within_rater_shuffle' or "
                 f"'pool_and_redistribute', got {self.scheme!r}"
             )
-        if self.random_state is not None and (
-            isinstance(self.random_state, bool)
-            or not isinstance(self.random_state, (int, np.integer))
+        if isinstance(self.random_state, bool) or not isinstance(
+            self.random_state, (int, np.integer)
         ):
             raise TypeError(
-                f"{_ERROR_PREFIX}: random_state must be int or None, "
+                f"{_ERROR_PREFIX}: random_state must be int, "
                 f"got {type(self.random_state).__name__}"
             )
 
     def _validate_counts(self) -> None:
-        """Validate alternative and the counts, and that p_value follows from them."""
-        if self.alternative is not None and self.alternative not in {
-            "two-sided", "greater", "less"
-        }:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: alternative must be 'two-sided', "
-                f"'greater' or 'less', got {self.alternative!r}"
-            )
-
+        """Validate a permutation test's counts, and that p_value follows from them."""
         counts = {
             "n_usable": self.n_usable,
             "n_at_or_above": self.n_at_or_above,
             "n_at_or_below": self.n_at_or_below,
         }
-        given = {k: v for k, v in counts.items() if v is not None}
-        if not given:
-            return
-        if len(given) < 3:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: n_usable, n_at_or_above and "
-                f"n_at_or_below are recorded together; got only "
-                f"{sorted(given)}"
-            )
         for name, value in counts.items():
             if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
                 raise TypeError(
@@ -338,7 +343,7 @@ class HypothesisTestResult:
             raise ValueError(
                 f"{_ERROR_PREFIX}: n_usable must be >= 1, got {self.n_usable}"
             )
-        if self.n_permutations is not None and self.n_usable > self.n_permutations:
+        if self.n_usable > self.n_permutations:
             raise ValueError(
                 f"{_ERROR_PREFIX}: n_usable ({self.n_usable}) cannot exceed "
                 f"n_permutations ({self.n_permutations})"
@@ -349,11 +354,6 @@ class HypothesisTestResult:
                     f"{_ERROR_PREFIX}: {name} must be in [0, n_usable="
                     f"{self.n_usable}], got {counts[name]}"
                 )
-        if self.alternative is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: the counts are recorded, so alternative "
-                f"must be too: the p-value depends on it"
-            )
 
         expected = self.compute_permutation_p_value(
             self.n_at_or_above, self.n_at_or_below, self.n_usable,
@@ -435,62 +435,54 @@ class HypothesisTestResult:
         Examples
         --------
         Parametric:
-            H₀: Fleiss' κ = 0, z = 3.42 (null variance: Fleiss, Nee & Landis
-            (1979), Eq. 12), two-sided p = 0.000600, reject at α = 0.05
-        Permutation:
-            H₀: Fleiss' κ = 0, two-sided p = 0.003000 (5000 permutations,
-            within_rater_shuffle, seed 42), reject at α = 0.05. Two-sided p
-            is twice the smaller one-sided p (Fisher's rule; Kulinskaya 2008)
+            H₀: Fleiss' κ = 0, z = 3.42, two-sided p = 0.000600 (method:
+            parametric null, null variance: Fleiss, Nee & Landis (1979),
+            Eq. 12), reject at α = 0.05
+        Permutation, weighted:
+            H₀: Cohen's κ (quadratic weights) = 0, two-sided p = 0.003000
+            (method: permutation, 5000 permutations, within_rater_shuffle,
+            seed 42), reject at α = 0.05. Two-sided p is twice the smaller
+            one-sided p (Fisher's rule; Kulinskaya 2008)
         """
         from .analyzer_results import result_class_for
 
-        # The coefficient as every other result prints it, e.g. "Fleiss' κ"
-        name = result_class_for(self.coefficient).NAME
+        # The coefficient as every other result prints it, e.g. "Fleiss' κ",
+        # with its weighting when it has one
+        tested = result_class_for(self.coefficient_name).NAME
+        if self.weights_type != "identity":
+            tested += f" ({self.weights_type} weights)"
 
         # Format p-value: below 0.000001, print a bound instead
         if self.p_value < 0.000001:
-            p_str = "p < 0.000001"
+            p_str = f"{self.alternative} p < 0.000001"
         else:
-            p_str = f"p = {self.p_value:.6f}"
-
-        if self.alternative is not None:
-            p_str = f"{self.alternative} {p_str}"
+            p_str = f"{self.alternative} p = {self.p_value:.6f}"
 
         # Decision
         decision = "reject" if self.reject_null else "fail to reject"
 
-        if self.method == "parametric_null" and self.z_statistic is not None:
+        if self.method == "parametric_null":
             return (
-                f"H₀: {name} = 0, z = {self.z_statistic:.2f} "
-                f"(null variance: {self.null_variance_source}), "
-                f"{p_str}, {decision} at α = {self.alpha}"
-            )
-        elif self.method == "permutation" and self.n_permutations is not None:
-            if self.n_usable is not None and self.n_usable < self.n_permutations:
-                draws = (
-                    f"{self.n_usable} of {self.n_permutations} permutations "
-                    f"usable"
-                )
-            else:
-                draws = f"{self.n_permutations} permutations"
-            if self.scheme is not None:
-                draws += f", {self.scheme}"
-            if self.random_state is not None:
-                draws += f", seed {self.random_state}"
-            note = (
-                ". Two-sided p is twice the smaller one-sided p (Fisher's "
-                "rule; Kulinskaya 2008)"
-                if self.alternative == "two-sided" else ""
-            )
-            return (
-                f"H₀: {name} = 0, {p_str} ({draws}), "
-                f"{decision} at α = {self.alpha}{note}"
-            )
-        else:
-            return (
-                f"H₀: {name} = 0, {p_str}, method={self.method}, "
+                f"H₀: {tested} = 0, z = {self.z_statistic:.2f}, {p_str} "
+                f"(method: parametric null, null variance: "
+                f"{self.null_variance_reference}), "
                 f"{decision} at α = {self.alpha}"
             )
+
+        if self.n_usable < self.n_permutations:
+            draws = f"{self.n_usable} of {self.n_permutations} permutations usable"
+        else:
+            draws = f"{self.n_permutations} permutations"
+        note = (
+            ". Two-sided p is twice the smaller one-sided p (Fisher's "
+            "rule; Kulinskaya 2008)"
+            if self.alternative == "two-sided" else ""
+        )
+        return (
+            f"H₀: {tested} = 0, {p_str} (method: permutation, {draws}, "
+            f"{self.scheme}, seed {self.random_state}), "
+            f"{decision} at α = {self.alpha}{note}"
+        )
 
     def summary(self) -> dict:
         """
@@ -499,33 +491,33 @@ class HypothesisTestResult:
         Returns
         -------
         dict
-            Keys: p_value, alpha, reject_null, method, point, coefficient,
-            and method-specific fields.
+            Every field but null_distribution, under its own name. The
+            fields of the method that did not run are None.
         """
-        result = {
-            "p_value": self.p_value,
-            "alpha": self.alpha,
-            "reject_null": self.reject_null,
+
+        def as_int(value):
+            return None if value is None else int(value)
+
+        def as_float(value):
+            return None if value is None else float(value)
+
+        return {
+            "coefficient_name": self.coefficient_name,
+            "weights_type": self.weights_type,
+            "weight_matrix": self.weight_matrix,
+            "point": float(self.point),
             "method": self.method,
-            "point": self.point,
-            "coefficient": self.coefficient,
+            "alternative": self.alternative,
+            "p_value": float(self.p_value),
+            "alpha": float(self.alpha),
+            "reject_null": self.reject_null,
+            "z_statistic": as_float(self.z_statistic),
+            "null_variance": as_float(self.null_variance),
+            "null_variance_reference": self.null_variance_reference,
+            "n_permutations": as_int(self.n_permutations),
+            "scheme": self.scheme,
+            "random_state": as_int(self.random_state),
+            "n_usable": as_int(self.n_usable),
+            "n_at_or_above": as_int(self.n_at_or_above),
+            "n_at_or_below": as_int(self.n_at_or_below),
         }
-
-        if self.z_statistic is not None:
-            result["z_statistic"] = self.z_statistic
-        if self.null_variance is not None:
-            result["null_variance"] = self.null_variance
-        if self.null_variance_source is not None:
-            result["null_variance_source"] = self.null_variance_source
-        if self.n_permutations is not None:
-            result["n_permutations"] = self.n_permutations
-        for name in ("alternative", "n_usable", "n_at_or_above", "n_at_or_below"):
-            value = getattr(self, name)
-            if value is not None:
-                result[name] = value if name == "alternative" else int(value)
-        if self.scheme is not None:
-            result["scheme"] = self.scheme
-        if self.random_state is not None:
-            result["random_state"] = int(self.random_state)
-
-        return result

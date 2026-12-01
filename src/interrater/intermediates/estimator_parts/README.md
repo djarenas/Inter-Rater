@@ -18,6 +18,11 @@ A frozen dataclass. Built from class methods (`identity`, `linear`,
 (`build_from_categories`), which is how the analyzers get theirs. The object remembers its
 `kind` -> a report can say *how* a coefficient was weighted.
 
+A result records its weighting in plain types, as `weights_type` and
+`weight_matrix`. `check_weights`, in the same file, checks such a record
+against the kinds `Weights` defines. `PanelResult` and
+`HypothesisTestResult` both call it, so neither depends on the other.
+
 ## NijMatrix
 
 The counts matrix every group coefficient reads. Entry (i, j) is how many

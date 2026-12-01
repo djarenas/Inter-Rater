@@ -45,10 +45,15 @@ acceleration. See `ci_results/README.md`.
 |------------------------|------------------------------------------------------------------|---------------------------------------------------------------------|
 | `PanelResult`       | ABC with `summary() -> dict`; the profiles, ci_method, weighting and seed, checked once | Every result can describe itself in plain types.                    |
 | `AgreementParts`       | observed, chance, kind ('agreement' for Po/Pe, 'disagreement' for Do/De), weighted | Rebuilds the coefficient, so a result can check its point against them. |
-| `HypothesisTestResult` | p_value, alpha, reject_null, method, point, alternative; z and null variance source (parametric) or null distribution, counts, scheme and seed (permutation) | Test against H0: coefficient = 0.                                   |
+| `HypothesisTestResult` | coefficient_name, weighting, point, method, alternative, p_value, alpha, reject_null; z, null variance and its reference (parametric) or null distribution, counts, scheme and seed (permutation) | Test against H0: coefficient = 0.                                   |
 
 **`HypothesisTestResult` is standalone.** It has no point estimate or
-interval of its own, so it does not descend from `PanelResult`.
+interval of its own, so it does not descend from `PanelResult`. It follows
+the same rules: every field is passed by name, with no defaults, so the
+fields of the method that did not run are passed as None and refused
+otherwise. Its weighting is checked by the same function as
+`PanelResult`'s, `check_weights` in `estimator_parts/weights.py`, and
+printed beside the coefficient when it is not "identity".
 
 **Its p-value can be recomputed.** A permutation test records `n_usable`,
 `n_at_or_above` and `n_at_or_below`, and is refused if its p-value does not
