@@ -21,7 +21,8 @@ it is Fleiss' kappa, so subset permutation refuses it and points to
 
 Weights come from the semantics, as in the analyzers. Every pair or subset
 is computed with them, and the result records them (`weights_type`,
-`weight_matrix`).
+`weight_matrix`). It also records the seed (`random_state`) that every
+pair's or subset's bootstrap stream was spawned from.
 
 
 ## rater_combinations.py

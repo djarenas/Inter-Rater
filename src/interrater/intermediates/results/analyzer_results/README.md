@@ -27,8 +27,13 @@ PointEstimateResult
 └── LightKappaResult           n_pairs + pair_parts + pair_kappa_max
 ```
 
-Every result also has `ci_method`, `weights_type` and `weight_matrix` from
-`PanelResult`; Scott, Conger and Light always record `"identity"`.
+Every result also has `ci_method`, `weights_type`, `weight_matrix` and
+`random_state` from `PanelResult`; Scott, Conger and Light always record
+`"identity"`. The seed is in `summary()`, and the printed data line ends with
+it (`seed 42`) when the interval is a bootstrap one. A parametric interval
+used no random numbers, which results in `random_state=None` and no seed
+printed; a result refuses a seed on a parametric interval and None on a
+bootstrap one.
 
 | Class                      | What It Holds                                   | Why It Exists                                                                 |
 |----------------------------|--------------------------------------------------|-------------------------------------------------------------------------------|

@@ -93,6 +93,7 @@ class CongerKappaResult(IndividualMarginalResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from IndividualMarginalResult (which validates
     # balance_profile is not None and rater_profile is a RaterProfile)

@@ -219,4 +219,5 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
             # No weighted form, so always unweighted
             weights_type="identity",
             weight_matrix=None,
+            random_state=self.config.random_state,
         )

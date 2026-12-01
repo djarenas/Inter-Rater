@@ -277,4 +277,10 @@ class FleissKappaAnalyzer(GroupAnalyzer):
             ci_method=self.config.ci_method,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
+            # A parametric interval uses no random numbers, which results
+            # in no seed to record
+            random_state=(
+                None if self.config.ci_method == "parametric_null"
+                else self.config.random_state
+            ),
         )

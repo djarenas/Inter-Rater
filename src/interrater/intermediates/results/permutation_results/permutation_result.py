@@ -43,9 +43,11 @@ def interval_notes(ci: BootstrapCIResult) -> list[str]:
     """
     notes = []
     if ci.method_used is None:
-        notes.append(f"no method ran [{ci.method_intended} requested]")
+        notes.append(f"method: none [{ci.method_intended} requested]")
     elif ci.degraded:
-        notes.append(f"{ci.method_used} [{ci.method_intended} requested]")
+        notes.append(
+            f"method: {ci.method_used} [{ci.method_intended} requested]"
+        )
     if ci.n_failed:
         notes.append(
             f"all {ci.n_failed} failed" if ci.n_usable == 0
@@ -91,9 +93,10 @@ class PermutationResult(PanelResult):
     (Inherited from PanelResult: balance_profile, the full panel before
     subsetting; rater_profile, the panel's raters in position order,
     injected ones included, through which every pair and subset is named;
-    ci_method, "percentile" or "bca"; and weights_type and weight_matrix,
+    ci_method, "percentile" or "bca"; weights_type and weight_matrix,
     the weighting every pair or subset was computed with, always
-    "identity" for a coefficient with no weighted form.)
+    "identity" for a coefficient with no weighted form; and random_state,
+    the seed every pair's or subset's bootstrap stream was spawned from.)
     """
 
     # Attribute declaration
@@ -104,6 +107,7 @@ class PermutationResult(PanelResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Populated at this level
     coefficient_name: str
@@ -129,6 +133,19 @@ class PermutationResult(PanelResult):
             super().__post_init__()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+
+        self._check_seed_used()
+
+    def _check_seed_used(self) -> None:
+        """
+        Every pair or subset is bootstrapped (there is no parametric null for
+        a permutation analysis), which results in a seed always being used.
+        """
+        if self.random_state is None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be the seed every "
+                f"bootstrap was spawned from, got None"
+            )
 
     def _accepts_weights(self) -> bool:
         """Whether my coefficient's own result records a weighting."""
@@ -281,6 +298,8 @@ class PermutationResult(PanelResult):
             )
         # Keys are positions into rater_names, so those must be sound first
         self._check_profiles()
+        # Each unit's seed is compared with mine, so mine must be there first
+        self._check_seed_used()
         expected = result_class_for(self.coefficient_name)
         points = []
         kept = set()  # whether each computed unit kept its draws
@@ -320,6 +339,13 @@ class PermutationResult(PanelResult):
                 raise ValueError(
                     f"{word} {key} was built with ci_method "
                     f"'{unit.ci_method}', not '{self.ci_method}'"
+                )
+            # Every unit's stream was spawned from my seed
+            if unit.random_state != self.random_state:
+                raise ValueError(
+                    f"{word} {key} records random_state {unit.random_state}, "
+                    f"not {self.random_state}; every {word}'s bootstrap was "
+                    f"spawned from this result's seed"
                 )
             # The mean is weighted as its units are, so they must agree
             if hasattr(unit, "weights_type") and (
@@ -369,13 +395,15 @@ class PermutationResult(PanelResult):
 
             Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.377, 0.605] (...), correlated bootstrap
               ! independent bootstrap: ...           (independent mean only)
-              199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated
+              199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated; seed 42
                 raters      κ     95% CI            subjects
                 0, 1    0.539    [0.383, 0.682]       199
                 ...
 
         The mean's interval prints itself, so its fallbacks and failures
-        travel with it. Up to MAX_ROWS_PRINTED rows are listed; above that,
+        travel with it. The seed ends the data line: every pair's or subset's
+        bootstrap stream was spawned from it. Up to MAX_ROWS_PRINTED rows are
+        listed; above that,
         a line points to to_frame(), which holds them all.
         """
         from ....contracts import MAX_ROWS_PRINTED
@@ -396,7 +424,7 @@ class PermutationResult(PanelResult):
             weights = f"{PointEstimateResult._weights_phrase(self.weights_type)}; "
         lines.append(
             f"  {bp.n_subjects:,} subjects; {self._raters_phrase()}; "
-            f"{weights}each {unit} on {pool}"
+            f"{weights}each {unit} on {pool}; {self._seed_phrase()}"
         )
 
         rows = self._units()

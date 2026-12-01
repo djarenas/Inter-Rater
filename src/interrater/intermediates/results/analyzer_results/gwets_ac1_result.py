@@ -81,6 +81,9 @@ class GwetsAC1Result(PointEstimateResult):
         "identity" (AC1), or "linear", "quadratic" or "custom" (AC2).
     weight_matrix : list[list[float]] | None
         The weight matrix, None when unweighted.
+    random_state : int | None
+        The seed the analysis was run with (from PanelResult). Never None
+        here: this coefficient has no parametric interval.
     """
 
     # Attribute declaration
@@ -98,6 +101,7 @@ class GwetsAC1Result(PointEstimateResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PointEstimateResult
     point: float

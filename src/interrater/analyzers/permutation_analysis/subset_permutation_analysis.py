@@ -180,6 +180,7 @@ class SubsetPermutationAnalysis(PermutationAnalysis):
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             **self._weights_record(),
+            random_state=coc.random_state,
             per_k_results=per_k_results,
             ks=list(self.ks),
         )
@@ -340,6 +341,7 @@ class SubsetPermutationAnalysis(PermutationAnalysis):
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             **self._weights_record(),
+            random_state=coc.random_state,
             subset_results=subset_results,
             n_subsets=n_subsets,
             subset_k=k,

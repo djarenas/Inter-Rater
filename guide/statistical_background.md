@@ -410,9 +410,9 @@ print(result)
 ```
 
 ```
-Cohen's κ = 0.111 [-0.102, 0.389] (95% CI, percentile, n=1000)
+Cohen's κ = 0.111 [-0.102, 0.389] (95% CI, method: percentile, n=1000)
   Po = 0.840, Pe = 0.820; κ_max = 1.000 (these raters' marginals)
-  100 subjects; unweighted
+  100 subjects; unweighted; seed 42
 ```
 
 The interval includes zero: on a hundred essays, these two are not

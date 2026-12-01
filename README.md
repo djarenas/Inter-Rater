@@ -168,8 +168,8 @@ print(pairwise)
 ```
 
 ```
-Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.387, 0.608] (95% CI, bca, n=4000), correlated bootstrap
-  199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated
+Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.387, 0.608] (95% CI, method: bca, n=4000), correlated bootstrap
+  199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated; seed 42
     raters              κ  95% CI          subjects
     rater0, rater1  0.539  [0.376, 0.681]       199
     rater0, rater2  0.453  [0.296, 0.613]       199

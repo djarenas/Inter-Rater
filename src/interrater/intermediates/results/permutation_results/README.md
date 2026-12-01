@@ -7,7 +7,8 @@ one k, or across several k at once.
 
 ```
 PermutationResult               coefficient_name, ci_method, balance_profile,
-                                rater_profile, weights_type, weight_matrix
+                                rater_profile, weights_type, weight_matrix,
+                                random_state
 ├── PairwisePermutationResult   all C(n_raters, 2) pairs
 ├── SubsetPermutationResult     leave-k-out at a single k
 └── MultiKSubsetResult          several k values at once
@@ -15,7 +16,7 @@ PermutationResult               coefficient_name, ci_method, balance_profile,
 
 | Class                       | What It Holds                                                                 | Why It Exists                                                        |
 |-----------------------------|--------------------------------------------------------------------------------|----------------------------------------------------------------------|
-| `PermutationResult`         | coefficient_name, ci_method, balance_profile, rater_profile, weights_type, weight_matrix | Shared base. Deliberately carries no point estimate -- see below.    |
+| `PermutationResult`         | coefficient_name, ci_method, balance_profile, rater_profile, weights_type, weight_matrix, random_state | Shared base. Deliberately carries no point estimate -- see below.    |
 | `PairwisePermutationResult` | pair_results (each pair's own result, or NotComputed), n_pairs, mean_over_pairs; optionally bootstrap_mean_method and bootstrap_ci_of_mean (holding the mean's draws) | All C(n_raters, 2) pairwise coefficients, each a full result.                |
 | `SubsetPermutationResult`   | subset_results (each subset's own result, or NotComputed), n_subsets, subset_k, mean_over_subsets; the same two optional fields for the mean | Leave-one-out or leave-k-out at a single k.                          |
 | `MultiKSubsetResult`        | per_k_results (dict[int, SubsetPermutationResult]), ks                          | Stability curve: how the coefficient moves as more raters are removed. |
@@ -45,7 +46,8 @@ agreement profiles, ...
 fails:
 
 - each unit is the coefficient's own result class, or `NotComputed`;
-- each was built with the container's `ci_method`;
+- each was built with the container's `ci_method` and `random_state` --
+  every unit's bootstrap stream was spawned from that seed;
 - each unit that records weights has the container's `weights_type` and
   `weight_matrix` -- the mean is weighted as its units are;
 - each computed unit has a bootstrap interval -- the per-unit bootstrap
@@ -57,7 +59,9 @@ fails:
 `weights_type` and `weight_matrix` come from the semantics, as for a single
 coefficient: `"identity"` and `None` when unweighted. `summary()` has both,
 and the printed data line states the weighting -- `quadratic weights`,
-`unweighted` -- for coefficients that have a weighted form. A
+`unweighted` -- for coefficients that have a weighted form. The data line
+ends with the seed (`seed 42`), which reproduces every unit's bootstrap
+when the analysis is run again with the same config. A
 `MultiKSubsetResult` checks that every k was weighted the same way.
 
 **A unit with no coefficient holds `NotComputed`**, which says why: "raters

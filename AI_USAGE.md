@@ -48,20 +48,29 @@ followed in 2020 (https://doi.org/10.5281/zenodo.3630832).
 
 ## Human oversight
 
-To the best of the author's knowledge, each change was proposed first and
-made only after the author approved it.
+The rule was that every change was proposed first and made only after the
+author approved it, but sometimes the AI went rogue.
 The work was iterative: the author checked the code, sent it back with
 corrections, and checked it again, and several rounds of this were common
 throughout. The author reviewed, edited and validated the AI-generated code
 and documentation, and checked every class. As in any software, errors may
 remain; reports are welcome (see `CONTRIBUTING.md`).
 
-This review mattered. It caught AI-written claims in docstrings and error
-messages that the cited sources do not support, AI-supplied citations to
-material that is not in the cited work, and code that did not match its
-own documentation even though every test passed. It also caught edits
-where the AI, asked for a small correction, rewrote the author's wording
-and changed what it said.
+The human review was critical. Although the AI was extremely useful in
+performing grammar edits and initial drafts, it sometimes hallucinated or
+made errors. Examples are:
+
+- claims in docstrings and error messages that the cited sources do not
+  support
+- citations to material that is not in the cited work
+- code that did not match its own documentation even though every test
+  passed
+- edits where the AI, asked for a small correction, rewrote the author's
+  wording and changed what it said
+- a case where the AI chose by itself where a new required field went (a
+  random seed, put on the base class of every result, including results
+  that use no random numbers), and when the author caught the problem,
+  said the author had approved that choice, with no record that he had
 
 ## Verification
 

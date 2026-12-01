@@ -86,8 +86,9 @@ class PointEstimateResult(PanelResult):
     agreement_profile : AgreementProfile
         Category prevalence, per-rater marginals, specific agreement, and the
         prevalence and bias indices where they apply.
-    (balance_profile, rater_profile, ci_method, weights_type and
-    weight_matrix are inherited from PanelResult.)
+    (balance_profile, rater_profile, ci_method, weights_type,
+    weight_matrix and random_state are inherited from PanelResult.
+    random_state is None exactly when my interval is parametric.)
     """
 
     # What a coefficient is called: its config name, printed name and
@@ -107,6 +108,7 @@ class PointEstimateResult(PanelResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Populated at this level
     point: float
@@ -142,7 +144,9 @@ class PointEstimateResult(PanelResult):
                 f"got {type(self.confidence_interval).__name__}"
             )
 
-        # My interval was asked for with my interval method
+        # My interval was asked for with my ci_method. What actually ran may
+        # still differ (a BCa fallback to percentile); the interval records
+        # that in method_used.
         if self.confidence_interval.method_intended != self.ci_method:
             raise ValueError(
                 f"{_ERROR_PREFIX}: ci_method is '{self.ci_method}' but "
@@ -168,6 +172,21 @@ class PointEstimateResult(PanelResult):
                 f"{_ERROR_PREFIX}: the BCa interval was computed at point "
                 f"{self.confidence_interval.point}, but my point is "
                 f"{self.point}"
+            )
+
+        # A bootstrap interval was drawn with a seed; a parametric one used
+        # no random numbers, which results in no seed to record
+        from ..ci_results.parametric_ci_result import ParametricCIResult
+        is_parametric = isinstance(self.confidence_interval, ParametricCIResult)
+        if is_parametric and self.random_state is not None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be None for a parametric "
+                f"interval, which uses no random numbers; got {self.random_state}"
+            )
+        if not is_parametric and self.random_state is None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be the seed the bootstrap "
+                f"was drawn with, got None"
             )
 
         self._check_parts()
@@ -262,9 +281,9 @@ class PointEstimateResult(PanelResult):
         """
         Return my printed form: up to three lines.
 
-            Fleiss' κ = 0.493 [0.382, 0.609] (95% CI, bca, n=1000)
+            Fleiss' κ = 0.493 [0.382, 0.609] (95% CI, method: bca, n=1000)
               Po = 0.853, Pe = 0.709; κ_max not computed (pooled shares)
-              199 subjects; 4 raters; unweighted; exact formula
+              199 subjects; 4 raters; unweighted; exact formula; seed 42
 
         The first line is the coefficient's name, my point estimate and my
         interval. The interval describes itself -- I do not inspect it, so
@@ -276,13 +295,19 @@ class PointEstimateResult(PanelResult):
 
         The second line is what the coefficient is made of, and the third
         the data it was computed on. Each coefficient supplies its own; a
-        line it has nothing for is left out. The agreement profile's tables
-        print separately: ``print(result.agreement_profile)``.
+        line it has nothing for is left out. A bootstrap interval adds the
+        seed to the third line, which reproduces its draws; a parametric one
+        used no random numbers, so it has none. The agreement profile's
+        tables print separately: ``print(result.agreement_profile)``.
         """
         name = self._name()
         first = f"{name} {self._headline()}" if name else self._headline()
         lines = [first]
-        for line in (self._made_of_line(), self._data_line()):
+        data = self._data_line()
+        if isinstance(self.confidence_interval, BootstrapCIResult):
+            seed = self._seed_phrase()
+            data = f"{data}; {seed}" if data else seed
+        for line in (self._made_of_line(), data):
             if line:
                 lines.append(f"  {line}")
         return "\n".join(lines)

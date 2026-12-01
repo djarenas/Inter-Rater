@@ -56,6 +56,9 @@ class MultiKSubsetResult(PermutationResult):
         Inherited. The weighting every subset of every k was computed with.
     weight_matrix : list[list[float]] | None
         Inherited. The matrix used; None when unweighted.
+    random_state : int | None
+        Inherited. The seed the analysis was run with. Never None here:
+        every pair or subset is bootstrapped.
     per_k_results : dict[int, SubsetPermutationResult]
         One result per subset size. Keys are k values (each >= 2),
         values are complete SubsetPermutationResult objects.
@@ -72,6 +75,7 @@ class MultiKSubsetResult(PermutationResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PermutationResult
     coefficient_name: str
@@ -229,7 +233,7 @@ class MultiKSubsetResult(PermutationResult):
               k=2   6 subsets   mean 0.492 [0.367, 0.601]
               k=3   4 subsets   mean 0.493 [0.370, 0.600]
               k=4   1 subset    mean 0.493 [0.372, 0.600]
-              intervals: 95% CI, percentile, n=300, correlated bootstrap
+              intervals: 95% CI, method: percentile, n=300, correlated bootstrap, seed 42
 
         Each k's full list prints from print(result.per_k_results[k]). A k
         whose bootstrap ran and produced nothing says so, rather than
@@ -277,8 +281,8 @@ class MultiKSubsetResult(PermutationResult):
         else:
             lines.append(
                 f"  intervals: {first_ci.confidence_level:.0%} CI, "
-                f"{first_ci.method_intended}, n={first_ci.n_resamples}, "
-                f"{method} bootstrap"
+                f"method: {first_ci.method_intended}, n={first_ci.n_resamples}, "
+                f"{method} bootstrap, {self._seed_phrase()}"
             )
             if method == "independent":
                 lines.append(f"  ! {INDEPENDENT_MEAN_CAVEAT}")

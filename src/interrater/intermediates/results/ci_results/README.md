@@ -39,12 +39,12 @@ can sit entirely to one side of the estimate, correctly. `PointEstimateResult` r
 including anything that qualifies its bounds. Real output examples:
 
 ```
-[0.481, 0.565] (95% CI, bca, n=1000)
-[0.481, 0.565] (95% CI, percentile [bca requested], n=1000)
-[0.481, 0.565] (95% CI, bca, n=1200, 12 failed)
-[0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
-[undefined] (95% CI, no method ran [bca requested], n=200, all 200 failed)
-[0.401, 0.639] (95% CI, null variance of Fleiss, Nee & Landis (1979), Eq. 12 -- width assumes coefficient = 0, reproduction only)
+[0.481, 0.565] (95% CI, method: bca, n=1000)
+[0.481, 0.565] (95% CI, method: percentile [bca requested], n=1000)
+[0.481, 0.565] (95% CI, method: bca, n=1200, 12 failed)
+[0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
+[undefined] (95% CI, method: none [bca requested], n=200, all 200 failed)
+[0.401, 0.639] (95% CI, method: parametric null, null variance of Fleiss, Nee & Landis (1979), Eq. 12 -- width assumes coefficient = 0, reproduction only)
 ```
 
 Each stays on one line, because the holder prints it inside its own line.

@@ -125,7 +125,7 @@ result.ci_method           # "percentile"
 result.balance_profile     # BalanceProfile(...)
 
 print(result.confidence_interval)
-# [0.316, 0.534] (95% CI, percentile, n=1000)
+# [0.316, 0.534] (95% CI, method: percentile, n=1000)
 ```
 
 
@@ -157,7 +157,7 @@ An interval with fewer usable draws than Efron & Tibshirani's rough minimum
 (1000 for BCa, 250 for percentile) says so when printed:
 
 ```
-[0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
+[0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
 ```
 
 Why the code does it this way (where `a` comes from, when BCa falls back,

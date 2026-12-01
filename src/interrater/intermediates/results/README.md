@@ -43,7 +43,7 @@ acceleration. See `ci_results/README.md`.
 
 | Class                  | What It Holds                                                    | Why It Exists                                                      |
 |------------------------|------------------------------------------------------------------|---------------------------------------------------------------------|
-| `PanelResult`       | ABC with `summary() -> dict`; the profiles, ci_method and weighting, checked once | Every result can describe itself in plain types.                    |
+| `PanelResult`       | ABC with `summary() -> dict`; the profiles, ci_method, weighting and seed, checked once | Every result can describe itself in plain types.                    |
 | `AgreementParts`       | observed, chance, kind ('agreement' for Po/Pe, 'disagreement' for Do/De), weighted | Rebuilds the coefficient, so a result can check its point against them. |
 | `HypothesisTestResult` | p_value, alpha, reject_null, method, point, alternative; z and null variance source (parametric) or null distribution, counts, scheme and seed (permutation) | Test against H0: coefficient = 0.                                   |
 
@@ -65,8 +65,9 @@ is NaN are not counted in `n_usable`. A NaN observed coefficient is refused.
   `__post_init__` wraps `super().__post_init__()`, so the child's prefix
   appears even when the parent's check fails.
 - **Self-describing.** What is needed to read the number travels with it:
-  `ci_method`, `weights_type` and `weight_matrix`, `is_exact` (Scott's pi),
-  the balance and rater profiles. A caller never has to ask the config.
+  `ci_method`, `weights_type` and `weight_matrix`, `random_state`,
+  `is_exact` (Scott's pi), the balance and rater profiles. A caller never
+  has to ask the config.
 - **Imports.** Some callers import from the module file rather than from
   these `__init__`s, so moving a file means updating those imports.
 

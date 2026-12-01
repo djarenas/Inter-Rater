@@ -188,4 +188,5 @@ class GwetAC1Analyzer(GroupAnalyzer):
             ci_method=self.config.ci_method,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
+            random_state=self.config.random_state,
         )

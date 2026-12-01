@@ -90,6 +90,9 @@ class CohenKappaResult(IndividualMarginalResult):
         The weight matrix that was used, as nested lists (row i, column j is
         the credit for categories i and j). None when unweighted. Recorded so
         a report shows the numbers, not only the name of the scheme.
+    random_state : int | None
+        The seed the analysis was run with; None for a parametric interval,
+        which uses no random numbers (from PanelResult).
     """
 
     # Attribute declaration
@@ -110,6 +113,7 @@ class CohenKappaResult(IndividualMarginalResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from IndividualMarginalResult (which validates
     # balance_profile is not None and rater_profile is a RaterProfile)

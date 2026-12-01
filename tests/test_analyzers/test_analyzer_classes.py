@@ -1185,6 +1185,37 @@ class TestParametricCIResultMethods:
 # ------------------------------------------------------------------ #
 
 
+class TestResultRecordsTheSeed:
+    """The seed in the config reaches the result and its printout."""
+
+    def test_bootstrap_result_carries_and_prints_seed(self):
+        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
+        from interrater.analyzers.configs import FleissKappaConfig
+
+        config = FleissKappaConfig(n_resamples=20, random_state=7)
+        result = FleissKappaAnalyzer(_make_ratings(3), config).estimate()
+
+        assert result.random_state == 7
+        assert result.summary()["random_state"] == 7
+        rendered = str(result)
+        assert "seed 7" in rendered
+        assert "method: percentile" in rendered
+
+    def test_parametric_result_has_no_seed(self):
+        """A parametric interval uses no random numbers: the seed is None."""
+        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
+        from interrater.analyzers.configs import FleissKappaConfig
+
+        # Both parametric warnings are pinned in TestParametricNullDisclosure
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            config = FleissKappaConfig(ci_method="parametric_null", random_state=7)
+            result = FleissKappaAnalyzer(_make_ratings(3), config).estimate()
+
+        assert result.random_state is None
+        assert result.summary()["random_state"] is None
+
+
 class TestParametricNullDisclosure:
     """
     Choosing parametric_null is disclosed twice, saying different things.
@@ -1259,6 +1290,9 @@ class TestParametricNullDisclosure:
         assert "null variance" in rendered
         assert "coefficient = 0" in rendered
         assert "reproduction only" in rendered
+        assert "method: parametric null" in rendered
+        # No draws, so no seed to print
+        assert "seed" not in rendered
 
     def test_direct_construction_warns_too(self):
         """The reproduction recipe is still disclosed.

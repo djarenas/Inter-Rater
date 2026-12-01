@@ -239,17 +239,17 @@ class BootstrapCIResult(CIResult):
         """
         Return a compact string representation of the interval.
 
-        Format: [0.481, 0.565] (95% CI, bca, n=1000)
+        Format: [0.481, 0.565] (95% CI, method: bca, n=1000)
 
         A fallback is named rather than hidden, and so is a failure count,
         a method that never ran at all, and bounds resting on fewer usable
         draws than the method is normally given:
 
-            [0.481, 0.565] (95% CI, bca, n=1000)
-            [0.481, 0.565] (95% CI, percentile [bca requested], n=1000)
-            [0.481, 0.565] (95% CI, bca, n=1200, 12 failed)
-            [0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
-            [undefined] (95% CI, no method ran [bca requested], n=200, all 200 failed)
+            [0.481, 0.565] (95% CI, method: bca, n=1000)
+            [0.481, 0.565] (95% CI, method: percentile [bca requested], n=1000)
+            [0.481, 0.565] (95% CI, method: bca, n=1200, 12 failed)
+            [0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
+            [undefined] (95% CI, method: none [bca requested], n=200, all 200 failed)
 
         The third line is n=1200 rather than n=1000 deliberately. BCa asked
         for exactly 1000 with any failure at all has fewer than 1000 usable,
@@ -262,11 +262,13 @@ class BootstrapCIResult(CIResult):
 
         meta = [f"{self.confidence_level:.0%} CI"]
         if self.method_used is None:
-            meta.append(f"no method ran [{self.method_intended} requested]")
+            meta.append(f"method: none [{self.method_intended} requested]")
         elif self.degraded:
-            meta.append(f"{self.method_used} [{self.method_intended} requested]")
+            meta.append(
+                f"method: {self.method_used} [{self.method_intended} requested]"
+            )
         else:
-            meta.append(self.method_used)
+            meta.append(f"method: {self.method_used}")
         meta.append(f"n={self.n_resamples}")
         if self.n_failed:
             meta.append(

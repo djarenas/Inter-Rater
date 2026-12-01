@@ -88,6 +88,7 @@ class ScottsPiResult(PointEstimateResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PointEstimateResult
     point: float

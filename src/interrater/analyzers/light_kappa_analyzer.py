@@ -235,6 +235,7 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
             # No weighted form, so always unweighted
             weights_type="identity",
             weight_matrix=None,
+            random_state=self.config.random_state,
             pair_parts=pair_parts,
             pair_kappa_max=pair_kappa_max,
         )

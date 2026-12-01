@@ -290,4 +290,10 @@ class ScottsAnalyzer(GroupAnalyzer):
             # No weighted form, so always unweighted
             weights_type="identity",
             weight_matrix=None,
+            # A parametric interval uses no random numbers, which results
+            # in no seed to record
+            random_state=(
+                None if self.config.ci_method == "parametric_null"
+                else self.config.random_state
+            ),
         )

@@ -170,6 +170,7 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             **self._weights_record(),
+            random_state=coc.random_state,
             pair_results=pair_results,
             n_pairs=n_pairs,
             mean_over_pairs=mean_over_pairs,

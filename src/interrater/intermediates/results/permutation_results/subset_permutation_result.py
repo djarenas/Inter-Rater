@@ -87,6 +87,9 @@ class SubsetPermutationResult(PermutationResult):
         weighted the same way.
     weight_matrix : list[list[float]] | None
         Inherited. The matrix used; None when unweighted.
+    random_state : int | None
+        Inherited. The seed the analysis was run with. Never None here:
+        every pair or subset is bootstrapped.
     subset_results : dict[tuple[int, ...], PointEstimateResult | NotComputed]
         Each subset's result, computed on the subjects at least two of its
         raters rated: its balance profile says how many, since a subset
@@ -124,6 +127,7 @@ class SubsetPermutationResult(PermutationResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PermutationResult
     coefficient_name: str

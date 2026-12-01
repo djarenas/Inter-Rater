@@ -86,6 +86,9 @@ class PairwisePermutationResult(PermutationResult):
         weighted the same way.
     weight_matrix : list[list[float]] | None
         Inherited. The matrix used; None when unweighted.
+    random_state : int | None
+        Inherited. The seed the analysis was run with. Never None here:
+        every pair or subset is bootstrapped.
     pair_results : dict[tuple[int, int], PointEstimateResult | NotComputed]
         Each pair's result, computed on the subjects both raters rated: its
         balance profile says how many, since a pair resting on 756 subjects
@@ -120,6 +123,7 @@ class PairwisePermutationResult(PermutationResult):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PermutationResult
     coefficient_name: str

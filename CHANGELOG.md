@@ -16,6 +16,16 @@ versioning follows [semver](https://semver.org/).
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- Every result records `random_state`, the seed the analysis was run
+  with, and must be given it: an int, or None when no random draws were
+  made, checked when the result is built, and in `summary()`. A result
+  with a parametric interval must record None, and one with a bootstrap
+  interval an int, as `HypothesisTestResult` already did for permutation
+  and parametric tests. Permutation results always bootstrap, so they
+  refuse None, and a pair's or subset's result must record the same seed
+  as the permutation result that holds it, since each unit's bootstrap is
+  spawned from that seed.
+
 - The default hypothesis test alternative is now `greater` (agreement above
   chance), not `two-sided`. A config that does not set `alternative` gives
   a one-sided p-value; set `alternative: two-sided` for the old behaviour.
@@ -137,6 +147,13 @@ versioning follows [semver](https://semver.org/).
   a `TypeError`, including one of whole floats such as 1.0.
 
 ### Changed
+
+- Printed intervals name their method as `method: percentile`, `method:
+  bca` or `method: parametric null`. An interval that ran another method
+  than asked says `method: percentile [bca requested]`, and one where
+  nothing ran says `method: none [bca requested]`. A result with a
+  bootstrap interval prints its seed on the data line (`seed 42`), as do
+  permutation results; a parametric interval, which has no draws, does not.
 
 - `AnalysisResult` is renamed `PanelResult` (`panel_result.py`): it is
   the root of the results that describe a coefficient on a panel of

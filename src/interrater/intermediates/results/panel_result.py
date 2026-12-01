@@ -25,8 +25,8 @@ class PanelResult(ABC):
     coefficient's result (PointEstimateResult) and (2) a permutation
     analysis's result (PermutationResult). Both describe a coefficient
     computed on a panel of raters, so I hold what they share: the panel's
-    profiles, the interval method, and the weighting, and I validate them
-    once.
+    profiles, the interval method, the weighting, and the seed, and I
+    validate them once.
 
     In this package, a panel is a set of raters and the ratings they gave a
     set of subjects. A pair or subset of raters, with their ratings, is a
@@ -45,7 +45,7 @@ class PanelResult(ABC):
     My attributes, and my subclasses', are passed by name (keyword-only):
     ``FleissKappaResult(point=..., confidence_interval=..., ...,
     balance_profile=..., rater_profile=..., ci_method="bca",
-    weights_type="identity", weight_matrix=None)``.
+    weights_type="identity", weight_matrix=None, random_state=42)``.
 
     Attributes
     ----------
@@ -62,6 +62,12 @@ class PanelResult(ABC):
     weight_matrix : list[list[float]] | None
         The weight matrix that was used, as nested lists; None exactly when
         weights_type is "identity".
+    random_state : int | None
+        The seed the analysis was run with (the config's random_state). It
+        reproduces every bootstrap draw, including those a permutation
+        analysis spawns for each pair or subset. None when no random draws
+        were made: a parametric interval uses no random numbers, so a seed
+        on it would suggest the seed shaped the result.
     """
 
     # The interval methods my class allows. Fleiss, Cohen and Scott add
@@ -73,14 +79,16 @@ class PanelResult(ABC):
     ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
-        """Validate the profiles, the interval method and the weighting."""
+        """Validate the profiles, interval method, weighting and seed."""
         self._check_profiles()
         self._check_ci_method()
         self._check_weights()
+        self._check_random_state()
 
     def _check_profiles(self) -> None:
         """Both profiles are there, of the right type, about the same data."""
@@ -161,6 +169,21 @@ class PanelResult(ABC):
                 f"weights_type must be 'identity', got '{self.weights_type}'"
             )
 
+    def _check_random_state(self) -> None:
+        """The seed is an int, or None when no random draws were made.
+
+        Which of the two a result must hold, my children say.
+        """
+        if self.random_state is None:
+            return
+        if isinstance(self.random_state, bool) or not isinstance(
+            self.random_state, (int, np.integer)
+        ):
+            raise TypeError(
+                f"{_ERROR_PREFIX}: random_state must be int or None, "
+                f"got {type(self.random_state).__name__}"
+            )
+
     def _accepts_weights(self) -> bool:
         """Whether my coefficient has a weighted form. Subclasses say."""
         # Just an extra precaution to ensure proper inheritance of the
@@ -197,11 +220,12 @@ class PanelResult(ABC):
     # Helpers for subclasses ------------------------------------------------- #
 
     def _panel_summary(self) -> dict:
-        """The shared part of summary(): profiles, interval method, weights."""
+        """The shared part of summary(): profiles, interval method, weights, seed."""
         return {
             "ci_method": self.ci_method,
             "weights_type": self.weights_type,
             "weight_matrix": self.weight_matrix,
+            "random_state": None if self.random_state is None else int(self.random_state),
             "balance": self.balance_profile.summary(),
             "raters": self.rater_profile.summary(),
         }
@@ -213,3 +237,7 @@ class PanelResult(ABC):
     def _raters_phrase(self) -> str:
         """'4 raters'."""
         return f"{self.rater_profile.n_raters} raters"
+
+    def _seed_phrase(self) -> str:
+        """'seed 42'."""
+        return f"seed {self.random_state}"

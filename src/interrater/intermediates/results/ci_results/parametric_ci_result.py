@@ -123,9 +123,9 @@ class ParametricCIResult(CIResult):
         The caveat travels with the number rather than living only in the
         documentation, because the number is what gets copied into a table:
 
-            [0.401, 0.639] (95% CI, null variance of Fleiss, Nee & Landis
-                            (1979), Eq. 12 -- width assumes coefficient = 0,
-                            reproduction only)
+            [0.401, 0.639] (95% CI, method: parametric null, null variance
+                            of Fleiss, Nee & Landis (1979), Eq. 12 -- width
+                            assumes coefficient = 0, reproduction only)
 
         I stay on one line. Whoever holds me prints me inside their own
         single-line description, so the full account belongs in the warning
@@ -142,7 +142,11 @@ class ParametricCIResult(CIResult):
             if self.variance_source == "null"
             else f"{self.variance_source} variance of {self.variance_reference}"
         )
-        return f"{bounds} ({self.confidence_level:.0%} CI, {caveat})"
+        method = (
+            "method: parametric null" if self.method_used is not None
+            else "method: none [parametric null requested]"
+        )
+        return f"{bounds} ({self.confidence_level:.0%} CI, {method}, {caveat})"
 
     def summary(self) -> dict:
         """
