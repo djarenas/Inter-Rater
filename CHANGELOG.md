@@ -1,7 +1,10 @@
 # Changelog
 
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-versioning follows [semver](https://semver.org/).
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+The package is in beta (see the PyPI classifier). Versions are numbered
+major.minor.patch, but until a stable release any version may contain
+breaking changes; they are listed under "Breaking".
 
 ## [Unreleased]
 

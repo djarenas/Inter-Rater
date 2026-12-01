@@ -87,6 +87,9 @@ is much easier to accept.
   one.
 - **Every new behaviour has a test, and every new refusal has a test that
   triggers it.**
+- **A design that turns out to be wrong is fixed, not carried forward.** The
+  package does not guarantee backwards compatibility. A change that breaks
+  existing code is listed under "Breaking" in the CHANGELOG.
 
 The reasons behind these rules are in `guide/why_objects.md`.
 
