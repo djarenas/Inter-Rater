@@ -85,6 +85,11 @@ versioning follows [semver](https://semver.org/).
 
 ### Added
 
+- `example_data/Synthetic_with_drops`: a made-up screening where the
+  cleaner drops three raters and five subjects over three passes, each a
+  cascade from the one before. Its printed cleaning report is a worked example in
+  `reports/README.md`, and a test fails if the two ever differ.
+
 - `AgreementProfilePlotter`, built from `Ratings` or a coefficient's result
   like the other profile plotters. `draw_rater_marginals()` shows each
   rater's share in each category; `draw_specific_agreement()` shows each

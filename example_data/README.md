@@ -20,6 +20,7 @@ example_data/
   Fleiss1971/          counts only, as published (turned into Ratings in memory)
   Gwet_example/        ratings
   Synthetic_2raters/   ratings
+  Synthetic_with_drops/  ratings that lose raters and subjects to the cleaner
   SR1_OSF2018/         prelim + main, plus permutation configs and weighted examples
   SR2_JSRC2019/        ratings
   SR3_JGIM2019/        ratings
@@ -341,6 +342,49 @@ Synthetic dataset for testing 2-rater agreement coefficients.
 - Here the parametric null interval is wider than the bootstrap interval.
 - With no strong skew, the coefficients are close: Cohen's and Fleiss' κ
   (0.641), B-P (0.670), AC1 (0.683).
+
+---
+
+### Synthetic_with_drops/synthetic_with_drops_data.csv
+
+A made-up abstract screening built to make the cleaner drop raters and
+subjects, so the cleaning report has something to show. Not from a real
+study.
+
+| Property | Value |
+|---|---|
+| Subjects | 30 in, 25 kept |
+| Raters | 8 in (ann, bob, cat, dan, eli, eve, fay, gil), 5 kept |
+| Categories | 3: include, exclude, maybe |
+| Format | CSV with a header and a `subject_id` column; `-` marks an abstract a reviewer did not screen |
+| Minimums | 2 ratings per rater, 2 per subject |
+| Notes | Synthetic, not from a real study. The 25 kept abstracts were simulated once (seed 42) and saved. |
+
+ann, bob, cat, dan and eli screened most abstracts. Three reviewers
+screened only two, each overlapping the next: eve screened abstract_01;
+fay abstract_01 and abstract_02; gil abstract_02 and abstract_03, which
+ann also screened. abstract_04 was screened by nobody and abstract_05 by
+bob alone.
+
+Within a pass the cleaner judges raters first, then subjects on what the
+raters left. So the drops run:
+
+| Pass | Raters dropped | Subjects dropped |
+|---|---|---|
+| 1 | eve (1 rating) | abstract_01 (only fay left), abstract_04 (none), abstract_05 (bob only) |
+| 2 | fay (now 1 rating) | abstract_02 (only gil left) |
+| 3 | gil (now 1 rating) | abstract_03 (only ann left) |
+| 4 | none | none |
+
+- Passes 2 and 3 are the cascade: fay and gil each had 2 ratings in the
+  file, and fell below the minimum only because a subject they rated went
+  in the pass before.
+- The report gives each dropped rater's count in the pass that removed
+  them, so fay and gil show 1 rating, not the 2 they had in the file.
+- The printed cleaning report is the worked example in
+  `src/interrater/reports/README.md`.
+- `tests/test_example_data/test_synthetic_with_drops.py` checks the
+  passes, what was dropped and what was kept.
 
 ---
 

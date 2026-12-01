@@ -43,6 +43,7 @@ EXAMPLE_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "example_data
 FLEISS_DIR     = EXAMPLE_DATA_DIR / "Fleiss1971"
 GWET_DIR       = EXAMPLE_DATA_DIR / "Gwet_example"
 SYNTHETIC_DIR  = EXAMPLE_DATA_DIR / "Synthetic_2raters"
+DROPS_DIR      = EXAMPLE_DATA_DIR / "Synthetic_with_drops"
 SR1_DIR        = EXAMPLE_DATA_DIR / "SR1_OSF2018"
 SR2_DIR        = EXAMPLE_DATA_DIR / "SR2_JSRC2019"
 SR3_DIR        = EXAMPLE_DATA_DIR / "SR3_JGIM2019"

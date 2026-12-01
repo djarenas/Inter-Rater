@@ -45,6 +45,51 @@ says how the data was cleaned and by which release.
 delegates to each sub-report's `render()`. When semantics changed, an
 extra section names what moved and why it matters for the arithmetic.
 
+## A worked example
+
+`example_data/Synthetic_with_drops` is a made-up screening of 30 abstracts
+by 8 reviewers, built so that raters and subjects are dropped over three
+passes (its README section walks through them). Cleaned with its own
+config, `print(cleaner.report)` gives:
+
+```
+CleaningReport
+    in         : 30 rows x 9 columns
+    out        : 25 subjects x 5 raters (83.3% of rows kept)
+
+Matching
+    cells      : 240
+    no rating  : 143 (59.6%): 0 arrived null, 143 matched a missing marker
+    matched    : '-' 143
+
+Drops
+    rule       : at least 2 ratings per rater and 2 per subject (settled after 4 passes)
+    raters     : 3 removed
+                 eve (1 rating), fay (1 rating), gil (1 rating)
+    subjects   : 5 removed
+                 1 subject holding 0 ratings, 4 subjects holding 1 rating
+
+Categories (cleaned data: 90 ratings)
+    share      : include 22%, exclude 60%, maybe 18%
+
+Semantics
+    declared   : 8 raters ['ann', 'bob', 'cat', 'dan', 'eli', 'eve', 'fay', 'gil'], K=3
+    effective  : 5 raters ['ann', 'bob', 'cat', 'dan', 'eli'], K=3
+    raters     : eve (1 rating), fay (1 rating), gil (1 rating) fell below min_ratings_per_rater and were dropped
+
+    Your Ratings carries the effective declaration, not the one you wrote.
+    The effective declaration is in summary() in the shape a semantics
+    YAML takes, if you want to adopt it.
+```
+
+- "9 columns" counts the `subject_id` column with the 8 raters.
+- "settled after 4 passes": three passes dropped something and the fourth
+  dropped nothing, which is how the cleaner knows to stop.
+- fay and gil show 1 rating, not the 2 each had in the file: the report
+  gives the count each rater was judged on in the pass that removed them.
+- The Semantics section appears because raters were dropped, which changes
+  the rating task the Ratings describes.
+
 ## Dependencies
 
 - `semantics` -- `RatingsSemantics`, `DistanceCategories` (for the
