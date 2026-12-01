@@ -276,8 +276,8 @@ class PermutationResult(PanelResult):
         self, results: dict, k: int, n_units: int, mean: float, word: str,
     ) -> None:
         """
-        My pairs or subsets are the results they claim to be, and the mean
-        is theirs.
+        My pairs or subsets are the results they claim to be, all of them,
+        and the mean is theirs.
 
         Each unit is the coefficient's own result class or NotComputed, keyed
         by a sorted tuple of k rater indices, built with my interval method.
@@ -291,6 +291,14 @@ class PermutationResult(PanelResult):
         if not isinstance(results, dict):
             raise TypeError(
                 f"{word}_results must be a dict, got {type(results).__name__}"
+            )
+        # An analysis keeps every combination, a NotComputed one included, so
+        # my mean is over all of the panel's {word}s and never over some of them
+        n_raters = self.rater_profile.n_raters
+        if n_units != math.comb(n_raters, k):
+            raise ValueError(
+                f"there are {n_units} {word}s, but {n_raters} raters have "
+                f"C({n_raters}, {k}) = {math.comb(n_raters, k)}"
             )
         if len(results) != n_units:
             raise ValueError(

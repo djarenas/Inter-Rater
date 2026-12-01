@@ -180,6 +180,11 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- A pairwise or subset result accepted fewer pairs or subsets than the
+  panel has, if `n_pairs` or `n_subsets` was lowered to match, which made
+  its mean an average over part of the panel. The count must now be
+  C(n_raters, k), as the docstrings said; an analysis keeps every
+  combination, a `NotComputed` one included.
 - Several result fields accepted True or False as a number: `n_pairs`,
   `n_subsets`, `subset_k`, multi-k's `ks`, `mean_over_pairs`,
   `mean_over_subsets`, and a hypothesis test's `p_value`, `alpha`,

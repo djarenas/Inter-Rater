@@ -1814,11 +1814,26 @@ class TestPairwisePermutationResultValidation:
         with pytest.raises(ValueError, match="n_pairs must be >= 1"):
             PairwisePermutationResult(**_pairwise_kwargs(n_pairs=0))
 
-    def test_n_pairs_mismatch(self):
-        with pytest.raises(
-            ValueError, match="pair_results has 3 entries but there are 5 pairs"
-        ):
+    def test_n_pairs_not_every_pair(self):
+        """Three raters have C(3, 2) = 3 pairs, never 5."""
+        with pytest.raises(ValueError, match=r"3 raters have C\(3, 2\) = 3"):
             PairwisePermutationResult(**_pairwise_kwargs(n_pairs=5))
+
+    def test_pair_left_out_refused(self):
+        """
+        A pair dropped, and n_pairs lowered to match: the mean would be over
+        part of the panel. An analysis keeps every pair, NotComputed or not.
+        """
+        units = _units(PAIRS)
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match=r"there are 2 pairs, but 3 raters have C\(3, 2\) = 3"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units, n_pairs=2))
+
+    def test_entries_fewer_than_n_pairs(self):
+        units = _units(PAIRS)
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match="pair_results has 2 entries but there are 3 pairs"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
 
     def test_pair_must_be_a_result(self):
         """A bare number is no longer a pair: a pair is a result."""
@@ -2158,12 +2173,23 @@ class TestSubsetPermutationResultValidation:
         with pytest.raises(ValueError, match="n_subsets must be >= 1"):
             SubsetPermutationResult(**_subset_kwargs(n_subsets=0))
 
-    def test_n_subsets_mismatch(self):
-        with pytest.raises(
-            ValueError,
-            match="subset_results has 3 entries but there are 5 subsets",
-        ):
+    def test_n_subsets_not_every_subset(self):
+        """Three raters have C(3, 2) = 3 subsets of two, never 5."""
+        with pytest.raises(ValueError, match=r"3 raters have C\(3, 2\) = 3"):
             SubsetPermutationResult(**_subset_kwargs(n_subsets=5))
+
+    def test_subset_left_out_refused(self):
+        """A subset dropped, and n_subsets lowered to match."""
+        units = _units(SUBSETS_K2, "fleiss_kappa")
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match=r"there are 2 subsets, but 3 raters have C\(3, 2\) = 3"):
+            SubsetPermutationResult(**_subset_kwargs(subset_results=units, n_subsets=2))
+
+    def test_entries_fewer_than_n_subsets(self):
+        units = _units(SUBSETS_K2, "fleiss_kappa")
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match="subset_results has 2 entries but there are 3 subsets"):
+            SubsetPermutationResult(**_subset_kwargs(subset_results=units))
 
     def test_subset_must_be_its_coefficients_class(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
