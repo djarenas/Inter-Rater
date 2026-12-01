@@ -1943,6 +1943,11 @@ class TestPairwisePermutationResultValidation:
         with pytest.raises(ValueError, match="records random_state 7, not 42"):
             PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
 
+    def test_parent_checked_before_my_fields(self):
+        """Parents first: a bad seed is reported before a bad n_pairs."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            PairwisePermutationResult(**_pairwise_kwargs(random_state="42", n_pairs=0))
+
     def test_n_pairs_not_int(self):
         """Non-int n_pairs raises TypeError."""
         with pytest.raises(TypeError, match="n_pairs must be int"):
@@ -2251,6 +2256,11 @@ class TestSubsetPermutationResultConstruction:
 
 class TestSubsetPermutationResultValidation:
     """Each validation constraint tested with one failing input."""
+
+    def test_parent_checked_before_my_fields(self):
+        """Parents first: a bad seed is reported before a bad subset_k."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            SubsetPermutationResult(**_subset_kwargs(random_state="42", subset_k=1))
 
     def test_subset_k_not_int(self):
         with pytest.raises(TypeError, match="subset_k must be int"):
@@ -3980,6 +3990,15 @@ class TestLightKappaResult:
         with pytest.raises(ValueError, match="n_pairs must be"):
             LightKappaResult(
                 point=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, n_pairs=999, ci_method="bca",
+                **_light(0.55),
+            )
+
+    def test_parent_checked_before_n_pairs(self):
+        """Parents first: a bad seed is reported before a bad n_pairs."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            LightKappaResult(
+                point=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state="42", weight_matrix=None,
+                n_pairs=3.0, ci_method="bca",
                 **_light(0.55),
             )
 

@@ -160,6 +160,11 @@ versioning follows [semver](https://semver.org/).
 
 ### Changed
 
+- Every result runs its parents' checks before its own. The pairwise,
+  subset and multi-k results, and Light's `n_pairs`, used to check their
+  own fields first. Valid results are unaffected; an object with several
+  things wrong now reports the inherited one first.
+
 - `LightKappaResult` is now an `IndividualMarginalResult`, as
   `LightKappaAnalyzer` is an `IndividualMarginalAnalyzer`.
 

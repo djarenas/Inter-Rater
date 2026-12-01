@@ -135,12 +135,6 @@ class LightKappaResult(IndividualMarginalResult):
     def __post_init__(self) -> None:
         """Validate Light's kappa result attributes."""
 
-        # Validate n_pairs
-        if not isinstance(self.n_pairs, int):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: n_pairs must be int, "
-                f"got {type(self.n_pairs).__name__}"
-            )
         # Call parent validation (profiles, interval method, weighting,
         # point, interval and draws)
         try:
@@ -148,6 +142,12 @@ class LightKappaResult(IndividualMarginalResult):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
+        # Validate n_pairs
+        if not isinstance(self.n_pairs, int):
+            raise TypeError(
+                f"{_ERROR_PREFIX}: n_pairs must be int, "
+                f"got {type(self.n_pairs).__name__}"
+            )
         # After the parent has checked rater_profile is a RaterProfile
         expected_pairs = self.rater_profile.n_raters * (self.rater_profile.n_raters - 1) // 2
         if self.n_pairs != expected_pairs:

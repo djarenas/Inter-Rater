@@ -89,6 +89,12 @@ class MultiKSubsetResult(PermutationResult):
     def __post_init__(self) -> None:
         """Validate multi-k subset result attributes."""
 
+        # My parents' checks first, so mine can rely on what they checked
+        try:
+            super().__post_init__()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+
         # Validate ks
         if not isinstance(self.ks, list):
             raise TypeError(
@@ -182,12 +188,6 @@ class MultiKSubsetResult(PermutationResult):
                     f"{_ERROR_PREFIX}: per_k_results[{k}] has "
                     f"subset_k={result.subset_k}, expected {k}"
                 )
-
-        # Call parent validation
-        try:
-            super().__post_init__()
-        except (ValueError, TypeError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
     # Public API ------------------------------------------------------------- #
 

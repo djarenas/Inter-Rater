@@ -147,6 +147,12 @@ class SubsetPermutationResult(PermutationResult):
     def __post_init__(self) -> None:
         """Validate subset permutation result attributes."""
 
+        # My parents' checks first, so mine can rely on what they checked
+        try:
+            super().__post_init__()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+
         # --- Each subset ----------------------------------------------------- #
 
         # Validate subset_k first (needed by key validation below)
@@ -242,12 +248,6 @@ class SubsetPermutationResult(PermutationResult):
                     f"'{self.bootstrap_ci_of_mean.method_intended}', but my "
                     f"ci_method is '{self.ci_method}'"
                 )
-
-        # Call parent validation
-        try:
-            super().__post_init__()
-        except (ValueError, TypeError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
     # Public API ------------------------------------------------------------- #
 

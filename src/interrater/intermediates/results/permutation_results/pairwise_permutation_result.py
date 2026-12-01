@@ -142,6 +142,12 @@ class PairwisePermutationResult(PermutationResult):
     def __post_init__(self) -> None:
         """Validate pairwise permutation result attributes."""
 
+        # My parents' checks first, so mine can rely on what they checked
+        try:
+            super().__post_init__()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+
         # --- Each pair ------------------------------------------------------- #
 
         # Validate n_pairs
@@ -221,12 +227,6 @@ class PairwisePermutationResult(PermutationResult):
                     f"'{self.bootstrap_ci_of_mean.method_intended}', but my "
                     f"ci_method is '{self.ci_method}'"
                 )
-
-        # Call parent validation
-        try:
-            super().__post_init__()
-        except (ValueError, TypeError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
     # Public API ------------------------------------------------------------- #
 

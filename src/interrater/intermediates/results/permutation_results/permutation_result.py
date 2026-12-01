@@ -117,7 +117,8 @@ class PermutationResult(PanelResult):
     def __post_init__(self) -> None:
         """Validate permutation result attributes."""
 
-        # Validate coefficient_name
+        # Before my parent's checks, not after: PanelResult asks
+        # _accepts_weights(), which looks my coefficient_name up
         if not isinstance(self.coefficient_name, str):
             raise TypeError(
                 f"{_ERROR_PREFIX}: coefficient_name must be str, "
@@ -296,10 +297,7 @@ class PermutationResult(PanelResult):
                 f"{word}_results has {len(results)} entries but there are "
                 f"{n_units} {word}s"
             )
-        # Keys are positions into rater_names, so those must be sound first
-        self._check_profiles()
-        # Each unit's seed is compared with mine, so mine must be there first
-        self._check_seed_used()
+        # My profiles and seed were checked before this runs (parents first)
         expected = result_class_for(self.coefficient_name)
         points = []
         kept = set()  # whether each computed unit kept its draws
