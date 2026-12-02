@@ -180,6 +180,13 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- `MultiKSubsetResult.to_frame()` raised a bare `NotImplementedError`: it
+  inherited `to_frame` without the pairs or subsets it reads. It now
+  stacks each k's frame into one, with a first column `k`.
+- `MultiKSubsetResult` did not check each k's seed: a k could record
+  another `random_state` than the analysis it came from. Each k must now
+  record the parent's, as each pair or subset must record its
+  container's.
 - A pairwise or subset result accepted fewer pairs or subsets than the
   panel has, if `n_pairs` or `n_subsets` was lowered to match, which made
   its mean an average over part of the panel. The count must now be

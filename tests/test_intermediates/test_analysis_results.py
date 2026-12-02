@@ -26,6 +26,7 @@ import math
 import warnings
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from interrater.intermediates.results import (
@@ -2471,6 +2472,23 @@ class TestMultiKSubsetResultConstruction:
         assert isinstance(r, PanelResult)
 
 
+class TestMultiKSubsetResultToFrame:
+    """One frame with every subset of every k, and a column saying which k."""
+
+    def test_k_column_first(self):
+        frame = MultiKSubsetResult(**_multi_k_kwargs()).to_frame()
+        assert frame.columns[0] == "k"
+
+    def test_every_subset_of_every_k(self):
+        """Three subsets of two raters, then the one subset of three."""
+        r = MultiKSubsetResult(**_multi_k_kwargs())
+        frame = r.to_frame()
+        assert list(frame["k"]) == [2, 2, 2, 3]
+        for k in r.ks:
+            rows = frame[frame["k"] == k].drop(columns="k").reset_index(drop=True)
+            pd.testing.assert_frame_equal(rows, r[k].to_frame())
+
+
 class TestMultiKSubsetResultValidation:
     """Each validation constraint tested with one failing input."""
 
@@ -2496,6 +2514,20 @@ class TestMultiKSubsetResultValidation:
         """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
         with pytest.raises(TypeError, match="ks elements must be int"):
             MultiKSubsetResult(**_multi_k_kwargs(ks=[True, 3]))
+
+    def test_per_k_seed_must_match(self):
+        """Every k's bootstraps are spawned from the analysis's one seed."""
+        bp = _bp()
+        units = {
+            key: dataclasses.replace(unit, random_state=7)
+            for key, unit in _units(SUBSETS_K2, "fleiss_kappa").items()
+        }
+        k2 = SubsetPermutationResult(**_subset_kwargs(
+            balance_profile=bp, random_state=7, subset_results=units,
+        ))
+        k3 = SubsetPermutationResult(**_subset_k3_kwargs(balance_profile=bp))
+        with pytest.raises(ValueError, match=r"per_k_results\[2\] records random_state 7, but the parent's is 42"):
+            MultiKSubsetResult(**_multi_k_kwargs(balance_profile=bp, per_k_results={2: k2, 3: k3}))
 
     def test_ks_value_too_small(self):
         with pytest.raises(ValueError, match="ks values must be >= 2"):

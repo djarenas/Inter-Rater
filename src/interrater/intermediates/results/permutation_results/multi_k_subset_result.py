@@ -17,6 +17,8 @@ from .permutation_result import (
 from .subset_permutation_result import SubsetPermutationResult
 
 if TYPE_CHECKING:
+    import pandas as pd
+
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
 
@@ -188,6 +190,13 @@ class MultiKSubsetResult(PermutationResult):
                     f"'{result.weights_type}', but the parent says "
                     f"'{self.weights_type}'"
                 )
+            # Every k's bootstraps were spawned from the analysis's one seed
+            if result.random_state != self.random_state:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: per_k_results[{k}] records "
+                    f"random_state {result.random_state}, but the parent's is "
+                    f"{self.random_state}"
+                )
             if result.subset_k != k:
                 raise ValueError(
                     f"{_ERROR_PREFIX}: per_k_results[{k}] has "
@@ -292,6 +301,28 @@ class MultiKSubsetResult(PermutationResult):
             if method == "independent":
                 lines.append(f"  ! {INDEPENDENT_MEAN_CAVEAT}")
         return "\n".join(lines)
+
+    def to_frame(self) -> pd.DataFrame:
+        """
+        Every subset of every k as a row of a pandas DataFrame.
+
+        Each k's own frame (see PermutationResult.to_frame), stacked in
+        order of k, with a first column k saying which size the row is.
+        ``result.to_frame().to_csv("subsets.csv")`` writes them all.
+
+        Returns
+        -------
+        pd.DataFrame
+            Column k, then the columns of PermutationResult.to_frame.
+        """
+        import pandas as pd
+
+        frames = []
+        for k in self.ks:
+            frame = self.per_k_results[k].to_frame()
+            frame.insert(0, "k", k)
+            frames.append(frame)
+        return pd.concat(frames, ignore_index=True)
 
     def summary(self) -> dict:
         """

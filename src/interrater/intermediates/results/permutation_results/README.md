@@ -140,7 +140,8 @@ interval its jackknife estimates too (see
 `to_frame()` gives one row per pair or subset -- raters, estimate,
 ci_lower, ci_upper, point_outside_interval, method_used, n_failed,
 subjects, not_computed -- to save with `to_csv`. Empty cells are NaN, so it
-reads back from CSV unchanged. The printed table is made from the same rows.
+reads back from CSV unchanged. The printed table is made from the same rows. A
+`MultiKSubsetResult` stacks its ks' frames into one, with a first column `k`.
 
 A unit's point outside its own interval raises no warning; with many pairs
 there would be one per pair. Its row says `POINT OUTSIDE INTERVAL`, and the
