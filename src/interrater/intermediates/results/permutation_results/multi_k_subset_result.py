@@ -241,13 +241,14 @@ class MultiKSubsetResult(PermutationResult):
 
     def __str__(self) -> str:
         """
-        Return my printed form: one line per k.
+        Return my printed form: one line per k. From SR1 in example_data,
+        subset_k="all", 1000 resamples:
 
             Subsets, Fleiss' κ: 199 subjects, 4 raters, unweighted
-              k=2   6 subsets   mean 0.492 [0.367, 0.601]
-              k=3   4 subsets   mean 0.493 [0.370, 0.600]
-              k=4   1 subset    mean 0.493 [0.372, 0.600]
-              intervals: 95% CI, method: percentile, n=300, correlated bootstrap, seed 42
+              k=2   6 subsets   mean 0.492   [0.369, 0.603]
+              k=3   4 subsets   mean 0.493   [0.374, 0.603]
+              k=4   1 subset    mean 0.493   [0.373, 0.603]
+              intervals: 95% CI, method: percentile, n=1000, correlated bootstrap, seed 42
 
         Each k's full list prints from print(result.per_k_results[k]). A k
         whose bootstrap ran and produced nothing says so, rather than
@@ -331,8 +332,9 @@ class MultiKSubsetResult(PermutationResult):
         Returns
         -------
         dict
-            Parent keys (coefficient_name, ci_method, balance) plus
-            ks (list of k values) and per_k (dict keyed by k, each
+            PermutationResult's keys (coefficient_name, ci_method,
+            weights_type, weight_matrix, random_state, balance, raters)
+            plus ks (list of k values) and per_k (dict keyed by k, each
             value being that k's summary()).
         """
         result = super().summary()

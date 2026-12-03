@@ -240,12 +240,13 @@ class PairwisePermutationResult(PermutationResult):
 
     def __str__(self) -> str:
         """
-        Return my printed form: the mean, then every pair.
+        Return my printed form: the mean, then every pair. From SR1 in
+        example_data, as in the package README:
 
-            Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.377, 0.605] (95% CI, percentile, n=500), correlated bootstrap
-              199 subjects; 4 raters; each pair on the subjects both raters rated
-                raters      κ  95% CI          subjects
-                0, 1    0.539  [0.383, 0.682]       199
+            Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.387, 0.608] (95% CI, method: bca, n=4000), correlated bootstrap
+              199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated; seed 42
+                raters              κ  95% CI          subjects
+                rater0, rater1  0.539  [0.376, 0.681]       199
                 ...
 
         An independent mean adds a "!" line under the first. Above
@@ -273,7 +274,8 @@ class PairwisePermutationResult(PermutationResult):
         Returns
         -------
         dict
-            Parent keys (coefficient_name, ci_method, balance, raters);
+            PermutationResult's keys (coefficient_name, ci_method,
+            weights_type, weight_matrix, random_state, balance, raters);
             n_pairs, mean_over_pairs; pair_results, a list with one entry per pair:
             ``{"raters": [names], "positions": [i, j], "result": its own
             summary or {"not_computed": reason}}``; and, when the mean was

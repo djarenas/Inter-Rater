@@ -264,12 +264,13 @@ class SubsetPermutationResult(PermutationResult):
 
     def __str__(self) -> str:
         """
-        Return my printed form: the mean, then every subset.
+        Return my printed form: the mean, then every subset. From SR1 in
+        example_data, k=3, 1000 resamples:
 
-            Subsets of 3 raters, Fleiss' κ, 4 subsets: mean = 0.493 [0.370, 0.600] (...), correlated bootstrap
-              199 subjects; 4 raters; each subset on the subjects at least two of its raters rated
-                raters         κ  95% CI          subjects
-                0, 1, 2    0.514  [0.367, 0.642]       199
+            Subsets of 3 raters, Fleiss' κ, 4 subsets: mean = 0.493 [0.374, 0.603] (95% CI, method: percentile, n=1000), correlated bootstrap
+              199 subjects; 4 raters; unweighted; each subset on the subjects at least two of its raters rated; seed 42
+                raters                      κ  95% CI          subjects
+                rater0, rater1, rater2  0.514  [0.376, 0.642]       199
                 ...
 
         An independent mean adds a "!" line under the first. Above
@@ -298,7 +299,8 @@ class SubsetPermutationResult(PermutationResult):
         Returns
         -------
         dict
-            Parent keys (coefficient_name, ci_method, balance, raters);
+            PermutationResult's keys (coefficient_name, ci_method,
+            weights_type, weight_matrix, random_state, balance, raters);
             subset_k, n_subsets, mean_over_subsets; subset_results, a list
             with one entry per subset:
             ``{"raters": [names], "positions": [i, j], "result": its own

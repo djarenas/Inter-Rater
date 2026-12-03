@@ -55,7 +55,7 @@ class PointEstimateResult(PanelResult):
     My parent, PanelResult, holds and checks what I share with a
     permutation result: the balance and rater profiles (so every result is
     self-describing without going back to the input data), the interval
-    method and the weighting.
+    method, the weighting and the seed.
 
     I also carry the observed and chance terms (``parts``), the
     largest value the coefficient could reach with these marginals
@@ -387,7 +387,8 @@ class PointEstimateResult(PanelResult):
             error of the usable draws, None when too few are usable -- the
             draw counts are in 'ci'; ``{"not_computed": reason}`` when the
             draws were not kept); 'ci_method', 'weights_type',
-            'weight_matrix', 'balance' and 'raters' (from PanelResult); and
+            'weight_matrix', 'random_state', 'balance' and 'raters' (from
+            PanelResult); and
             'parts', 'kappa_max' and 'agreement_profile', each a plain value
             or ``{"not_computed": reason}``.
         """

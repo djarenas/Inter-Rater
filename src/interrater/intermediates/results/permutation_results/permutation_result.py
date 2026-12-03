@@ -84,6 +84,8 @@ class PermutationResult(PanelResult):
         Coefficient computed on every C(n_raters, 2) pair of raters.
     SubsetPermutationResult
         Coefficient computed on every C(n_raters, k) subset of raters.
+    MultiKSubsetResult
+        One SubsetPermutationResult per subset size k.
 
     Attributes
     ----------
@@ -237,7 +239,7 @@ class PermutationResult(PanelResult):
         -------
         dict
             Keys: coefficient_name, ci_method, weights_type,
-            weight_matrix, balance, raters.
+            weight_matrix, random_state, balance, raters.
         """
         return {
             "coefficient_name": self.coefficient_name,
