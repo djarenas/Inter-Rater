@@ -90,7 +90,8 @@ def within_rater_shuffle(
             f"{_ERROR_PREFIX}: category_index must be np.ndarray, "
             f"got {type(category_index).__name__}"
         )
-    if not isinstance(n_permutations, int):
+    # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
         raise TypeError(
             f"{_ERROR_PREFIX}: n_permutations must be int, "
             f"got {type(n_permutations).__name__}"
@@ -187,7 +188,8 @@ def within_subject_shuffle(
             f"{_ERROR_PREFIX}: category_index must be np.ndarray, "
             f"got {type(category_index).__name__}"
         )
-    if not isinstance(n_permutations, int):
+    # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
         raise TypeError(
             f"{_ERROR_PREFIX}: n_permutations must be int, "
             f"got {type(n_permutations).__name__}"
@@ -274,7 +276,8 @@ def pool_and_redistribute(
             f"{_ERROR_PREFIX}: category_index must be np.ndarray, "
             f"got {type(category_index).__name__}"
         )
-    if not isinstance(n_permutations, int):
+    # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
         raise TypeError(
             f"{_ERROR_PREFIX}: n_permutations must be int, "
             f"got {type(n_permutations).__name__}"

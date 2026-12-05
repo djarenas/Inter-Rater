@@ -1830,6 +1830,13 @@ class TestPairwisePermutationResultValidation:
         with pytest.raises(ValueError, match=r"there are 2 pairs, but 3 raters have C\(3, 2\) = 3"):
             PairwisePermutationResult(**_pairwise_kwargs(pair_results=units, n_pairs=2))
 
+    def test_bool_rater_index_in_key_refused(self):
+        """bool is a subclass of int (PEP 285): (False, 1) would otherwise pass as (0, 1)."""
+        units = _units(PAIRS)
+        units = {((False, 1) if key == (0, 1) else key): unit for key, unit in units.items()}
+        with pytest.raises(ValueError, match="keys must be sorted tuples"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
+
     def test_entries_fewer_than_n_pairs(self):
         units = _units(PAIRS)
         del units[(1, 2)]

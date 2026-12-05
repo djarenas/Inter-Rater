@@ -68,7 +68,8 @@ def subject_bootstrap(
     """
     # Type checks
     _check_data(data)
-    if not isinstance(n_resamples, int):
+    # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, (int, np.integer)):
         raise TypeError(
             f"{_ERROR_PREFIX}: n_resamples must be int, "
             f"got {type(n_resamples).__name__}"

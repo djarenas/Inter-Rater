@@ -84,6 +84,11 @@ class TestSubjectBootstrapValidation:
         with pytest.raises(TypeError, match="n_resamples must be int"):
             list(subject_bootstrap(data_3x2, n_resamples=5.0))
 
+    def test_n_resamples_bool_refused(self, data_3x2):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(subject_bootstrap(data_3x2, n_resamples=True))
+
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, data_3x2, seed):
         """None is refused too, so every run can be reproduced."""
@@ -218,6 +223,11 @@ class TestWithinRaterShuffleValidation:
         with pytest.raises(TypeError, match="n_permutations must be int"):
             list(within_rater_shuffle(ratings_3x2, n_permutations=5.0))
 
+    def test_n_permutations_bool_refused(self, ratings_3x2):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="n_permutations must be int"):
+            list(within_rater_shuffle(ratings_3x2, n_permutations=True))
+
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, ratings_3x2, seed):
         """None is refused too, so every run can be reproduced."""
@@ -314,6 +324,11 @@ class TestWithinSubjectShuffleValidation:
     def test_n_permutations_not_int(self, ratings_3x2):
         with pytest.raises(TypeError, match="n_permutations must be int"):
             list(within_subject_shuffle(ratings_3x2, n_permutations=5.0))
+
+    def test_n_permutations_bool_refused(self, ratings_3x2):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="n_permutations must be int"):
+            list(within_subject_shuffle(ratings_3x2, n_permutations=True))
 
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, ratings_3x2, seed):
@@ -415,6 +430,11 @@ class TestPoolAndRedistributeValidation:
     def test_n_permutations_not_int(self, ratings_3x2):
         with pytest.raises(TypeError, match="n_permutations must be int"):
             list(pool_and_redistribute(ratings_3x2, n_permutations=5.0))
+
+    def test_n_permutations_bool_refused(self, ratings_3x2):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="n_permutations must be int"):
+            list(pool_and_redistribute(ratings_3x2, n_permutations=True))
 
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, ratings_3x2, seed):

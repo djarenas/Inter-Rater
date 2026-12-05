@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from ..panel_result import PanelResult
 from ..analyzer_results import result_class_for
 
@@ -312,9 +314,13 @@ class PermutationResult(PanelResult):
         points = []
         kept = set()  # whether each computed unit kept its draws
         for key, unit in results.items():
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
             if (
                 not isinstance(key, tuple) or len(key) != k
-                or not all(isinstance(i, int) for i in key)
+                or not all(
+                    not isinstance(i, bool) and isinstance(i, (int, np.integer))
+                    for i in key
+                )
                 or list(key) != sorted(set(key))
             ):
                 raise ValueError(

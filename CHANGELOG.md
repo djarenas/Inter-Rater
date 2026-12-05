@@ -205,6 +205,11 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- The resampling functions' `n_permutations` and `n_resamples`, and the
+  rater indices in a pairwise or subset result's keys, accepted True or
+  False as a number (bool is a subclass of int, PEP 285). They now refuse
+  bool and accept numpy integers. The configs already refused it, so only
+  code calling these directly was affected.
 - `MultiKSubsetResult.to_frame()` raised a bare `NotImplementedError`: it
   inherited `to_frame` without the pairs or subsets it reads. It now
   stacks each k's frame into one, with a first column `k`.

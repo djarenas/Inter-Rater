@@ -1,11 +1,11 @@
 # Tests
 
-2388 tests across nine packages and two top-level files, run with `pytest tests/`.
+2457 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 1978 functions expand to 2388 collected tests.
+each run separately; right now 1985 functions expand to 2457 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -68,7 +68,7 @@ RatingsCleaner pipeline.
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
-## test_intermediates/ (759 tests)
+## test_intermediates/ (760 tests)
 
 Tests for the intermediates layer: estimator parts, data profiles, utility
 functions, and the full analysis-result hierarchy. One test file per
@@ -100,7 +100,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | test_agreement_profile.py | AgreementProfile: prevalence equals the p_j the chance terms use, per-category agreement, per-rater marginals | 18 |
 | test_prevalence_bias_index.py | PrevalenceBiasIndex (Byrt, Bishop and Carlin 1993): the four cells, prevalence and bias indices, positive category and rater order | 11 |
 | test_not_computed.py | NotComputed: carries a reason, no truth value, repr, equality | 8 |
-| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (keyword-only and no defaults, each method's fields, coefficient and weighting, == and repr, __str__, summary, counts, scheme and seed, null variance reference), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all | 528 |
+| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (keyword-only and no defaults, each method's fields, coefficient and weighting, == and repr, __str__, summary, counts, scheme and seed, null variance reference), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all | 529 |
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
@@ -130,7 +130,7 @@ during cleaning and analysis.
 | conftest.py | Shared fixtures: DropPass instances, MatchingReport instances | -- |
 
 
-## test_analyzers/ (871 tests)
+## test_analyzers/ (875 tests)
 
 Tests for the analyzer layer: the classes that wire agreement functions,
 CI methods, bootstrap loops, and hypothesis tests into a single `estimate()`
@@ -155,7 +155,7 @@ call. Built bottom-up along the inheritance tree:
 | test_analyzer_classes.py | Error prefixes (all 8 leaf analyzers), permutation tests record scheme and seed (all 8), parametric results name their variance, Scott refuses an injected third rater, class hierarchy (parent class and `_ACCEPTS_WEIGHTS`), config type validation (wrong config rejected for each analyzer), no counts constructor on any analyzer, rater constraints (2-rater enforcement for Scott's/Cohen), hypothesis test guards, smoke estimates (point estimate + CI for all 8), balance profile propagation, CI method in result, seed in result and printout, ParametricCIResult disclosure (config warning, construction warning, validation-before-warning, bootstrap path stays silent) and its method fields (CIResult's method checks) | 243 |
 | test_ci_methods.py | Error prefixes, percentile_ci (normal, edge alpha, sorted, empty, scalar), compute_acceleration (formula, sign, degenerate input, noise gate), bca_ci (normal, edge cases, jackknife required, fallback to percentile and its disclosure), the bootstrap intervals check themselves (counts, percentile and BCa bounds, z0, acceleration, empty, abstract parent), TestEfronLawSchool (reproduces the published acceleration, z0, and central 90% interval from Efron & Tibshirani 1986 Example 3), cross-method consistency | 68 |
 | test_permutation_analysis.py | PermutationAnalysis (construction, validation, weights, _compute_ci, all 7 estimators), PairwisePermutationAnalysis (construction, observed values, per-pair bootstrap, mean bootstrap correlated/independent, result fields, Fleiss 1971 15-pair), SubsetPermutationAnalysis (construction, observed values, measurable pool per subset, per-subset bootstrap, mean bootstrap, result fields, distribution threshold), MultiKSubsetResult (construction, validation, container API, __str__, summary) | 129 |
-| test_resampling_functions.py | subject_bootstrap (count, shape, rows-from-original, K and weights kept, reproducibility, seeds), subject_jackknife (count, shape, leave-one-out, K and weights kept), within_rater_shuffle / within_subject_shuffle / pool_and_redistribute (count, shape, multiset preservation, missing values, reproducibility, changes data, None seed refused) | 64 |
+| test_resampling_functions.py | subject_bootstrap (count, shape, rows-from-original, K and weights kept, reproducibility, seeds), subject_jackknife (count, shape, leave-one-out, K and weights kept), within_rater_shuffle / within_subject_shuffle / pool_and_redistribute (count, shape, multiset preservation, missing values, reproducibility, changes data, None seed refused), True refused as a count | 68 |
 | test_shared_subjects.py | A point and its interval describe the same subjects: pairs and subsets resample the pool they were computed on (the measurable pool), on balanced and partially crossed data | 12 |
 | test_variance_functions.py | fleiss_null_variance (K=2 equal/skewed, K=3 uniform, hand-computed, validation), cohen_null_variance unweighted/weighted (symmetric, asymmetric, identity=None, positive, validation), cross-consistency (Fleiss=Cohen for 2-rater identical marginals) | 27 |
 | conftest.py | Shared fixtures: Fleiss 1971 (NijMatrix + expanded Ratings), 2-rater (10x2, K=2), 3-rater (10x3, K=2), expected-value dicts, minimal configs for all 8 coefficients, PairwisePermutationConfig instances | -- |
@@ -226,6 +226,14 @@ At the top of `tests/`, because it tests the package as a whole: every name
 in `interrater.__all__` imports, once; everything an analysis hands back
 (results, intervals, tests, profiles) is exported at the top level; and
 `import interrater` does not load matplotlib.
+
+
+## test_dataclasses_keyword_only.py (64 tests)
+
+At the top, because it covers the whole package: every dataclass in
+`interrater` (63 of them) takes keyword arguments only, one test each, so a
+new class written without `kw_only=True` fails. One more test checks that the
+walk found them, so an empty walk cannot pass.
 
 
 ## test_unknown_keys.py (11 tests)
