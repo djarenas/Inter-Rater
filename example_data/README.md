@@ -13,7 +13,9 @@ Validation and test datasets for interrater.
 ## Folder layout
 
 Every dataset lives in its own folder with the YAML it needs to load: a data
-file, a semantics file and a cleaner config.
+file, a semantics file and a cleaner config. A folder whose data is analysed in
+the docs also holds the analyzer, permutation or injector configs those
+examples read.
 
 ```
 example_data/
@@ -21,7 +23,7 @@ example_data/
   Gwet_example/        ratings
   Synthetic_2raters/   ratings
   Synthetic_with_drops/  ratings that lose raters and subjects to the cleaner
-  SR1_OSF2018/         prelim + main, plus permutation configs and weighted examples
+  SR1_OSF2018/         prelim + main, plus permutation, injector and weighted examples
   SR2_JSRC2019/        ratings
   SR3_JGIM2019/        ratings
   SR4_FIS_CVD/         ratings
@@ -76,6 +78,14 @@ probably a duplicate and removed, and only the 199 were kept.
   expected disagreement is Fleiss' times n/(n − 1) (Artstein & Poesio 2008,
   §2.6.1; Gwet 2015, Eq. 3), so α = κ + (1 − κ)/n, with n the number of
   ratings. Here n = 796, so the two differ by 0.0006.
+
+**Configs read by the top-level README's examples**
+
+| File | Used for |
+|---|---|
+| `SR1_prelim_analyzer_config.yaml` | Fleiss' κ (4000 resamples, BCa, seed 42) |
+| `SR1_prelim_cohen_pairwise_permutation_config.yaml` | Cohen's κ on every pair, with the correlated bootstrap mean |
+| `SR1_prelim_extremal_injector_config.yaml` | One added reviewer who always picks the majority category (seed 42); also in `guide/rater_substitution.md` |
 
 **Weighted versions of the same data**
 

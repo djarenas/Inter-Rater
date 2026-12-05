@@ -249,6 +249,13 @@ breaking changes; they are listed under "Breaking".
   used on its own. `reproduce_page.py` reads each dataset's analyzer config
   instead of settings written in the script; its point-only datasets now
   use 1000 resamples rather than 250, and every checked value is unchanged.
+- The top-level README's examples and `guide/rater_substitution.md` read
+  their configs from `example_data/SR1_OSF2018/` instead of building them
+  in code: `SR1_prelim_analyzer_config.yaml` for Fleiss' κ, and two new
+  files, `SR1_prelim_cohen_pairwise_permutation_config.yaml` and
+  `SR1_prelim_extremal_injector_config.yaml`. The printed results are
+  unchanged. The `build_from_yaml` examples in `AnalyzerConfig` and
+  `InjectorConfig` name these files.
 - A hypothesis test's printout names its method like an interval does:
   `(method: permutation, 5000 permutations, within_rater_shuffle, seed
   42)` and `z = 3.42, two-sided p = 0.000600 (method: parametric null,

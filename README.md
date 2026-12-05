@@ -115,7 +115,7 @@ ratings = cleaner.ratings          # validated; cannot exist in an invalid state
 
 print(cleaner.report.render())     # what cleaning did, before any statistics
 
-config = FleissKappaConfig(n_resamples=4000, random_state=42, ci_method="bca")
+config = FleissKappaConfig.build_from_yaml(data / "SR1_prelim_analyzer_config.yaml")
 result = FleissKappaAnalyzer(ratings, config).estimate()
 print(f"Fleiss' kappa = {result.point:.3f}  95% CI "
       f"[{result.confidence_interval.lower:.3f}, {result.confidence_interval.upper:.3f}]")
@@ -155,14 +155,11 @@ makes deliberately. [Why objects?](https://djarenas.github.io/packages/interrate
 Every pair of reviewers, with the mean bootstrapped across them correctly:
 
 ```python
-from interrater import (PairwisePermutationAnalysis, PairwisePermutationConfig,
-                        CohenKappaConfig, PermutationBootstrapMeanConfig)
+from interrater import PairwisePermutationAnalysis, PairwisePermutationConfig
 
-pairwise = PairwisePermutationAnalysis(ratings, PairwisePermutationConfig(
-    coefficient_to_compute="cohen_kappa",
-    config_of_coefficient=CohenKappaConfig(n_resamples=4000, random_state=42, ci_method="bca"),
-    bootstrap_mean_config=PermutationBootstrapMeanConfig(method="correlated"),
-)).run()
+pairwise_config = PairwisePermutationConfig.build_from_yaml(
+    data / "SR1_prelim_cohen_pairwise_permutation_config.yaml")
+pairwise = PairwisePermutationAnalysis(ratings, pairwise_config).run()
 
 print(pairwise)
 ```
@@ -187,10 +184,9 @@ And what a fifth reviewer would have done to the number:
 ```python
 from interrater import ExtremalInjector, ExtremalInjectorConfig
 
-augmented = ExtremalInjector(
-    ratings,
-    ExtremalInjectorConfig(n_new_raters=1, strategy="majority", random_state=42),
-).inject()
+injector_config = ExtremalInjectorConfig.build_from_yaml(
+    data / "SR1_prelim_extremal_injector_config.yaml")
+augmented = ExtremalInjector(ratings, injector_config).inject()
 
 FleissKappaAnalyzer(augmented, config).estimate().point   # 0.563, up from 0.493
 ```

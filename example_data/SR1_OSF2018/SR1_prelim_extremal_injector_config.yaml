@@ -1,0 +1,5 @@
+# One added reviewer who always picks the majority category, as in the
+# README's injector example and guide/rater_substitution.md
+strategy: majority
+n_new_raters: 1
+random_state: 42

@@ -45,10 +45,9 @@ random when a subject has no single majority category.
 from interrater.injectors import ExtremalInjector
 from interrater.injectors.configs import ExtremalInjectorConfig
 
-augmented = ExtremalInjector(
-    ratings,
-    ExtremalInjectorConfig(n_new_raters=1, strategy="majority", random_state=42),
-).inject()
+injector_config = ExtremalInjectorConfig.build_from_yaml(
+    "example_data/SR1_OSF2018/SR1_prelim_extremal_injector_config.yaml")
+augmented = ExtremalInjector(ratings, injector_config).inject()
 
 FleissKappaAnalyzer(augmented, config).estimate()
 ```

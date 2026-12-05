@@ -363,7 +363,9 @@ class AnalyzerConfig:
 
         Examples
         --------
-        >>> config = FleissKappaConfig.build_from_yaml("fleiss_config.yaml")
+        >>> config = FleissKappaConfig.build_from_yaml(
+        ...     "example_data/SR1_OSF2018/SR1_prelim_analyzer_config.yaml"
+        ... )
         """
         import yaml
 

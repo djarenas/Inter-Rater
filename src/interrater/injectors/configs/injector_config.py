@@ -151,8 +151,8 @@ class InjectorConfig:
 
         Examples
         --------
-        >>> config = DistributionInjectorConfig.build_from_yaml(
-        ...     "distribution_config.yaml"
+        >>> config = ExtremalInjectorConfig.build_from_yaml(
+        ...     "example_data/SR1_OSF2018/SR1_prelim_extremal_injector_config.yaml"
         ... )
         """
         import yaml
