@@ -137,7 +137,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         """
         from ..intermediates.results import HypothesisTestResult
         from .variance_functions import (
-            FLEISS_NULL_VARIANCE_SOURCE,
+            FLEISS_NULL_VARIANCE_REFERENCE,
             fleiss_null_variance,
         )
 
@@ -175,7 +175,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
             reject_null=self._reject_null(p_value, ht_config.alpha),
             z_statistic=z,
             null_variance=var_null,
-            null_variance_reference=FLEISS_NULL_VARIANCE_SOURCE,
+            null_variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
             # A parametric test draws no permutations
             null_distribution=None,
             n_permutations=None,
@@ -240,7 +240,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         """
         from scipy import stats
         from .variance_functions import (
-            FLEISS_NULL_VARIANCE_SOURCE,
+            FLEISS_NULL_VARIANCE_REFERENCE,
             fleiss_null_variance,
         )
 
@@ -268,7 +268,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
                 if np.isfinite(lower) and np.isfinite(upper) else None
             ),
             variance_source="null",
-            variance_reference=FLEISS_NULL_VARIANCE_SOURCE,
+            variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
         )
 
     def _result(self, point: float, ci) -> FleissKappaResult:

@@ -29,9 +29,9 @@ _ERROR_PREFIX = "[variance_functions] Error"
 
 
 # Where each null variance comes from, as results print it.
-FLEISS_NULL_VARIANCE_SOURCE = "Fleiss, Nee & Landis (1979), Eq. 12"
-COHEN_NULL_VARIANCE_SOURCE = "Fleiss, Cohen & Everitt (1969), Eq. 9"
-COHEN_UNWEIGHTED_NULL_VARIANCE_SOURCE = "Fleiss, Cohen & Everitt (1969), Eq. 14"
+FLEISS_NULL_VARIANCE_REFERENCE = "Fleiss, Nee & Landis (1979), Eq. 12"
+COHEN_NULL_VARIANCE_REFERENCE = "Fleiss, Cohen & Everitt (1969), Eq. 9"
+COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE = "Fleiss, Cohen & Everitt (1969), Eq. 14"
 
 
 def fleiss_null_variance(

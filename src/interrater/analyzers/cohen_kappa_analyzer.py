@@ -191,7 +191,7 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
             reject_null=self._reject_null(p_value, ht_config.alpha),
             z_statistic=z,
             null_variance=var_null,
-            null_variance_reference=self._null_variance_source(),
+            null_variance_reference=self._null_variance_reference(),
             # A parametric test draws no permutations
             null_distribution=None,
             n_permutations=None,
@@ -341,20 +341,20 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
                 if np.isfinite(lower) and np.isfinite(upper) else None
             ),
             variance_source="null",
-            variance_reference=self._null_variance_source(),
+            variance_reference=self._null_variance_reference(),
         )
 
-    def _null_variance_source(self) -> str:
+    def _null_variance_reference(self) -> str:
         """Fleiss, Cohen & Everitt (1969): Eq. 9 weighted, Eq. 14 unweighted."""
         from .variance_functions import (
-            COHEN_NULL_VARIANCE_SOURCE,
-            COHEN_UNWEIGHTED_NULL_VARIANCE_SOURCE,
+            COHEN_NULL_VARIANCE_REFERENCE,
+            COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE,
         )
 
         weighted = self.weights is not None and not self.weights.is_identity
         return (
-            COHEN_NULL_VARIANCE_SOURCE if weighted
-            else COHEN_UNWEIGHTED_NULL_VARIANCE_SOURCE
+            COHEN_NULL_VARIANCE_REFERENCE if weighted
+            else COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE
         )
 
     def _result(self, point: float, ci) -> CohenKappaResult:
