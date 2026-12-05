@@ -89,7 +89,7 @@ class TestConstruction:
 
     def test_not_a_balance_profile_refused(self, gappy):
         with pytest.raises(TypeError, match="must be a BalanceProfile"):
-            BalanceProfilePlotter(gappy)
+            BalanceProfilePlotter(balance_profile=gappy)
 
 
 # -- draw -------------------------------------------------------------------- #

@@ -23,7 +23,7 @@ if TYPE_CHECKING:  # pragma: no cover
 _VERBOSITIES = ("summary", "full")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CleaningReport:
     """
     I am the receipt for a clean. The soup does not remember the carrots; I do.

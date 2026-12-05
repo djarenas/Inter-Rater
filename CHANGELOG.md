@@ -19,6 +19,15 @@ breaking changes; they are listed under "Breaking".
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- The plotters (`AgreementProfilePlotter`, `BalanceProfilePlotter`,
+  `RaterProfilePlotter`) and the reports (`CleaningReport`, `MatchingReport`,
+  `CategoryReport`, `DropReport`, `DropPass`) take keyword arguments only.
+  The reports lose their defaults: `MatchingReport`'s seven count dicts,
+  `CategoryReport`'s `action`, `rare_threshold`, `unused` and `labels`, and
+  `DropReport`'s three drop records are each passed. The cleaner now states
+  the rare-category threshold, 10, which was `CategoryReport`'s default.
+  With this, every dataclass in the package takes keyword arguments only.
+
 - Every config (the analyzer, hypothesis test, permutation and injector
   configs) takes keyword arguments only: `FleissKappaConfig(n_resamples=4000)`,
   not `FleissKappaConfig(4000)`. Their defaults are unchanged.

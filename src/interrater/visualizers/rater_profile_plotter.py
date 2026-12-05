@@ -22,7 +22,7 @@ _ERROR_PREFIX = "[RaterProfilePlotter] Error"
 THIN_PAIR_LABEL = f"fewer than {MIN_OVERLAP_HARD} shared: no coefficient"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RaterProfilePlotter:
     """
     I plot a RaterProfile, in two views.
@@ -86,7 +86,7 @@ class RaterProfilePlotter:
         -------
         RaterProfilePlotter
         """
-        return cls(RaterProfile.build_from_ratings(ratings), annotate=annotate)
+        return cls(rater_profile=RaterProfile.build_from_ratings(ratings), annotate=annotate)
 
     @classmethod
     def build_from_result(
@@ -120,7 +120,7 @@ class RaterProfilePlotter:
                 f"{_ERROR_PREFIX}: result must be a PointEstimateResult or a "
                 f"PermutationResult, got {type(result).__name__}"
             )
-        return cls(result.rater_profile, annotate=annotate)
+        return cls(rater_profile=result.rater_profile, annotate=annotate)
 
     # Public API ------------------------------------------------------------- #
 

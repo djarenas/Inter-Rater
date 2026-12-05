@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from ._wording import counted
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 _ERROR_PREFIX = "[MatchingReport] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class MatchingReport:
     """
     I count what every cell turned into while it was still a string.
@@ -66,15 +66,15 @@ class MatchingReport:
 
     n_cells:         int
     n_null:          int
-    missing_matched: dict[str, int] = field(default_factory=dict)
-    repairs:         dict[str, int] = field(default_factory=dict)
-    unknown_values:  dict[str, int] = field(default_factory=dict)
+    missing_matched: dict[str, int]
+    repairs:         dict[str, int]
+    unknown_values:  dict[str, int]
 
-    per_rater_null:    dict[str, int] = field(default_factory=dict)
-    per_rater_missing: dict[str, int] = field(default_factory=dict)
-    per_rater_unknown: dict[str, int] = field(default_factory=dict)
+    per_rater_null:    dict[str, int]
+    per_rater_missing: dict[str, int]
+    per_rater_unknown: dict[str, int]
 
-    subject_missing_distribution: dict[int, int] = field(default_factory=dict)
+    subject_missing_distribution: dict[int, int]
 
     def __post_init__(self) -> None:
         """Refuse to exist if my own counts do not add up."""

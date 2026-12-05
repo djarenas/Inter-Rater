@@ -111,12 +111,12 @@ class TestConstruction:
 
     def test_not_a_rater_profile_refused(self, gappy):
         with pytest.raises(TypeError, match="must be a RaterProfile"):
-            RaterProfilePlotter(gappy)
+            RaterProfilePlotter(rater_profile=gappy)
 
     def test_annotate_must_be_bool(self, gappy):
         profile = RaterProfile.build_from_ratings(gappy)
         with pytest.raises(TypeError, match="annotate must be bool"):
-            RaterProfilePlotter(profile, annotate=1)
+            RaterProfilePlotter(rater_profile=profile, annotate=1)
 
 
 # -- draw_overlap ------------------------------------------------------------ #

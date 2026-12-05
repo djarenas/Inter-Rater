@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from ._wording import counted
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CategoryReport:
     """
     I say which of the declared categories anybody chose.
@@ -51,10 +51,10 @@ class CategoryReport:
 
     counts:         dict[str, int]
     policy:         str
-    action:         str = "kept"
-    rare_threshold: int = 10
-    unused:         tuple[str, ...] = ()
-    labels:         dict[str, str] = field(default_factory=dict)
+    action:         str
+    rare_threshold: int
+    unused:         tuple[str, ...]
+    labels:         dict[str, str]
 
     @property
     def rare(self) -> dict[str, int]:

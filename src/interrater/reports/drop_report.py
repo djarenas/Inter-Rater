@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from ._wording import counted
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 _ERROR_PREFIX = "[DropReport] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class DropPass:
     """One sweep of the drop loop."""
 
@@ -22,7 +22,7 @@ class DropPass:
         return self.n_raters == 0 and self.n_subjects == 0
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class DropReport:
     """
     I record what was removed for thinness, and how the removing went.
@@ -60,9 +60,9 @@ class DropReport:
     min_ratings_per_subject: int
     passes:    tuple[DropPass, ...]
 
-    dropped_raters:      dict[str, int] = field(default_factory=dict)
-    dropped_subject_ids: tuple[str | int, ...] = ()
-    dropped_subject_distribution: dict[int, int] = field(default_factory=dict)
+    dropped_raters:      dict[str, int]
+    dropped_subject_ids: tuple[str | int, ...]
+    dropped_subject_distribution: dict[int, int]
 
     def __post_init__(self) -> None:
         """

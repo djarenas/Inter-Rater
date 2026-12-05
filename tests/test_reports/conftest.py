@@ -37,7 +37,7 @@ from interrater.reports.cleaning_report import CleaningReport
 
 # -- MatchingReport ---------------------------------------------------------- #
 
-MATCHING_CLEAN = MatchingReport(n_cells=8, n_null=0)
+MATCHING_CLEAN = MatchingReport(n_cells=8, n_null=0, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={})
 
 MATCHING_MESSY = MatchingReport(
     n_cells=8,
@@ -56,12 +56,12 @@ MATCHING_MESSY = MatchingReport(
 
 DROPS_NOTHING = DropReport(
     min_ratings_per_rater=2, min_ratings_per_subject=2,
-    passes=(DropPass(1, 0, 0),),
+    passes=(DropPass(number=1, n_raters=0, n_subjects=0),), dropped_raters={}, dropped_subject_ids=(), dropped_subject_distribution={},
 )
 
 DROPS_SOME = DropReport(
     min_ratings_per_rater=2, min_ratings_per_subject=2,
-    passes=(DropPass(1, 1, 2), DropPass(2, 0, 0)),
+    passes=(DropPass(number=1, n_raters=1, n_subjects=2), DropPass(number=2, n_raters=0, n_subjects=0)),
     dropped_raters={"carol": 1},
     dropped_subject_ids=("doc_E", "doc_F"),
     dropped_subject_distribution={1: 2},
@@ -72,14 +72,14 @@ DROPS_SOME = DropReport(
 
 CATEGORIES_ALL_USED = CategoryReport(
     counts={"include": 100, "exclude": 100},
-    policy="error",
+    policy="error", action="kept", rare_threshold=10, unused=(), labels={},
 )
 
 CATEGORIES_WITH_UNUSED = CategoryReport(
     counts={"include": 4, "exclude": 4, "maybe": 0},
     policy="keep",
     action="kept",
-    unused=("maybe",),
+    unused=("maybe",), rare_threshold=10, labels={},
 )
 
 

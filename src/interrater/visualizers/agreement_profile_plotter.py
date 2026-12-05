@@ -31,7 +31,7 @@ SPECIFIC_AGREEMENT_LABEL = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AgreementProfilePlotter:
     """
     I plot an AgreementProfile, in two views.
@@ -105,7 +105,7 @@ class AgreementProfilePlotter:
         -------
         AgreementProfilePlotter
         """
-        return cls(AgreementProfile.build_from_ratings(ratings))
+        return cls(agreement_profile=AgreementProfile.build_from_ratings(ratings))
 
     @classmethod
     def build_from_result(
@@ -137,7 +137,7 @@ class AgreementProfilePlotter:
                 f"{type(result).__name__}; a permutation result carries no "
                 f"agreement profile"
             )
-        return cls(result.agreement_profile)
+        return cls(agreement_profile=result.agreement_profile)
 
     # Public API ------------------------------------------------------------- #
 

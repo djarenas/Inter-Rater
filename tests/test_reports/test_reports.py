@@ -64,7 +64,7 @@ class TestDropReportDefaults:
 
     def test_defaults(self, drops_nothing):
         r = drops_nothing
-        assert r.passes == (DropPass(1, 0, 0),)
+        assert r.passes == (DropPass(number=1, n_raters=0, n_subjects=0),)
         assert r.dropped_raters == {}
         assert r.dropped_subject_ids == ()
         assert r.dropped_subject_distribution == {}
@@ -81,7 +81,7 @@ class TestDropReportChecksItself:
     def _report(self, **overrides):
         fields = dict(
             min_ratings_per_rater=2, min_ratings_per_subject=2,
-            passes=(DropPass(1, 1, 2), DropPass(2, 0, 0)),
+            passes=(DropPass(number=1, n_raters=1, n_subjects=2), DropPass(number=2, n_raters=0, n_subjects=0)),
             dropped_raters={"carol": 1},
             dropped_subject_ids=("doc_E", "doc_F"),
             dropped_subject_distribution={1: 2},
@@ -98,15 +98,15 @@ class TestDropReportChecksItself:
 
     def test_passes_numbered_from_one(self):
         with pytest.raises(ValueError, match=r"numbered \[2, 3\], not 1 to 2"):
-            self._report(passes=(DropPass(2, 1, 2), DropPass(3, 0, 0)))
+            self._report(passes=(DropPass(number=2, n_raters=1, n_subjects=2), DropPass(number=3, n_raters=0, n_subjects=0)))
 
     def test_last_pass_dropped_nothing(self):
         with pytest.raises(ValueError, match="the last pass dropped 1 rater and 2 subjects, but sweeps repeat"):
-            self._report(passes=(DropPass(1, 1, 2),))
+            self._report(passes=(DropPass(number=1, n_raters=1, n_subjects=2),))
 
     def test_earlier_pass_dropped_something(self):
         with pytest.raises(ValueError, match="pass 1 dropped nothing, so it would have been the last"):
-            self._report(passes=(DropPass(1, 0, 0), DropPass(2, 1, 2), DropPass(3, 0, 0)))
+            self._report(passes=(DropPass(number=1, n_raters=0, n_subjects=0), DropPass(number=2, n_raters=1, n_subjects=2), DropPass(number=3, n_raters=0, n_subjects=0)))
 
     def test_rater_totals_add_up(self):
         with pytest.raises(ValueError, match="the passes' raters total 1, but dropped_raters holds 2"):
@@ -203,7 +203,7 @@ class TestDropReportRender:
         """Full verbosity shows per-pass breakdown when there are multiple."""
         r = DropReport(
             min_ratings_per_rater=2, min_ratings_per_subject=2,
-            passes=(DropPass(1, 1, 0), DropPass(2, 0, 3), DropPass(3, 0, 0)),
+            passes=(DropPass(number=1, n_raters=1, n_subjects=0), DropPass(number=2, n_raters=0, n_subjects=3), DropPass(number=3, n_raters=0, n_subjects=0)),
             dropped_raters={"carol": 1},
             dropped_subject_ids=("a", "b", "c"),
             dropped_subject_distribution={1: 3},
@@ -221,9 +221,9 @@ class TestDropReportRender:
         """Integer subject IDs render without error (widened type)."""
         r = DropReport(
             min_ratings_per_rater=2, min_ratings_per_subject=2,
-            passes=(DropPass(1, 0, 2), DropPass(2, 0, 0)),
+            passes=(DropPass(number=1, n_raters=0, n_subjects=2), DropPass(number=2, n_raters=0, n_subjects=0)),
             dropped_subject_ids=(0, 1),
-            dropped_subject_distribution={1: 2},
+            dropped_subject_distribution={1: 2}, dropped_raters={},
         )
         text = r.render("full")
         assert "0" in text
@@ -234,8 +234,8 @@ class TestDropReportRender:
         raters = {f"r{i}": i + 1 for i in range(5)}
         r = DropReport(
             min_ratings_per_rater=2, min_ratings_per_subject=2,
-            passes=(DropPass(1, 5, 0), DropPass(2, 0, 0)),
-            dropped_raters=raters,
+            passes=(DropPass(number=1, n_raters=5, n_subjects=0), DropPass(number=2, n_raters=0, n_subjects=0)),
+            dropped_raters=raters, dropped_subject_ids=(), dropped_subject_distribution={},
         )
         text = r.render()
         assert "+2 more" in text
@@ -327,7 +327,7 @@ class TestMatchingReportRender:
 
     def test_division_by_zero_guard(self):
         """Zero cells does not raise."""
-        r = MatchingReport(n_cells=0, n_null=0)
+        r = MatchingReport(n_cells=0, n_null=0, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={})
         text = r.render()
         assert "0" in text
 
@@ -342,7 +342,7 @@ class TestMatchingReportRender:
         assert "    no rating  : 0" in lines
 
     def test_headline_omits_unknown_part_when_none(self):
-        r = MatchingReport(n_cells=4, n_null=1, missing_matched={"NA": 1})
+        r = MatchingReport(n_cells=4, n_null=1, missing_matched={"NA": 1}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={})
         assert "unknown" not in r.render()
 
     def test_per_rater_unknown_is_part_of_the_count(self, matching_messy):
@@ -360,7 +360,7 @@ class TestMatchingReportAddsUp:
 
     def _kwargs(self, **overrides):
         kwargs = dict(
-            n_cells=8, n_null=1, missing_matched={"NA": 1},
+            n_cells=8, n_null=1, missing_matched={"NA": 1}, repairs={},
             unknown_values={"???": 1},
             per_rater_null={"bob": 1},
             per_rater_missing={"ann": 2, "bob": 1},
@@ -385,11 +385,11 @@ class TestMatchingReportAddsUp:
 
     def test_more_empty_cells_than_cells_refused(self):
         with pytest.raises(ValueError, match="out of 2 cells"):
-            MatchingReport(n_cells=2, n_null=3)
+            MatchingReport(n_cells=2, n_null=3, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={})
 
     def test_breakdowns_not_recorded_are_not_checked(self):
         """A report with only totals is incomplete, not inconsistent."""
-        assert MatchingReport(n_cells=8, n_null=2).n_missing == 2
+        assert MatchingReport(n_cells=8, n_null=2, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={}).n_missing == 2
 
 
 # ============================================================================ #
@@ -407,7 +407,7 @@ class TestCategoryReportRare:
         r = CategoryReport(
             counts={"include": 200, "exclude": 3},
             policy="error",
-            rare_threshold=10,
+            rare_threshold=10, action="kept", unused=(), labels={},
         )
         assert r.rare == {"exclude": 3}
 
@@ -416,7 +416,7 @@ class TestCategoryReportRare:
         r = CategoryReport(
             counts={"include": 200, "exclude": 0},
             policy="keep",
-            unused=("exclude",),
+            unused=("exclude",), action="kept", rare_threshold=10, labels={},
         )
         assert r.rare == {}
 
@@ -424,7 +424,7 @@ class TestCategoryReportRare:
         r = CategoryReport(
             counts={"include": 200, "exclude": 50},
             policy="error",
-            rare_threshold=100,
+            rare_threshold=100, action="kept", unused=(), labels={},
         )
         assert r.rare == {"exclude": 50}
 
@@ -468,7 +468,7 @@ class TestCategoryReportRender:
         r = CategoryReport(
             counts={"include": 200, "exclude": 3},
             policy="error",
-            rare_threshold=10,
+            rare_threshold=10, action="kept", unused=(), labels={},
         )
         text = r.render()
         assert "exclude 1% (rare)" in text
@@ -479,7 +479,7 @@ class TestCategoryReportRender:
         """'rare' and 'unused' mark a row; they never sit where a name would."""
         r = CategoryReport(
             counts={"include": 200, "exclude": 3, "maybe": 0},
-            policy="keep", unused=("maybe",), rare_threshold=10,
+            policy="keep", unused=("maybe",), rare_threshold=10, action="kept", labels={},
         )
         names = [line.strip().split()[0] for line in r.render(verbosity).splitlines()[1:] if line.strip()]
         assert not {"rare", "unused", "rare:", "unused:"} & set(names)
@@ -487,7 +487,7 @@ class TestCategoryReportRender:
     def test_full_marks_rows(self):
         r = CategoryReport(
             counts={"include": 200, "exclude": 3, "maybe": 0},
-            policy="keep", unused=("maybe",), rare_threshold=10,
+            policy="keep", unused=("maybe",), rare_threshold=10, action="kept", labels={},
         )
         lines = r.render("full").splitlines()
         assert next(l for l in lines if l.strip().startswith("exclude")).endswith("(rare)")
@@ -497,7 +497,7 @@ class TestCategoryReportRender:
 
     def test_all_zero_counts_no_division_error(self):
         """All zero counts should not raise (total or 1 guard)."""
-        r = CategoryReport(counts={"a": 0, "b": 0}, policy="keep")
+        r = CategoryReport(counts={"a": 0, "b": 0}, policy="keep", action="kept", rare_threshold=10, unused=(), labels={})
         text = r.render()
         assert "Categories" in text
 
@@ -542,12 +542,12 @@ class TestCleaningReportProperties:
             effective_semantics=sem,
             shape_in=(0, 2),
             shape_out=(0, 2),
-            matching=MatchingReport(n_cells=0, n_null=0),
+            matching=MatchingReport(n_cells=0, n_null=0, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={}),
             drops=DropReport(
                 min_ratings_per_rater=2, min_ratings_per_subject=2,
-                passes=(DropPass(1, 0, 0),),
+                passes=(DropPass(number=1, n_raters=0, n_subjects=0),), dropped_raters={}, dropped_subject_ids=(), dropped_subject_distribution={},
             ),
-            categories=CategoryReport(counts={"a": 0, "b": 0}, policy="keep"),
+            categories=CategoryReport(counts={"a": 0, "b": 0}, policy="keep", action="kept", rare_threshold=10, unused=(), labels={}),
         )
         assert r.survived == 0.0
 
@@ -580,16 +580,16 @@ class TestCleaningReportProperties:
             effective_semantics=effective,
             shape_in=(4, 2),
             shape_out=(4, 2),
-            matching=MatchingReport(n_cells=8, n_null=0),
+            matching=MatchingReport(n_cells=8, n_null=0, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={}),
             drops=DropReport(
                 min_ratings_per_rater=2, min_ratings_per_subject=2,
-                passes=(DropPass(1, 0, 0),),
+                passes=(DropPass(number=1, n_raters=0, n_subjects=0),), dropped_raters={}, dropped_subject_ids=(), dropped_subject_distribution={},
             ),
             categories=CategoryReport(
                 counts={"a": 4, "b": 4, "c": 0},
                 policy="drop",
                 action="dropped",
-                unused=("c",),
+                unused=("c",), rare_threshold=10, labels={},
             ),
         )
         assert r.k_changed is True
@@ -695,16 +695,16 @@ class TestCleaningReportRender:
             effective_semantics=effective,
             shape_in=(4, 2),
             shape_out=(4, 2),
-            matching=MatchingReport(n_cells=8, n_null=0),
+            matching=MatchingReport(n_cells=8, n_null=0, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={}),
             drops=DropReport(
                 min_ratings_per_rater=2, min_ratings_per_subject=2,
-                passes=(DropPass(1, 0, 0),),
+                passes=(DropPass(number=1, n_raters=0, n_subjects=0),), dropped_raters={}, dropped_subject_ids=(), dropped_subject_distribution={},
             ),
             categories=CategoryReport(
                 counts={"a": 4, "b": 4, "c": 0},
                 policy="drop",
                 action="dropped",
-                unused=("c",),
+                unused=("c",), rare_threshold=10, labels={},
             ),
         )
         text = r.render()
@@ -782,8 +782,8 @@ class TestReportWording:
     def test_pass_lines_say_what_was_removed(self):
         r = DropReport(
             min_ratings_per_rater=2, min_ratings_per_subject=2,
-            passes=(DropPass(1, 1, 0), DropPass(2, 0, 0)),
-            dropped_raters={"carol": 1},
+            passes=(DropPass(number=1, n_raters=1, n_subjects=0), DropPass(number=2, n_raters=0, n_subjects=0)),
+            dropped_raters={"carol": 1}, dropped_subject_ids=(), dropped_subject_distribution={},
         )
         text = r.render("full")
         assert "pass 1: removed 1 rater and 0 subjects" in text
@@ -801,7 +801,7 @@ class TestReportWording:
     def test_label_shown_when_it_adds_something(self):
         r = CategoryReport(
             counts={"1": 62, "0": 1, "-1": 259}, policy="error",
-            labels={"1": "include", "0": "uncertain", "-1": "Exclude"},
+            labels={"1": "include", "0": "uncertain", "-1": "Exclude"}, action="kept", rare_threshold=10, unused=(),
         )
         text = r.render("full")
         assert "1 (include)" in text and "-1 (Exclude)" in text
@@ -809,6 +809,6 @@ class TestReportWording:
     def test_label_differing_only_in_case_not_repeated(self):
         r = CategoryReport(
             counts={"include": 5, "exclude": 5}, policy="error",
-            labels={"include": "Include", "exclude": "Exclude"},
+            labels={"include": "Include", "exclude": "Exclude"}, action="kept", rare_threshold=10, unused=(),
         )
         assert "(Include)" not in r.render("full")

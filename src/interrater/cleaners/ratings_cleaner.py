@@ -21,6 +21,10 @@ from .cleaner_config import CleanerConfig
 
 _ERROR_PREFIX = "[RatingsCleaner] Error"
 
+# Below this many ratings, the category report calls a category rare. It was
+# CategoryReport's default; the cleaner now states it.
+_RARE_THRESHOLD = 10
+
 
 class RatingsCleaner:
     """
@@ -463,7 +467,7 @@ class RatingsCleaner:
             min_ratings_per_rater   = policy.min_ratings_per_rater,
             min_ratings_per_subject = policy.min_ratings_per_subject,
             passes    = tuple(
-                DropPass(i + 1, r, s) for i, (r, s) in enumerate(per_pass)
+                DropPass(number=i + 1, n_raters=r, n_subjects=s) for i, (r, s) in enumerate(per_pass)
             ),
             dropped_raters      = dropped_raters,
             dropped_subject_ids = dropped_ids,
@@ -517,6 +521,7 @@ class RatingsCleaner:
             action = "kept",
             unused = unused,
             labels = dict(self._declared_semantics.categories.labels),
+            rare_threshold = _RARE_THRESHOLD,
         )
         return codes, cats, report
 

@@ -105,7 +105,7 @@ class TestConstruction:
 
     def test_not_an_agreement_profile_refused(self, three_raters):
         with pytest.raises(TypeError, match="must be an AgreementProfile"):
-            AgreementProfilePlotter(three_raters)
+            AgreementProfilePlotter(agreement_profile=three_raters)
 
 
 # -- draw_rater_marginals ---------------------------------------------------- #
@@ -128,7 +128,7 @@ class TestDrawRaterMarginals:
     def test_one_series_per_rater_with_their_shares(self, three_raters):
         """Each rater's bars are their shares, in declared category order."""
         profile = AgreementProfile.build_from_ratings(three_raters)
-        fig = AgreementProfilePlotter(profile).draw_rater_marginals()
+        fig = AgreementProfilePlotter(agreement_profile=profile).draw_rater_marginals()
         for rater in RATERS:
             expected = [profile.rater_marginals[rater][c] for c in CATEGORIES]
             assert _heights(fig, rater) == pytest.approx(expected)
@@ -153,7 +153,7 @@ class TestDrawSpecificAgreement:
 
     def test_bars_are_the_profile_values(self, three_raters):
         profile = AgreementProfile.build_from_ratings(three_raters)
-        fig = AgreementProfilePlotter(profile).draw_specific_agreement()
+        fig = AgreementProfilePlotter(agreement_profile=profile).draw_specific_agreement()
         assert _heights(fig, PREVALENCE_LABEL) == pytest.approx(
             [profile.prevalence[c] for c in CATEGORIES]
         )

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[BalanceProfilePlotter] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class BalanceProfilePlotter:
     """
     I plot a BalanceProfile: how many subjects got 1, 2, 3, ... raters.
@@ -63,7 +63,7 @@ class BalanceProfilePlotter:
         -------
         BalanceProfilePlotter
         """
-        return cls(BalanceProfile.build_from_ratings(ratings))
+        return cls(balance_profile=BalanceProfile.build_from_ratings(ratings))
 
     @classmethod
     def build_from_result(
@@ -93,7 +93,7 @@ class BalanceProfilePlotter:
                 f"{_ERROR_PREFIX}: result must be a PointEstimateResult or a "
                 f"PermutationResult, got {type(result).__name__}"
             )
-        return cls(result.balance_profile)
+        return cls(balance_profile=result.balance_profile)
 
     # Public API ------------------------------------------------------------- #
 
