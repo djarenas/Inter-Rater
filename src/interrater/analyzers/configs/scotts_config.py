@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[ScottsConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ScottsConfig(GroupCoefficientConfig):
     """
     I am the configuration for Scott's pi analysis.

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[PermutationConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PermutationConfig(ABC):
     """
     I am the abstract base configuration for permutation analysis. Build

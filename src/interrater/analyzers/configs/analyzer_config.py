@@ -14,7 +14,7 @@ _ERROR_PREFIX = "[AnalyzerConfig] Error"
 _WARNING_PREFIX = "[AnalyzerConfig] Warning"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AnalyzerConfig:
     """
     I am the base configuration for all inter-rater agreement analyzers.

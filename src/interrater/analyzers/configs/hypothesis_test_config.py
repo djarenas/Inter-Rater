@@ -11,7 +11,7 @@ _VALID_SCHEMES = {"within_rater_shuffle", "pool_and_redistribute"}
 _VALID_ALTERNATIVES = {"two-sided", "greater", "less"}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class HypothesisTestConfig:
     """
     I am the configuration for hypothesis testing against H₀: coefficient = 0.

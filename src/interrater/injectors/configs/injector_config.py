@@ -9,7 +9,7 @@ from ...yaml_utils import refuse_unknown_keys
 _ERROR_PREFIX = "[InjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class InjectorConfig:
     """
     I am the base configuration for rater injection strategies.

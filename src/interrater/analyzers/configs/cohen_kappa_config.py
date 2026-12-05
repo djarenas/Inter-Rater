@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[CohenKappaConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CohenKappaConfig(IndividualMarginalConfig):
     """
     I am the configuration for Cohen's kappa analysis.

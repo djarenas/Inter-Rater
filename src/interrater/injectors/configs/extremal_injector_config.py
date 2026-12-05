@@ -11,7 +11,7 @@ _ERROR_PREFIX = "[ExtremalInjectorConfig] Error"
 _VALID_STRATEGIES = ("majority", "minority", "median", "contrarian")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ExtremalInjectorConfig(InjectorConfig):
     """
     I configure a deterministic rater who picks an extremal category.

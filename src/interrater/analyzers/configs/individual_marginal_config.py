@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[IndividualMarginalConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class IndividualMarginalConfig(AnalyzerConfig):
     """
     I am the base configuration for coefficients that keep rater identity.

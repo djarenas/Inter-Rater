@@ -9,7 +9,7 @@ from .injector_config import InjectorConfig
 _ERROR_PREFIX = "[RaterBootstrapInjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RaterBootstrapInjectorConfig(InjectorConfig):
     """
     I configure a rater cloned from one or more existing raters' columns.

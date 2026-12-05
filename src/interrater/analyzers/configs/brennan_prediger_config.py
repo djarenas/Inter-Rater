@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[BrennanPredigerConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class BrennanPredigerConfig(GroupCoefficientConfig):
     """
     I am the configuration for Brennan-Prediger analysis.

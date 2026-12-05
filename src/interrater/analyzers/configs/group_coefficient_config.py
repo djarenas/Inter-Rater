@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[GroupCoefficientConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class GroupCoefficientConfig(AnalyzerConfig):
     """
     I am the base configuration for group coefficients.

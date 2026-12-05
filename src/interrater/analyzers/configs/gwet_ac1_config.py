@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[GwetAC1Config] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class GwetAC1Config(GroupCoefficientConfig):
     """
     I am the configuration for Gwet's AC1 analysis.

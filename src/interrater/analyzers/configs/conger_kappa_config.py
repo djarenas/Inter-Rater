@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[CongerKappaConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CongerKappaConfig(IndividualMarginalConfig):
     """
     I am the configuration for Conger's kappa analysis.

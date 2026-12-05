@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[KrippendorffAlphaConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class KrippendorffAlphaConfig(GroupCoefficientConfig):
     """
     I am the configuration for Krippendorff's alpha analysis.

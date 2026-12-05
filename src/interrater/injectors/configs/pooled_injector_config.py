@@ -9,7 +9,7 @@ from .injector_config import InjectorConfig
 _ERROR_PREFIX = "[PooledInjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PooledInjectorConfig(InjectorConfig):
     """
     I configure a rater who samples from the entire pool of all ratings.

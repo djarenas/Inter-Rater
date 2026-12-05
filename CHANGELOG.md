@@ -19,6 +19,10 @@ breaking changes; they are listed under "Breaking".
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- Every config (the analyzer, hypothesis test, permutation and injector
+  configs) takes keyword arguments only: `FleissKappaConfig(n_resamples=4000)`,
+  not `FleissKappaConfig(4000)`. Their defaults are unchanged.
+
 - The profiles (`AgreementProfile`, `BalanceProfile`, `PrevalenceBiasIndex`,
   `RaterProfile`, `RaterSharedMatrix`) and the estimator parts
   (`EstimatorInput`, `NijMatrix`, `Weights`) take keyword arguments only.

@@ -9,7 +9,7 @@ from .injector_config import InjectorConfig
 _ERROR_PREFIX = "[DistributionInjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class DistributionInjectorConfig(InjectorConfig):
     """
     I configure a rater drawn from a categorical distribution.

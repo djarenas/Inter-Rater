@@ -9,7 +9,7 @@ from .injector_config import InjectorConfig
 _ERROR_PREFIX = "[WithinSubjectInjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class WithinSubjectInjectorConfig(InjectorConfig):
     """
     I configure a rater who copies real answers at each subject.

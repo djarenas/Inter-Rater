@@ -17,7 +17,7 @@ _REMOVED = {
 }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PermutationBootstrapMeanConfig:
     """
     I choose how the mean coefficient across rater combinations (pairs or

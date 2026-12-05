@@ -18,7 +18,7 @@ _SCOTTS_PI_NOT_FOR_SUBSETS = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SubsetPermutationConfig(PermutationConfig):
     """
     I am the configuration for subset permutation analysis.

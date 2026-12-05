@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[LightKappaConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class LightKappaConfig(IndividualMarginalConfig):
     """
     I am the configuration for Light's kappa analysis.

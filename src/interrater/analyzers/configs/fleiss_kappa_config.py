@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[FleissKappaConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class FleissKappaConfig(GroupCoefficientConfig):
     """
     I am the configuration for Fleiss' kappa analysis.

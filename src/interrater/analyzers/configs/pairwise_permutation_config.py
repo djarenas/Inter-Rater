@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[PairwisePermutationConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PairwisePermutationConfig(PermutationConfig):
     """
     I am the configuration for pairwise permutation analysis.
