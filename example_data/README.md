@@ -468,18 +468,24 @@ Every table on `guide/statistical_background.md`, as ratings files that load
 through the cleaner. Synthetic: built from the page's cells, or simulated
 with seed 42.
 
-| Files | Page section |
-|---|---|
-| `professors_data.csv` | Percent agreement; Cohen's kappa |
-| `strict_grader_data.csv` | Pooled or individual rates; Scott's quote |
-| `pathologists_data.csv`, `prevalence_*_data.csv` | When the condition is rare |
-| `biopsies_2raters_data.csv`, `biopsy_panel_data.csv` | More than two raters |
-| `abstracts_data.csv` | When not everyone rates everything |
+One folder per dataset, each with everything needed to run it: the data, its
+semantics, its cleaner config and its analyzer config (1000 resamples,
+percentile, seed 42). Folders that share a semantics or cleaner config each
+keep their own copy, so a folder can be used on its own.
 
-- `generate_tables.py` builds the CSVs. `--check` fails if a committed file
-  differs from what it builds.
-- `reproduce_page.py` runs interrater on each table and checks the page's
-  numbers at the precision the page prints. The simulated panel is seeded,
+| Folder | Page section |
+|---|---|
+| `professors/` | Percent agreement; Cohen's kappa |
+| `strict_grader/` | Pooled or individual rates; Scott's quote. Also holds the four-category semantics and the cleaner config that keeps unused categories |
+| `pathologists/`, `prevalence_sweep/` | When the condition is rare. The sweep is six tables, `prevalence_02_data.csv` to `prevalence_50_data.csv`, sharing one set of configs |
+| `biopsies_2raters/`, `biopsy_panel/` | More than two raters |
+| `abstracts/` | When not everyone rates everything |
+
+- `generate_tables.py` builds the CSVs, each into its folder. `--check` fails
+  if a committed file differs from what it builds.
+- `reproduce_page.py` runs interrater on each table, with the configs in the
+  table's folder, and checks the page's numbers at the precision the page
+  prints. The simulated panel is seeded,
   so its observed columns are checked the same way; its theoretical columns
   are computed from the design, and each theoretical kappa must lie inside
   the observed 95% interval.

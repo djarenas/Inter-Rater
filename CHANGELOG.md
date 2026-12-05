@@ -242,6 +242,13 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
+- `example_data/Statistical_background/` holds one folder per dataset
+  (`professors/`, `strict_grader/`, `pathologists/`, `prevalence_sweep/`,
+  `biopsies_2raters/`, `biopsy_panel/`, `abstracts/`), each with its data,
+  semantics, cleaner config and a new analyzer config, so a folder can be
+  used on its own. `reproduce_page.py` reads each dataset's analyzer config
+  instead of settings written in the script; its point-only datasets now
+  use 1000 resamples rather than 250, and every checked value is unchanged.
 - A hypothesis test's printout names its method like an interval does:
   `(method: permutation, 5000 permutations, within_rater_shuffle, seed
   42)` and `z = 3.42, two-sided p = 0.000600 (method: parametric null,

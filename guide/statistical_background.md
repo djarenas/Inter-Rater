@@ -399,13 +399,14 @@ import pandas as pd
 from interrater import (RatingsSemantics, CleanerConfig, RatingsCleaner,
                         CohenKappaAnalyzer, CohenKappaConfig)
 
-folder = Path("example_data/Statistical_background")
-semantics = RatingsSemantics.build_from_yaml(folder / "pass_fail_semantics.yaml")
-cleaner_config = CleanerConfig.build_from_yaml(folder / "complete_cleaner_config.yaml")
+folder = Path("example_data/Statistical_background/professors")
+semantics = RatingsSemantics.build_from_yaml(folder / "professors_semantics.yaml")
+cleaner_config = CleanerConfig.build_from_yaml(folder / "professors_cleaner_config.yaml")
 frame = pd.read_csv(folder / "professors_data.csv", dtype=str)
 ratings = RatingsCleaner(frame, semantics, config=cleaner_config).ratings
 
-result = CohenKappaAnalyzer(ratings, CohenKappaConfig(random_state=42)).estimate()
+config = CohenKappaConfig.build_from_yaml(folder / "professors_analyzer_config.yaml")
+result = CohenKappaAnalyzer(ratings, config).estimate()
 print(result)
 ```
 

@@ -83,14 +83,14 @@ the README's CI bounds.
 | test_weighted.py | Weighted analysis (linear + quadratic) for group and individual-marginal analyzers, Gwet's AC2 against irrCAC, and weights declared in the semantics | 20 |
 | test_pairwise_permutation.py | Pairwise permutation analysis with both bootstrap methods | 4 |
 | test_missing_structure.py | The three shuffles keep SR1 main's missing-data design | 5 |
-| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing | 44 |
+| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 59 |
 | test_statistical_background.py | `example_data/Statistical_background/`: the committed tables reproduce, interrater gives the page's numbers, and a wrong page value fails | 3 |
 | test_made_up_ratings.py | `example_data/made_up_ratings.py`: counts come back exactly, names and ids are kept, short rows get empty slots, a subject rated once is refused | 4 |
 | test_external_validation.py | The package against five other implementations, from saved values | 20 |
 | test_synthetic_with_drops.py | The cleaner's drops on `Synthetic_with_drops`, pass by pass, and the worked example in `reports/README.md` | 6 |
 | conftest.py | Dataset-loading fixtures, shared analyzer config builders | -- |
 
-**Total: 132 tests.** Counts here are from `pytest --collect-only`; if you
+**Total: 147 tests.** Counts here are from `pytest --collect-only`; if you
 change a file, re-derive rather than adjust by hand.
 
 

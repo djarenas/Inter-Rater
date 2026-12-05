@@ -1,0 +1,6 @@
+# The settings every coefficient on this dataset is computed with, in
+# reproduce_page.py and in guide/statistical_background.md.
+n_resamples: 1000
+alpha: 0.05
+random_state: 42
+ci_method: percentile

@@ -145,26 +145,26 @@ def simulate_abstracts() -> pd.DataFrame:
 # All tables ---------------------------------------------------------------- #
 
 def build_all_tables() -> dict[str, pd.DataFrame]:
-    """Every table on the page, keyed by file name."""
+    """Every table on the page, keyed by its path in this folder."""
     tables = {
-        "professors_data.csv": build_two_rater_table(
+        "professors/professors_data.csv": build_two_rater_table(
             {("pass", "pass"): 82, ("pass", "fail"): 8,
              ("fail", "pass"): 8, ("fail", "fail"): 2}, "essay"),
-        "strict_grader_data.csv": build_two_rater_table(
+        "strict_grader/strict_grader_data.csv": build_two_rater_table(
             {("pass", "pass"): 50, ("pass", "fail"): 0,
              ("fail", "pass"): 40, ("fail", "fail"): 10}, "essay"),
-        "pathologists_data.csv": build_two_rater_table(
+        "pathologists/pathologists_data.csv": build_two_rater_table(
             {("cancer", "cancer"): 15, ("cancer", "healthy"): 50,
              ("healthy", "cancer"): 50, ("healthy", "healthy"): 885}, "slide"),
-        "biopsies_2raters_data.csv": build_two_rater_table(
+        "biopsies_2raters/biopsies_2raters_data.csv": build_two_rater_table(
             {("cancer", "cancer"): 90, ("cancer", "healthy"): 90,
              ("healthy", "cancer"): 90, ("healthy", "healthy"): 730}, "biopsy"),
     }
     for percent in SWEEP_PREVALENCES:
-        tables[f"prevalence_{percent:02d}_data.csv"] = build_two_rater_table(
+        tables[f"prevalence_sweep/prevalence_{percent:02d}_data.csv"] = build_two_rater_table(
             build_sweep_cells(percent), "slide")
-    tables["biopsy_panel_data.csv"] = simulate_biopsy_panel()
-    tables["abstracts_data.csv"] = simulate_abstracts()
+    tables["biopsy_panel/biopsy_panel_data.csv"] = simulate_biopsy_panel()
+    tables["abstracts/abstracts_data.csv"] = simulate_abstracts()
     return tables
 
 

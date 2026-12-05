@@ -22,7 +22,7 @@ from interrater.analyzers.configs import (
 )
 
 EXAMPLE_DATA_DIR = Path(__file__).resolve().parents[2] / "example_data"
-EXAMPLE_YAMLS = sorted(EXAMPLE_DATA_DIR.glob("*/*.yaml"))
+EXAMPLE_YAMLS = sorted(EXAMPLE_DATA_DIR.rglob("*.yaml"))
 
 
 def _load_weights(path):

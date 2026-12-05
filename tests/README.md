@@ -1,11 +1,11 @@
 # Tests
 
-2457 tests across nine packages and three top-level files, run with `pytest tests/`.
+2472 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 1985 functions expand to 2457 collected tests.
+each run separately; right now 1985 functions expand to 2472 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -161,7 +161,7 @@ call. Built bottom-up along the inheritance tree:
 | conftest.py | Shared fixtures: Fleiss 1971 (NijMatrix + expanded Ratings), 2-rater (10x2, K=2), 3-rater (10x3, K=2), expected-value dicts, minimal configs for all 8 coefficients, PairwisePermutationConfig instances | -- |
 
 
-## test_example_data/ (132 tests)
+## test_example_data/ (147 tests)
 
 Integration tests. Every other package tests one layer with data built for the
 purpose; this package loads the datasets shipped in `example_data/` and runs
@@ -194,7 +194,7 @@ with their provenance and shapes, are in `example_data/README.md`.
 | test_pairwise_permutation.py | PairwisePermutationAnalysis on SR1 prelim: per-pair point estimates, per-pair intervals, and the mean bootstrap | 4 |
 | test_subset_permutation.py | SubsetPermutationAnalysis on SR1 main at k=3 and k=2, including the regression that pins subset bootstrapping to the measurable pool rather than to complete cases | 5 |
 | test_missing_structure.py | The three shuffles on SR1 main's partially crossed design (half the cells empty): every draw keeps the empty cells in place, and each shuffle keeps what it promises -- each reviewer's answer mix, each abstract's answers, or the overall mix | 5 |
-| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing | 44 |
+| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 59 |
 | test_statistical_background.py | `example_data/Statistical_background/`: the committed tables reproduce, interrater gives the statistical background page's numbers, and a wrong page value fails | 3 |
 | test_made_up_ratings.py | `example_data/made_up_ratings.py`: counts come back exactly, names and ids are kept, short rows get empty slots, a subject rated once is refused | 4 |
 | test_synthetic_with_drops.py | `example_data/Synthetic_with_drops/`: the cleaner drops eve and three abstracts in pass 1, fay and one abstract in pass 2, gil and one abstract in pass 3, and nothing in pass 4; what each casualty held; the 25 x 5 kept; and the printed report in `reports/README.md` is this run's, verbatim | 6 |

@@ -42,13 +42,6 @@ from interrater import (
 _ERROR_PREFIX = "[reproduce_page] Error"
 
 HERE = Path(__file__).resolve().parent
-RANDOM_STATE = 42
-
-# Only the points are checked on built tables, so a short bootstrap will do;
-# 250 is the smallest count the results call enough.
-N_RESAMPLES_POINT = 250
-# The panel's intervals are printed on the page, so they get a full bootstrap.
-N_RESAMPLES_PANEL = 1000
 
 PANEL_SIZES = (2, 4, 6, 16, 32)
 
@@ -135,12 +128,13 @@ class PageChecks:
 
 # Loading ------------------------------------------------------------------- #
 
-def load_ratings(data: str, semantics: str | RatingsSemantics,
-                 cleaner: str = "complete_cleaner_config.yaml",
+def load_ratings(data: str, semantics: str | RatingsSemantics, cleaner: str,
                  columns: list[str] | None = None):
     """
-    Read one table through the cleaner. ``columns`` keeps only those rater
-    columns (with the id), for a smaller panel. Returns (ratings, report).
+    Read one table through the cleaner, with the semantics and cleaner config
+    in the table's own folder (paths relative to this one). ``columns`` keeps
+    only those rater columns (with the id), for a smaller panel. Returns
+    (ratings, report).
     """
     if isinstance(semantics, str):
         semantics = RatingsSemantics.build_from_yaml(HERE / semantics)
@@ -152,10 +146,9 @@ def load_ratings(data: str, semantics: str | RatingsSemantics,
     return cleaner_run.ratings, cleaner_run.report
 
 
-def estimate(analyzer, config_class, ratings, **settings):
-    """The analyzer's result at a fixed seed."""
-    config = config_class(n_resamples=settings.pop("n_resamples", N_RESAMPLES_POINT),
-                          random_state=RANDOM_STATE, **settings)
+def estimate(analyzer, config_class, ratings, analyzer_config: str):
+    """The analyzer's result, with the settings in the dataset's analyzer config."""
+    config = config_class.build_from_yaml(HERE / analyzer_config)
     return analyzer(ratings, config).estimate()
 
 
@@ -173,22 +166,28 @@ def crosstab(ratings) -> np.ndarray:
 
 def check_professors(checks: PageChecks) -> None:
     page = PAGE["professors"]
-    ratings, _ = load_ratings("professors_data.csv", "pass_fail_semantics.yaml")
-    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings)
+    ratings, _ = load_ratings("professors/professors_data.csv",
+                              "professors/professors_semantics.yaml",
+                              "professors/professors_cleaner_config.yaml")
+    settings = "professors/professors_analyzer_config.yaml"
+    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
     checks.check_rounded("professors: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("professors: p_e", cohen.parts.chance, page["p_e"])
     checks.check_rounded("professors: Cohen's kappa", cohen.point, page["kappa"])
-    bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings)
+    bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
     checks.check_rounded("professors: Bennett's S", bp.point, page["S"])
-    ac1 = estimate(GwetAC1Analyzer, GwetAC1Config, ratings)
+    ac1 = estimate(GwetAC1Analyzer, GwetAC1Config, ratings, settings)
     checks.check_rounded("professors: Gwet's AC1", ac1.point, page["AC1"])
 
 
 def check_strict_grader(checks: PageChecks) -> None:
     page = PAGE["strict_grader"]
-    ratings, _ = load_ratings("strict_grader_data.csv", "pass_fail_semantics.yaml")
-    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings)
-    scott = estimate(ScottsAnalyzer, ScottsConfig, ratings)
+    ratings, _ = load_ratings("strict_grader/strict_grader_data.csv",
+                              "strict_grader/strict_grader_semantics.yaml",
+                              "strict_grader/strict_grader_cleaner_config.yaml")
+    settings = "strict_grader/strict_grader_analyzer_config.yaml"
+    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
+    scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
     checks.check_rounded("strict grader: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("strict grader: p_e individual", cohen.parts.chance,
                          page["p_e_individual"])
@@ -201,28 +200,31 @@ def check_strict_grader(checks: PageChecks) -> None:
 
     # Scott's whimsical researcher: same essays, two unused categories added
     quote = PAGE["scott_quote"]
-    s_2 = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings)
-    ratings_4, _ = load_ratings("strict_grader_data.csv",
-                                "pass_fail_4categories_semantics.yaml",
-                                cleaner="unused_categories_cleaner_config.yaml")
-    s_4 = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings_4)
+    s_2 = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
+    ratings_4, _ = load_ratings("strict_grader/strict_grader_data.csv",
+                                "strict_grader/strict_grader_4categories_semantics.yaml",
+                                "strict_grader/strict_grader_4categories_cleaner_config.yaml")
+    s_4 = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings_4, settings)
     checks.check_rounded("Scott's quote: S with 2 categories", s_2.point, quote["S_2"])
     checks.check_rounded("Scott's quote: S with 4 categories", s_4.point, quote["S_4"])
 
 
 def check_pathologists(checks: PageChecks) -> None:
     page = PAGE["pathologists"]
-    ratings, _ = load_ratings("pathologists_data.csv", "slides_semantics.yaml")
-    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings)
+    ratings, _ = load_ratings("pathologists/pathologists_data.csv",
+                              "pathologists/pathologists_semantics.yaml",
+                              "pathologists/pathologists_cleaner_config.yaml")
+    settings = "pathologists/pathologists_analyzer_config.yaml"
+    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
     checks.check_rounded("pathologists: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("pathologists: p_e", cohen.parts.chance, page["p_e"])
     checks.check_rounded("pathologists: headroom 1 - p_e", 1 - cohen.parts.chance,
                          page["headroom"])
     checks.check_rounded("pathologists: Cohen's kappa", cohen.point, page["kappa"])
-    bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings)
+    bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
     checks.check_rounded("pathologists: Bennett's S p_e", bp.parts.chance, page["S_p_e"])
     checks.check_rounded("pathologists: Bennett's S", bp.point, page["S"])
-    ac1 = estimate(GwetAC1Analyzer, GwetAC1Config, ratings)
+    ac1 = estimate(GwetAC1Analyzer, GwetAC1Config, ratings, settings)
     checks.check_rounded("pathologists: AC1 p_e", ac1.parts.chance, page["AC1_p_e"])
     checks.check_rounded("pathologists: Gwet's AC1", ac1.point, page["AC1"])
 
@@ -237,11 +239,13 @@ def check_pathologists(checks: PageChecks) -> None:
 
 def check_sweep(checks: PageChecks) -> None:
     for percent, (p_o, kappa, s, ac1) in PAGE["sweep"].items():
-        ratings, _ = load_ratings(f"prevalence_{percent:02d}_data.csv",
-                                  "slides_semantics.yaml")
-        cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings)
-        bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings)
-        gwet = estimate(GwetAC1Analyzer, GwetAC1Config, ratings)
+        ratings, _ = load_ratings(f"prevalence_sweep/prevalence_{percent:02d}_data.csv",
+                                  "prevalence_sweep/prevalence_semantics.yaml",
+                                  "prevalence_sweep/prevalence_cleaner_config.yaml")
+        settings = "prevalence_sweep/prevalence_analyzer_config.yaml"
+        cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
+        bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
+        gwet = estimate(GwetAC1Analyzer, GwetAC1Config, ratings, settings)
         checks.check_rounded(f"sweep {percent}%: p_o", cohen.parts.observed, p_o)
         checks.check_rounded(f"sweep {percent}%: kappa", cohen.point, kappa)
         checks.check_rounded(f"sweep {percent}%: S", bp.point, s)
@@ -254,9 +258,12 @@ def check_sweep(checks: PageChecks) -> None:
 
 def check_biopsies(checks: PageChecks) -> None:
     page = PAGE["biopsies_2raters"]
-    ratings, _ = load_ratings("biopsies_2raters_data.csv", "slides_semantics.yaml")
-    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings)
-    scott = estimate(ScottsAnalyzer, ScottsConfig, ratings)
+    ratings, _ = load_ratings("biopsies_2raters/biopsies_2raters_data.csv",
+                              "biopsies_2raters/biopsies_2raters_semantics.yaml",
+                              "biopsies_2raters/biopsies_2raters_cleaner_config.yaml")
+    settings = "biopsies_2raters/biopsies_2raters_analyzer_config.yaml"
+    cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
+    scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
     checks.check_rounded("biopsies, 2 raters: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("biopsies, 2 raters: p_e", cohen.parts.chance, page["p_e"])
     checks.check_rounded("biopsies, 2 raters: Cohen's kappa", cohen.point, page["kappa"])
@@ -288,7 +295,8 @@ def compute_panel_theory(k: int) -> tuple[float, float, float, float]:
 
 
 def check_panel(checks: PageChecks) -> None:
-    full = RatingsSemantics.build_from_yaml(HERE / "biopsy_panel_semantics.yaml")
+    full = RatingsSemantics.build_from_yaml(HERE / "biopsy_panel/biopsy_panel_semantics.yaml")
+    settings = "biopsy_panel/biopsy_panel_analyzer_config.yaml"
     observed = {"kappa": [], "p_o": [], "p_e": []}
     for k in PANEL_SIZES:
         theory = compute_panel_theory(k)
@@ -301,9 +309,10 @@ def check_panel(checks: PageChecks) -> None:
         readers = list(full.raters[:k])
         semantics = RatingsSemantics(raters=readers, categories=full.categories,
                                      n_subjects=full.n_subjects)
-        ratings, _ = load_ratings("biopsy_panel_data.csv", semantics, columns=readers)
-        fleiss = estimate(FleissKappaAnalyzer, FleissKappaConfig, ratings,
-                          n_resamples=N_RESAMPLES_PANEL)
+        ratings, _ = load_ratings("biopsy_panel/biopsy_panel_data.csv", semantics,
+                                  "biopsy_panel/biopsy_panel_cleaner_config.yaml",
+                                  columns=readers)
+        fleiss = estimate(FleissKappaAnalyzer, FleissKappaConfig, ratings, settings)
         interval = fleiss.confidence_interval
         counts = ratings.to_nij_matrix().matrix
         agree_all = float(np.mean(counts.max(axis=1) == k))
@@ -320,7 +329,7 @@ def check_panel(checks: PageChecks) -> None:
         observed["p_e"].append(fleiss.parts.chance)
         if k == 2:
             # The page: Fleiss' kappa is Scott's pi for two raters
-            scott = estimate(ScottsAnalyzer, ScottsConfig, ratings)
+            scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
             checks.check_equal("panel k=2: Fleiss equals Scott's pi",
                                bool(np.isclose(fleiss.point, scott.point,
                                                rtol=0, atol=1e-12)), True)
@@ -332,8 +341,9 @@ def check_panel(checks: PageChecks) -> None:
 
 def check_abstracts(checks: PageChecks) -> None:
     page = PAGE["abstracts"]
-    ratings, report = load_ratings("abstracts_data.csv", "abstracts_semantics.yaml",
-                                   cleaner="abstracts_cleaner_config.yaml")
+    ratings, report = load_ratings("abstracts/abstracts_data.csv",
+                                   "abstracts/abstracts_semantics.yaml",
+                                   "abstracts/abstracts_cleaner_config.yaml")
     balance = BalanceProfile.build_from_ratings(ratings)
     overlap = RaterProfile.build_from_ratings(ratings).rater_overlap
     checks.check_equal("abstracts: dropped by the cleaner (rated once)",
