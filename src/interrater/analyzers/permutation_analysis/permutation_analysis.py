@@ -218,7 +218,7 @@ class PermutationAnalysis:
         self.estimator_input = EstimatorInput(
             category_index=self.ratings.category_index,
             n_categories=self.ratings.semantics.n_categories,
-            weights=weights,
+            weights=weights, subject_ids=None,
         )
 
         # Resolve estimator callable

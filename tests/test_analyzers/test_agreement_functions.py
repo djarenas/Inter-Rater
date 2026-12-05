@@ -91,7 +91,7 @@ def _input(nij: NijMatrix, weights: Weights | None = None) -> EstimatorInput:
     for row, row_counts in enumerate(counts):
         written = np.repeat(np.arange(counts.shape[1]), row_counts)
         index[row, : written.size] = written
-    return EstimatorInput(index, counts.shape[1], weights=weights)
+    return EstimatorInput(category_index=index, n_categories=counts.shape[1], weights=weights, subject_ids=None)
 
 
 # ========================================================================== #
@@ -101,7 +101,7 @@ def _input(nij: NijMatrix, weights: Weights | None = None) -> EstimatorInput:
 # -- NijMatrix fixtures ---------------------------------------------------- #
 
 # 4 subjects, 2 categories, 3 raters each (balanced).
-BALANCED_NIJ = NijMatrix(np.array([
+BALANCED_NIJ = NijMatrix(matrix=np.array([
     [3, 0],
     [3, 0],
     [2, 1],
@@ -109,28 +109,28 @@ BALANCED_NIJ = NijMatrix(np.array([
 ], dtype=np.int64))
 
 # Perfect agreement: 3 subjects, 3 categories, 2 raters.
-PERFECT_NIJ = NijMatrix(np.array([
+PERFECT_NIJ = NijMatrix(matrix=np.array([
     [2, 0, 0],
     [0, 2, 0],
     [0, 0, 2],
 ], dtype=np.int64))
 
 # Degenerate: every rating in one category.
-DEGENERATE_NIJ = NijMatrix(np.array([
+DEGENERATE_NIJ = NijMatrix(matrix=np.array([
     [3, 0],
     [3, 0],
     [3, 0],
 ], dtype=np.int64))
 
 # 3 subjects, 3 categories, 2 raters (for weighted tests).
-THREE_CAT_NIJ = NijMatrix(np.array([
+THREE_CAT_NIJ = NijMatrix(matrix=np.array([
     [2, 0, 0],
     [0, 2, 0],
     [1, 1, 0],
 ], dtype=np.int64))
 
 # Unbalanced: subject 2 has a single rater (skipped in all computations).
-UNBALANCED_NIJ = NijMatrix(np.array([
+UNBALANCED_NIJ = NijMatrix(matrix=np.array([
     [2, 1],
     [1, 1],
     [1, 0],
@@ -148,7 +148,7 @@ TWO_RATER_INPUT = EstimatorInput(
         [0, 1],
         [0, 0],
     ], dtype=np.int64),
-    n_categories=2,
+    n_categories=2, weights=None, subject_ids=None,
 )
 
 # Three raters, 2 categories, 4 subjects, no missingness.
@@ -159,7 +159,7 @@ THREE_RATER_INPUT = EstimatorInput(
         [0, 1, 0],
         [0, 0, 1],
     ], dtype=np.int64),
-    n_categories=2,
+    n_categories=2, weights=None, subject_ids=None,
 )
 
 # Two raters, 3 categories, 4 subjects (for weighted Cohen).
@@ -170,7 +170,7 @@ TWO_RATER_K3_INPUT = EstimatorInput(
         [0, 1],
         [2, 2],
     ], dtype=np.int64),
-    n_categories=3,
+    n_categories=3, weights=None, subject_ids=None,
 )
 
 # Sparse: two raters, only one shared subject.
@@ -180,7 +180,7 @@ SPARSE_INPUT = EstimatorInput(
         [1, EMPTY],
         [EMPTY, 1],
     ], dtype=np.int64),
-    n_categories=2,
+    n_categories=2, weights=None, subject_ids=None,
 )
 
 
@@ -264,7 +264,7 @@ class TestCategoryProportions:
         count as much as the 2,000 thin ones.
         """
         counts = np.array([[2, 0]] * 950 + [[1, 1]] * 50 + [[5, 45]] * 20)
-        nij = NijMatrix(counts)
+        nij = NijMatrix(matrix=counts)
         per_subject = fleiss_kappa(_input(nij))
         assert per_subject == pytest.approx(0.348, abs=5e-4)
 
@@ -556,7 +556,7 @@ class TestCohenKappa:
     def test_cohen_perfect(self):
         perfect = EstimatorInput(
             category_index=np.array([[0, 0], [1, 1], [0, 0]], dtype=np.int64),
-            n_categories=2,
+            n_categories=2, weights=None, subject_ids=None,
         )
         assert abs(cohen_kappa(perfect) - 1.0) < TOL
 
@@ -592,7 +592,7 @@ class TestLightKappa:
             (1, 0, 0): 0, (1, 0, 1): 0, (1, 1, 0): 5, (1, 1, 1): 5,
         }
         rows = [cell for cell, count in cells.items() for _ in range(count)]
-        data = EstimatorInput(category_index=np.array(rows), n_categories=2)
+        data = EstimatorInput(category_index=np.array(rows), n_categories=2, weights=None, subject_ids=None)
         assert abs(light_kappa(data) - 1 / 123) < TOL
 
     def test_every_pair_undefined_is_nan_without_a_warning(self):
@@ -601,7 +601,7 @@ class TestLightKappa:
         empty slice", once per bootstrap draw that met it."""
         import warnings
 
-        data = EstimatorInput(category_index=np.zeros((5, 3), dtype=np.int8), n_categories=2)
+        data = EstimatorInput(category_index=np.zeros((5, 3), dtype=np.int8), n_categories=2, weights=None, subject_ids=None)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             assert math.isnan(light_kappa(data))
@@ -835,16 +835,16 @@ class TestUnitProblem:
         )
 
     def test_estimate_unit_is_nan_when_there_is_a_problem(self):
-        data = EstimatorInput(category_index=self.INDEX[:, [0, 2]], n_categories=2)
+        data = EstimatorInput(category_index=self.INDEX[:, [0, 2]], n_categories=2, weights=None, subject_ids=None)
         assert math.isnan(estimate_subset(data, _po_estimator))
 
     def test_estimate_unit_runs_the_estimator_otherwise(self):
-        data = EstimatorInput(category_index=self.INDEX[:, [0, 1]], n_categories=2)
+        data = EstimatorInput(category_index=self.INDEX[:, [0, 1]], n_categories=2, weights=None, subject_ids=None)
         assert estimate_subset(data, _po_estimator) == _po_estimator(data)
 
     def test_over_subsets_follows_the_rule(self):
         """(0, 2) shares one subject: NaN, though Po on it would be 1."""
-        data = EstimatorInput(category_index=self.INDEX, n_categories=2)
+        data = EstimatorInput(category_index=self.INDEX, n_categories=2, weights=None, subject_ids=None)
         values = estimate_pairs(data, _po_estimator)
         assert math.isnan(values[(0, 2)])
         assert math.isnan(values[(2, 3)])
@@ -909,7 +909,7 @@ class TestKappaMax:
         """The LP path, with weights a hair away from identity."""
         a = np.array([0.5, 0.3, 0.2])
         b = np.array([0.2, 0.2, 0.6])
-        near = Weights(matrix=np.eye(3) + 1e-6 * (1 - np.eye(3)))
+        near = Weights(matrix=np.eye(3) + 1e-6 * (1 - np.eye(3)), kind="custom")
         assert not near.is_identity
         assert max_observed_agreement(a, b, near) == pytest.approx(
             max_observed_agreement(a, b), abs=1e-5
@@ -920,7 +920,7 @@ class TestKappaMax:
         a = np.array([0.7, 0.3])
         b = np.array([0.4, 0.6])
         w = 0.5
-        weights = Weights(matrix=np.array([[1.0, w], [w, 1.0]]))
+        weights = Weights(matrix=np.array([[1.0, w], [w, 1.0]]), kind="custom")
         overlap = 0.4 + 0.3
         assert max_observed_agreement(a, b, weights) == pytest.approx(
             overlap + w * (1 - overlap)
@@ -934,7 +934,7 @@ class TestKappaMax:
         for _ in range(25):
             index = rng.integers(0, 4, size=(30, 2)).astype(np.int8)
             data = EstimatorInput(
-                category_index=index, n_categories=4, weights=weights
+                category_index=index, n_categories=4, weights=weights, subject_ids=None
             )
             marg = rater_marginals(data)
             kappa = cohen_kappa(data)
@@ -949,7 +949,7 @@ class TestKappaMax:
 def _three_raters_weighted() -> EstimatorInput:
     """THREE_RATER_INPUT declared over 3 categories with quadratic weights."""
     return EstimatorInput(
-        THREE_RATER_INPUT.category_index, 3, weights=Weights.quadratic(3)
+        category_index=THREE_RATER_INPUT.category_index, n_categories=3, weights=Weights.quadratic(3), subject_ids=None
     )
 
 
@@ -958,14 +958,14 @@ class TestEdgeCases:
 
     def test_all_one_category_nij(self):
         # Single-category data: Po=1, Pe_fleiss=1 -- NaN, Pe_gwet=0 -- 1.
-        nij = NijMatrix(np.array([[4, 0], [4, 0]], dtype=np.int64))
+        nij = NijMatrix(matrix=np.array([[4, 0], [4, 0]], dtype=np.int64))
         assert math.isnan(fleiss_kappa(_input(nij)))
         assert abs(gwet_ac1(_input(nij)) - 1.0) < TOL
         assert math.isnan(krippendorff_alpha(_input(nij)))
 
     def test_no_usable_subjects(self):
         # Every subject rated by at most 1 rater.
-        nij = NijMatrix(np.array([[1, 0], [0, 1]], dtype=np.int64))
+        nij = NijMatrix(matrix=np.array([[1, 0], [0, 1]], dtype=np.int64))
         assert math.isnan(observed_agreement(nij))
         assert math.isnan(krippendorff_alpha(_input(nij)))
 

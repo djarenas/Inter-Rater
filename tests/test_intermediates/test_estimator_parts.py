@@ -48,25 +48,25 @@ class TestNijMatrixConstruction:
     def test_accepts_int8(self):
         """int8 dtype is accepted."""
         m = np.array([[1, 0], [0, 1]], dtype=np.int8)
-        nij = NijMatrix(m)
+        nij = NijMatrix(matrix=m)
         np.testing.assert_array_equal(nij.matrix, m)
 
     def test_accepts_int16(self):
         """int16 dtype is accepted."""
         m = np.array([[1, 0], [0, 1]], dtype=np.int16)
-        nij = NijMatrix(m)
+        nij = NijMatrix(matrix=m)
         np.testing.assert_array_equal(nij.matrix, m)
 
     def test_accepts_int64(self):
         """int64 dtype is accepted."""
         m = np.array([[1, 0], [0, 1]], dtype=np.int64)
-        nij = NijMatrix(m)
+        nij = NijMatrix(matrix=m)
         np.testing.assert_array_equal(nij.matrix, m)
 
     def test_all_zeros(self):
         """A matrix of all zeros is valid -- nobody rated anything."""
         m = np.zeros((2, 2), dtype=np.int32)
-        nij = NijMatrix(m)
+        nij = NijMatrix(matrix=m)
         np.testing.assert_array_equal(nij.matrix, m)
 
     def test_frozen(self, balanced_nij):
@@ -81,22 +81,22 @@ class TestNijMatrixValidationRejects:
     def test_1d_array(self):
         """A 1-D array is not a matrix."""
         with pytest.raises(ValueError, match=r"\[NijMatrix\] Error.*2-dimensional"):
-            NijMatrix(np.array([1, 2, 3], dtype=np.int32))
+            NijMatrix(matrix=np.array([1, 2, 3], dtype=np.int32))
 
     def test_3d_array(self):
         """A 3-D array is not a matrix."""
         with pytest.raises(ValueError, match=r"\[NijMatrix\] Error.*2-dimensional"):
-            NijMatrix(np.zeros((2, 3, 4), dtype=np.int32))
+            NijMatrix(matrix=np.zeros((2, 3, 4), dtype=np.int32))
 
     def test_float_dtype(self):
         """Float dtype is rejected -- counts must be integers. A wrong type is
         a TypeError, as in Ratings."""
         with pytest.raises(TypeError, match=r"\[NijMatrix\] Error.*integers"):
-            NijMatrix(np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float64))
+            NijMatrix(matrix=np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float64))
 
     def test_bool_dtype(self):
         with pytest.raises(TypeError, match=r"\[NijMatrix\] Error.*integers"):
-            NijMatrix(np.array([[True, False], [False, True]]))
+            NijMatrix(matrix=np.array([[True, False], [False, True]]))
 
 
 class TestNijMatrixStoresItsOwnInt64Copy:
@@ -109,29 +109,29 @@ class TestNijMatrixStoresItsOwnInt64Copy:
 
     @pytest.mark.parametrize("dtype", [np.uint8, np.uint32, np.int8, np.int32, np.int64])
     def test_any_integer_type_becomes_int64(self, dtype):
-        nij = NijMatrix(np.array([[2, 0], [1, 1]], dtype=dtype))
+        nij = NijMatrix(matrix=np.array([[2, 0], [1, 1]], dtype=dtype))
         assert nij.matrix.dtype == np.int64
         np.testing.assert_array_equal(nij.matrix, [[2, 0], [1, 1]])
 
     def test_subtraction_does_not_wrap(self):
-        nij = NijMatrix(np.array([[0, 2], [1, 1]], dtype=np.uint32))
+        nij = NijMatrix(matrix=np.array([[0, 2], [1, 1]], dtype=np.uint32))
         assert (nij.matrix - 1).min() == -1
 
     def test_edit_to_callers_array_does_not_reach_it(self):
         arr = np.array([[2, 0], [1, 1]], dtype=np.int64)
-        nij = NijMatrix(arr)
+        nij = NijMatrix(matrix=arr)
         arr[0, 0] = 9
         assert nij.matrix[0, 0] == 2
 
     def test_negative_counts(self):
         """Negative counts are rejected."""
         with pytest.raises(ValueError, match=r"\[NijMatrix\] Error.*negative"):
-            NijMatrix(np.array([[1, -1], [0, 1]], dtype=np.int32))
+            NijMatrix(matrix=np.array([[1, -1], [0, 1]], dtype=np.int32))
 
     def test_error_prefix(self):
         """All errors carry the [NijMatrix] prefix."""
         with pytest.raises(ValueError, match=r"^\[NijMatrix\] Error"):
-            NijMatrix(np.array([1, 2], dtype=np.int32))
+            NijMatrix(matrix=np.array([1, 2], dtype=np.int32))
 
 
 class TestNijMatrixProperties:
@@ -202,8 +202,8 @@ class TestNijMatrixEquality:
 
     def test_different_objects_not_equal(self):
         """Two NijMatrix objects with the same data are not equal (eq=False)."""
-        a = NijMatrix(BALANCED_NIJ.copy())
-        b = NijMatrix(BALANCED_NIJ.copy())
+        a = NijMatrix(matrix=BALANCED_NIJ.copy())
+        b = NijMatrix(matrix=BALANCED_NIJ.copy())
         assert a != b
 
 
@@ -218,24 +218,24 @@ class TestWeightsConstruction:
     def test_valid_custom(self):
         """A valid symmetric matrix with diagonal=1.0 is accepted."""
         m = np.array([[1.0, 0.5], [0.5, 1.0]])
-        w = Weights(m, kind="custom")
+        w = Weights(matrix=m, kind="custom")
         np.testing.assert_array_equal(w.matrix, m)
         assert w.kind == "custom"
 
     def test_coerces_to_float64(self):
         """Input is coerced to float64 regardless of input dtype."""
         m = np.array([[1, 0], [0, 1]], dtype=np.int32)
-        w = Weights(m, kind="custom")
+        w = Weights(matrix=m, kind="custom")
         assert w.matrix.dtype == np.float64
 
-    def test_default_kind_is_custom(self):
-        """kind defaults to 'custom' when not specified."""
-        w = Weights(np.eye(2))
-        assert w.kind == "custom"
+    def test_kind_must_be_passed(self):
+        """No default: a matrix built by hand says it is custom."""
+        with pytest.raises(TypeError, match="kind"):
+            Weights(matrix=np.eye(2))
 
     def test_frozen(self):
         """Attributes cannot be reassigned after construction."""
-        w = Weights(np.eye(2))
+        w = Weights(matrix=np.eye(2), kind="custom")
         with pytest.raises(AttributeError):
             w.matrix = np.eye(3)
 
@@ -246,51 +246,51 @@ class TestWeightsValidationRejects:
     def test_not_square(self):
         """A rectangular matrix is not a weight matrix."""
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*square"):
-            Weights(np.ones((2, 3)))
+            Weights(matrix=np.ones((2, 3)), kind="custom")
 
     def test_1d(self):
         """A 1-D array is not a matrix."""
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*square"):
-            Weights(np.array([1.0, 0.5]))
+            Weights(matrix=np.array([1.0, 0.5]), kind="custom")
 
     def test_fewer_than_2_categories(self):
         """A 1x1 matrix is rejected -- needs at least 2 categories."""
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*2 categories"):
-            Weights(np.array([[1.0]]))
+            Weights(matrix=np.array([[1.0]]), kind="custom")
 
     def test_not_symmetric(self):
         """An asymmetric matrix is rejected."""
         m = np.array([[1.0, 0.3], [0.5, 1.0]])
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*symmetric"):
-            Weights(m)
+            Weights(matrix=m, kind="custom")
 
     def test_diagonal_not_one(self):
         """A diagonal that is not 1.0 is rejected."""
         m = np.array([[0.9, 0.5], [0.5, 1.0]])
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*diagonal"):
-            Weights(m)
+            Weights(matrix=m, kind="custom")
 
     def test_value_below_zero(self):
         """Values below 0.0 are rejected."""
         m = np.array([[1.0, -0.1], [-0.1, 1.0]])
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*\[0, 1\]"):
-            Weights(m)
+            Weights(matrix=m, kind="custom")
 
     def test_value_above_one(self):
         """Values above 1.0 are rejected."""
         m = np.array([[1.0, 1.1], [1.1, 1.0]])
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*\[0, 1\]"):
-            Weights(m)
+            Weights(matrix=m, kind="custom")
 
     def test_invalid_kind(self):
         """An unknown kind is rejected."""
         with pytest.raises(ValueError, match=r"\[Weights\] Error.*kind"):
-            Weights(np.eye(2), kind="banana")
+            Weights(matrix=np.eye(2), kind="banana")
 
     def test_error_prefix(self):
         """All errors carry the [Weights] prefix."""
         with pytest.raises(ValueError, match=r"^\[Weights\] Error"):
-            Weights(np.array([1.0]))
+            Weights(matrix=np.array([1.0]), kind="custom")
 
 
 class TestWeightsFactories:
@@ -386,7 +386,7 @@ class TestWeightsProperties:
 
     def test_is_identity_custom_eye(self):
         """A custom matrix that happens to be the eye is still identity."""
-        w = Weights(np.eye(3), kind="custom")
+        w = Weights(matrix=np.eye(3), kind="custom")
         assert w.is_identity is True
 
 
@@ -395,8 +395,8 @@ class TestWeightsEquality:
 
     def test_equal_matrices(self):
         """Two Weights with the same matrix are equal."""
-        a = Weights(np.eye(2), kind="custom")
-        b = Weights(np.eye(2), kind="identity")
+        a = Weights(matrix=np.eye(2), kind="custom")
+        b = Weights(matrix=np.eye(2), kind="identity")
         assert a == b  # equality is on the matrix, not kind
 
     def test_different_matrices(self):
@@ -427,27 +427,27 @@ class TestEstimatorInputConstruction:
     def test_with_weights(self):
         """Weights matching K are accepted."""
         w = Weights.linear(2)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
         assert data.weights is w
 
     def test_with_subject_ids(self):
         """Subject ids matching row count are accepted."""
         ids = np.array(["a", "b", "c", "d"], dtype=object)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids, weights=None)
         np.testing.assert_array_equal(data.subject_ids, ids)
 
-    def test_weights_default_none(self, simple_input):
-        """Weights default to None (identity, not missing)."""
-        assert simple_input.weights is None
-
-    def test_subject_ids_default_none(self, simple_input):
-        """Subject ids default to None."""
-        assert simple_input.subject_ids is None
+    @pytest.mark.parametrize("left_out", ["weights", "subject_ids"])
+    def test_every_field_must_be_passed(self, left_out):
+        """No defaults: None for identity weights or no ids is passed, not implied."""
+        kwargs = dict(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
+        del kwargs[left_out]
+        with pytest.raises(TypeError, match=left_out):
+            EstimatorInput(**kwargs)
 
     def test_with_empties(self):
         """EMPTY values (-1) are valid category_index entries."""
         index = np.array([[0, EMPTY], [1, 0]], dtype=INDEX_DTYPE)
-        data = EstimatorInput(index, 2)
+        data = EstimatorInput(category_index=index, n_categories=2, weights=None, subject_ids=None)
         assert data.n_subjects == 2
 
     def test_frozen(self, simple_input):
@@ -462,54 +462,54 @@ class TestEstimatorInputValidationRejects:
     def test_not_numpy(self):
         """A plain list is rejected."""
         with pytest.raises(TypeError, match=r"\[EstimatorInput\] Error.*numpy"):
-            EstimatorInput([[0, 1], [1, 0]], 2)
+            EstimatorInput(category_index=[[0, 1], [1, 0]], n_categories=2, weights=None, subject_ids=None)
 
     def test_1d_array(self):
         """A 1-D array is rejected."""
         with pytest.raises(ValueError, match=r"\[EstimatorInput\] Error.*2-dimensional"):
-            EstimatorInput(np.array([0, 1], dtype=INDEX_DTYPE), 2)
+            EstimatorInput(category_index=np.array([0, 1], dtype=INDEX_DTYPE), n_categories=2, weights=None, subject_ids=None)
 
     def test_float_dtype(self):
         """Float dtype is rejected -- categories are integer positions."""
         with pytest.raises(TypeError, match=r"\[EstimatorInput\] Error.*integers"):
-            EstimatorInput(np.array([[0.0, 1.0]], dtype=np.float64), 2)
+            EstimatorInput(category_index=np.array([[0.0, 1.0]], dtype=np.float64), n_categories=2, weights=None, subject_ids=None)
 
     def test_single_rater(self):
         """Fewer than MIN_RATERS columns is rejected."""
         with pytest.raises(ValueError, match=r"\[EstimatorInput\] Error.*2 rater"):
-            EstimatorInput(np.array([[0], [1]], dtype=INDEX_DTYPE), 2)
+            EstimatorInput(category_index=np.array([[0], [1]], dtype=INDEX_DTYPE), n_categories=2, weights=None, subject_ids=None)
 
     def test_n_categories_bool_trap(self):
         """Passing True for n_categories is rejected (bool trap)."""
         with pytest.raises(TypeError, match=r"\[EstimatorInput\] Error.*integer"):
-            EstimatorInput(SIMPLE_INDEX.copy(), True)
+            EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=True, weights=None, subject_ids=None)
 
     def test_n_categories_too_small(self):
         """n_categories < 2 is rejected."""
         with pytest.raises(ValueError, match=r"\[EstimatorInput\] Error.*at least 2"):
-            EstimatorInput(SIMPLE_INDEX.copy(), 1)
+            EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=1, weights=None, subject_ids=None)
 
     def test_weights_not_weights_object(self):
         """Passing a raw matrix instead of Weights is rejected."""
         with pytest.raises(TypeError, match=r"\[EstimatorInput\] Error.*Weights"):
-            EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=np.eye(2))
+            EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=np.eye(2), subject_ids=None)
 
     def test_weights_k_mismatch(self):
         """Weights covering a different K are rejected."""
         w = Weights.identity(3)  # K=3
         with pytest.raises(ValueError, match=r"\[EstimatorInput\] Error.*categor"):
-            EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
+            EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
 
     def test_subject_ids_length_mismatch(self):
         """Subject ids with wrong length are rejected."""
         ids = np.array(["a", "b"], dtype=object)  # 2 ids for 4 rows
         with pytest.raises(ValueError, match=r"\[EstimatorInput\] Error.*subject"):
-            EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids)
+            EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids, weights=None)
 
     def test_error_prefix(self):
         """All errors carry the [EstimatorInput] prefix."""
         with pytest.raises(TypeError, match=r"^\[EstimatorInput\] Error"):
-            EstimatorInput("not an array", 2)
+            EstimatorInput(category_index="not an array", n_categories=2, weights=None, subject_ids=None)
 
 
 class TestEstimatorInputProperties:
@@ -528,7 +528,7 @@ class TestEstimatorInputProperties:
     def test_is_weighted_false_identity(self):
         """Identity weights are still unweighted."""
         w = Weights.identity(2)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
         assert data.is_weighted is False
 
     def test_is_weighted_true_linear(self):
@@ -536,7 +536,7 @@ class TestEstimatorInputProperties:
         # K=3 linear weights are NOT identity, so is_weighted is True.
         idx = np.array([[0, 1], [2, 0], [1, 2]], dtype=INDEX_DTYPE)
         w = Weights.linear(3)
-        data = EstimatorInput(idx, 3, weights=w)
+        data = EstimatorInput(category_index=idx, n_categories=3, weights=w, subject_ids=None)
         assert data.is_weighted is True
 
 
@@ -584,14 +584,14 @@ class TestEstimatorInputTakeSubjects:
     def test_carries_weights(self):
         """Weights travel with the subset."""
         w = Weights.linear(2)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
         subset = data.take_subjects(np.array([0, 1]))
         assert subset.weights is w
 
     def test_carries_subject_ids(self):
         """Subject ids are subsetted along with rows."""
         ids = np.array(["a", "b", "c", "d"], dtype=object)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids, weights=None)
         subset = data.take_subjects(np.array([1, 3]))
         np.testing.assert_array_equal(subset.subject_ids, ["b", "d"])
 
@@ -633,14 +633,14 @@ class TestEstimatorInputSelectRaters:
     def test_carries_weights(self):
         """Weights travel with the rater subset."""
         w = Weights.linear(2)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
         subset = data.select_raters(np.array([0, 1]))
         assert subset.weights is w
 
     def test_carries_subject_ids(self):
         """Subject ids are preserved -- only columns change."""
         ids = np.array(["a", "b", "c", "d"], dtype=object)
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids, weights=None)
         subset = data.select_raters(np.array([0, 1]))
         np.testing.assert_array_equal(subset.subject_ids, ids)
 
@@ -650,57 +650,57 @@ class TestEstimatorInputEquality:
 
     def test_equal_minimal(self):
         """Two inputs with same index and K are equal."""
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2)
-        b = EstimatorInput(SIMPLE_INDEX.copy(), 2)
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
+        b = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
         assert a == b
 
     def test_equal_with_weights(self):
         """Two inputs with same index, K, and weights are equal."""
         w = Weights.linear(2)
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
-        b = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=w)
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
+        b = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=w, subject_ids=None)
         assert a == b
 
     def test_equal_with_subject_ids(self):
         """Two inputs with same index, K, and subject_ids are equal."""
         ids = np.array(["a", "b", "c", "d"], dtype=object)
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids.copy())
-        b = EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids.copy())
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids.copy(), weights=None)
+        b = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids.copy(), weights=None)
         assert a == b
 
     def test_different_k(self):
         """Different K makes them unequal."""
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2)
-        b = EstimatorInput(SIMPLE_INDEX.copy(), 3)
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
+        b = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=3, weights=None, subject_ids=None)
         assert a != b
 
     def test_different_index(self):
         """Different category_index makes them unequal."""
         other = SIMPLE_INDEX.copy()
         other[0, 0] = 1
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2)
-        b = EstimatorInput(other, 2)
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
+        b = EstimatorInput(category_index=other, n_categories=2, weights=None, subject_ids=None)
         assert a != b
 
     def test_one_has_weights(self):
         """One with weights and one without are unequal."""
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2)
-        b = EstimatorInput(SIMPLE_INDEX.copy(), 2, weights=Weights.linear(2))
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
+        b = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=Weights.linear(2), subject_ids=None)
         assert a != b
 
     def test_one_has_subject_ids(self):
         """One with subject_ids and one without are unequal."""
         ids = np.array(["a", "b", "c", "d"], dtype=object)
-        a = EstimatorInput(SIMPLE_INDEX.copy(), 2)
-        b = EstimatorInput(SIMPLE_INDEX.copy(), 2, subject_ids=ids)
+        a = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
+        b = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, subject_ids=ids, weights=None)
         assert a != b
 
     def test_not_hashable(self):
         """EstimatorInput is unhashable."""
         with pytest.raises(TypeError):
-            hash(EstimatorInput(SIMPLE_INDEX.copy(), 2))
+            hash(EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None))
 
     def test_not_equal_to_other_type(self):
         """Comparing with a non-EstimatorInput returns NotImplemented."""
-        data = EstimatorInput(SIMPLE_INDEX.copy(), 2)
+        data = EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=2, weights=None, subject_ids=None)
         assert data != "not an EstimatorInput"

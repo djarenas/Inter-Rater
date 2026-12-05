@@ -138,7 +138,7 @@ class Analyzer(ABC):
         self.estimator_input = EstimatorInput(
             category_index=self.ratings.category_index,
             n_categories=self.ratings.semantics.n_categories,
-            weights=self.weights,
+            weights=self.weights, subject_ids=None,
         )
 
     # Public API ------------------------------------------------------------- #

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[RaterSharedMatrix] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class RaterSharedMatrix:
     """
     I count, for every pair of raters, how many subjects both of them rated.
@@ -47,7 +47,7 @@ class RaterSharedMatrix:
     Examples
     --------
     >>> import numpy as np
-    >>> m = RaterSharedMatrix(np.array([[10, 4, 1], [4, 8, 2], [1, 2, 9]]))
+    >>> m = RaterSharedMatrix(shared=np.array([[10, 4, 1], [4, 8, 2], [1, 2, 9]]))
     >>> m.thinnest_pair()
     (0, 2, 1)
     >>> m.below(2)
@@ -70,7 +70,7 @@ class RaterSharedMatrix:
     @classmethod
     def build_from_ratings(cls, ratings: Ratings) -> RaterSharedMatrix:
         """Count, for every pair of raters in ``ratings``, the subjects both rated."""
-        return cls(pairwise_overlap(ratings.category_index))
+        return cls(shared=pairwise_overlap(ratings.category_index))
 
     def _validate(self) -> None:
         shared = self.shared

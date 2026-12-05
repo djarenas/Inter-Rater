@@ -225,17 +225,17 @@ class TestRaterSharedMatrixConstruction:
 
     def test_valid(self):
         """A valid symmetric integer matrix is accepted."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         assert m.n_raters == 3
 
     def test_coerces_list_to_ndarray(self):
         """A nested list is coerced to ndarray via np.asarray."""
-        m = RaterSharedMatrix([[10, 4], [4, 8]])
+        m = RaterSharedMatrix(shared=[[10, 4], [4, 8]])
         assert isinstance(m.shared, np.ndarray)
 
     def test_frozen(self):
         """RaterSharedMatrix is immutable."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         with pytest.raises(AttributeError):
             m.shared = np.eye(3, dtype=int)
 
@@ -246,38 +246,38 @@ class TestRaterSharedMatrixValidationRejects:
     def test_not_square(self):
         """Matrix must be square."""
         with pytest.raises(ValueError, match="square matrix"):
-            RaterSharedMatrix(np.array([[1, 2, 3], [3, 2, 1]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[1, 2, 3], [3, 2, 1]], dtype=int))
 
     def test_too_small(self):
         """At least 2 raters required -- one rater has no pairs."""
         with pytest.raises(ValueError, match="at least 2 raters"):
-            RaterSharedMatrix(np.array([[5]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[5]], dtype=int))
 
     def test_float_dtype(self):
         """Counts must be integers, not floats."""
         with pytest.raises(TypeError, match="integers"):
-            RaterSharedMatrix(np.array([[10.0, 4.0], [4.0, 8.0]]))
+            RaterSharedMatrix(shared=np.array([[10.0, 4.0], [4.0, 8.0]]))
 
     def test_not_symmetric(self):
         """How many subjects two raters share cannot depend on order."""
         with pytest.raises(ValueError, match="symmetric"):
-            RaterSharedMatrix(np.array([[10, 4], [5, 8]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[10, 4], [5, 8]], dtype=int))
 
     def test_negative_count(self):
         """Counts of subjects cannot be negative."""
         with pytest.raises(ValueError, match="negative count"):
-            RaterSharedMatrix(np.array([[10, -1], [-1, 8]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[10, -1], [-1, 8]], dtype=int))
 
     def test_off_diag_exceeds_diagonal(self):
         """A pair cannot share more subjects than either member rated."""
         # rater 0 rated 5 subjects, but allegedly shares 6 with rater 1.
         with pytest.raises(ValueError, match="sharing"):
-            RaterSharedMatrix(np.array([[5, 6], [6, 8]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[5, 6], [6, 8]], dtype=int))
 
     def test_error_prefix(self):
         """Every error starts with [RaterSharedMatrix] Error."""
         with pytest.raises(ValueError, match=r"\[RaterSharedMatrix\] Error"):
-            RaterSharedMatrix(np.array([[5]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[5]], dtype=int))
 
 
 class TestRaterSharedMatrixProperties:
@@ -379,28 +379,28 @@ class TestRaterSharedMatrixEquality:
 
     def test_equal(self):
         """Two matrices with the same data are equal."""
-        a = RaterSharedMatrix(SIMPLE_SHARED.copy())
-        b = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        a = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
+        b = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         assert a == b
 
     def test_not_equal(self):
         """Different data produces not-equal."""
-        a = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        a = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         other = SIMPLE_SHARED.copy()
         other[0, 1] = 3
         other[1, 0] = 3
-        b = RaterSharedMatrix(other)
+        b = RaterSharedMatrix(shared=other)
         assert a != b
 
     def test_not_hashable(self):
         """__hash__ is None, so hash() raises TypeError."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         with pytest.raises(TypeError):
             hash(m)
 
     def test_not_equal_to_other_type(self):
         """Comparison with a non-RaterSharedMatrix returns NotImplemented."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         assert m != "not a matrix"
 
 
@@ -416,7 +416,7 @@ class TestRaterSharedMatrixBuildFromRatings:
 
     def test_edit_to_callers_array_does_not_reach_it(self):
         arr = SIMPLE_SHARED.copy()
-        m = RaterSharedMatrix(arr)
+        m = RaterSharedMatrix(shared=arr)
         arr[0, 0] = 99
         assert m.shared[0, 0] == SIMPLE_SHARED[0, 0]
 
@@ -433,7 +433,7 @@ def _rater_profile(**overrides):
         rater_names=("a", "b", "c"),
         n_subjects=4,
         n_per_rater=per,
-        rater_overlap=RaterSharedMatrix(np.minimum.outer(per, per)),
+        rater_overlap=RaterSharedMatrix(shared=np.minimum.outer(per, per)),
     )
     defaults.update(overrides)
     return RaterProfile(**defaults)
@@ -474,11 +474,11 @@ class TestRaterProfile:
     def test_counts_within_the_subjects(self):
         per = np.array([5, 4, 3])
         with pytest.raises(ValueError, match="between 0 and the 4 subjects"):
-            _rater_profile(n_per_rater=per, rater_overlap=RaterSharedMatrix(np.minimum.outer(per, per)))
+            _rater_profile(n_per_rater=per, rater_overlap=RaterSharedMatrix(shared=np.minimum.outer(per, per)))
 
     def test_overlap_diagonal_matches_the_counts(self):
         with pytest.raises(ValueError, match="rater_overlap says the raters rated"):
-            _rater_profile(rater_overlap=RaterSharedMatrix(np.full((3, 3), 3)))
+            _rater_profile(rater_overlap=RaterSharedMatrix(shared=np.full((3, 3), 3)))
 
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[RaterProfile\] Error"):

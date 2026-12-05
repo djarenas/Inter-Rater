@@ -11,7 +11,7 @@ from ...contracts import EMPTY
 _ERROR_PREFIX = "[PrevalenceBiasIndex] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PrevalenceBiasIndex:
     """
     I hold the prevalence and bias indices of Byrt, Bishop and Carlin (1993)

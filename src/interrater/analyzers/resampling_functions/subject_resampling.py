@@ -56,7 +56,8 @@ def subject_bootstrap(
     Examples
     --------
     >>> import numpy as np
-    >>> data = EstimatorInput(np.array([[0, 1], [1, 0], [1, 1]], dtype=np.int8), 2)
+    >>> data = EstimatorInput(category_index=np.array([[0, 1], [1, 0], [1, 1]], dtype=np.int8),
+    ...                       n_categories=2, weights=None, subject_ids=None)
     >>> for i, resample in enumerate(subject_bootstrap(data, n_resamples=5)):
     ...     print(f"Draw {i}: shape {resample.category_index.shape}")
     Draw 0: shape (3, 2)
@@ -127,7 +128,8 @@ def subject_jackknife(data: EstimatorInput) -> Iterator[EstimatorInput]:
     Examples
     --------
     >>> import numpy as np
-    >>> data = EstimatorInput(np.array([[0, 1], [1, 0], [1, 1]], dtype=np.int8), 2)
+    >>> data = EstimatorInput(category_index=np.array([[0, 1], [1, 0], [1, 1]], dtype=np.int8),
+    ...                       n_categories=2, weights=None, subject_ids=None)
     >>> for i, jackknife_draw in enumerate(subject_jackknife(data)):
     ...     print(f"Omit subject {i}: shape {jackknife_draw.category_index.shape}")
     Omit subject 0: shape (2, 2)

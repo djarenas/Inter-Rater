@@ -19,7 +19,7 @@ _ERROR_PREFIX = "[AgreementProfile] Error"
 _TOL = 1e-9
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AgreementProfile:
     """
     I describe agreement in the data itself, before any coefficient is

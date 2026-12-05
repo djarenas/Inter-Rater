@@ -41,13 +41,13 @@ def ratings_3x2():
 @pytest.fixture
 def data_3x2(ratings_3x2):
     """ratings_3x2 with K = 2, unweighted."""
-    return EstimatorInput(ratings_3x2, 2)
+    return EstimatorInput(category_index=ratings_3x2, n_categories=2, weights=None, subject_ids=None)
 
 
 @pytest.fixture
 def data_k3_weighted(ratings_3x2):
     """ratings_3x2 declared over 3 categories, one never used, with weights."""
-    return EstimatorInput(ratings_3x2, 3, weights=Weights.linear(3))
+    return EstimatorInput(category_index=ratings_3x2, n_categories=3, weights=Weights.linear(3), subject_ids=None)
 
 
 @pytest.fixture
@@ -166,7 +166,7 @@ class TestSubjectJackknifeValidation:
             list(subject_jackknife(ratings_3x2))
 
     def test_fewer_than_2_subjects(self):
-        data = EstimatorInput(np.array([[0, 1]], dtype=np.int8), 2)
+        data = EstimatorInput(category_index=np.array([[0, 1]], dtype=np.int8), n_categories=2, weights=None, subject_ids=None)
         with pytest.raises(ValueError, match="requires >= 2 subjects"):
             list(subject_jackknife(data))
 
@@ -194,7 +194,7 @@ class TestSubjectJackknifeBehavior:
             assert draw.weights is data_k3_weighted.weights
 
     def test_exactly_2_subjects(self):
-        data = EstimatorInput(np.array([[0, 1], [1, 0]], dtype=np.int8), 2)
+        data = EstimatorInput(category_index=np.array([[0, 1], [1, 0]], dtype=np.int8), n_categories=2, weights=None, subject_ids=None)
         draws = list(subject_jackknife(data))
         assert len(draws) == 2
         assert draws[0].category_index.shape == (1, 2)

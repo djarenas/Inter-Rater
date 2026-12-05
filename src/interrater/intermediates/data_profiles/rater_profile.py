@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[RaterProfile] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class RaterProfile:
     """
     I describe the raters as a group: who they are, how much each one rated,

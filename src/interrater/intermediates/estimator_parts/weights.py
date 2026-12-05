@@ -77,7 +77,7 @@ def check_weights(
         )
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class Weights:
     """
     I hold weights as a standardized object. Weight quantities tell you how
@@ -125,7 +125,7 @@ class Weights:
     # Attributes ---------------------------------------------------------  #
 
     matrix: np.ndarray
-    kind:   str = "custom"
+    kind:   str
 
     # Constructor --------------------------------------------------------  #
 
@@ -184,7 +184,7 @@ class Weights:
         """
         Every disagreement costs everything. The unweighted case.
         """
-        return cls(np.eye(n_categories), kind="identity")
+        return cls(matrix=np.eye(n_categories), kind="identity")
 
     @classmethod
     def linear(cls, n_categories: int) -> Weights:
@@ -198,7 +198,7 @@ class Weights:
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64)
-        return cls(1.0 - distance / distance.max(), kind="linear")
+        return cls(matrix=1.0 - distance / distance.max(), kind="linear")
 
     @classmethod
     def quadratic(cls, n_categories: int) -> Weights:
@@ -211,7 +211,7 @@ class Weights:
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64) ** 2
-        return cls(1.0 - distance / distance.max(), kind="quadratic")
+        return cls(matrix=1.0 - distance / distance.max(), kind="quadratic")
 
     @classmethod
     def build_from_categories(cls, categories) -> Weights | None:
@@ -237,9 +237,9 @@ class Weights:
         from ...semantics.categories import OrderedCategories, WeightedCategories
 
         if isinstance(categories, OrderedCategories):
-            return cls(categories.weight_matrix(), kind=categories.weighting)
+            return cls(matrix=categories.weight_matrix(), kind=categories.weighting)
         if isinstance(categories, WeightedCategories):
-            return cls(categories.weight_matrix(), kind="custom")
+            return cls(matrix=categories.weight_matrix(), kind="custom")
         return None
 
     # Public API ---------------------------------------------------------  #

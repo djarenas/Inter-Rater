@@ -57,7 +57,7 @@ BALANCED = [[0, 0, 1], [1, 1, 1], [2, 1, 2], [0, 0, 0], [1, 2, 1]]
 
 
 def _pool_input(index, k=3):
-    data = EstimatorInput(category_index=np.array(index, dtype=np.int8), n_categories=k)
+    data = EstimatorInput(category_index=np.array(index, dtype=np.int8), n_categories=k, weights=None, subject_ids=None)
     rows = np.flatnonzero((data.category_index != E).sum(axis=1) >= 2)
     return data, rows
 

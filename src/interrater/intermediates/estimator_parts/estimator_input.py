@@ -9,7 +9,7 @@ from .weights import Weights
 _ERROR_PREFIX = "[EstimatorInput] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class EstimatorInput:
     """
     I am everything a coefficient needs to be computed, in one object. A
@@ -45,8 +45,8 @@ class EstimatorInput:
         A ``Weights``, or None for identity.
 
         None is not a missing value. An unweighted coefficient *is* a weighted
-        one with identity weights, so None is the honest default rather than a
-        placeholder. It also keeps the fast path fast: unweighted observed
+        one with identity weights, so None says so rather than standing in for
+        something left out. It must still be passed: I have no defaults. It also keeps the fast path fast: unweighted observed
         agreement is one pass over the counts, while weighted agreement is a
         sum over every pair of categories, so a coefficient that knows it is
         unweighted can skip work rather than multiply by ones.
@@ -59,7 +59,10 @@ class EstimatorInput:
     Examples
     --------
     >>> import numpy as np
-    >>> data = EstimatorInput(np.array([[0, 1], [1, 1]], dtype=np.int8), 2)
+    >>> data = EstimatorInput(
+    ...     category_index=np.array([[0, 1], [1, 1]], dtype=np.int8),
+    ...     n_categories=2, weights=None, subject_ids=None,
+    ... )
     >>> data.n_subjects, data.n_raters, data.n_categories
     (2, 2, 2)
     >>> data.take_subjects(np.array([0, 0, 1])).n_subjects
@@ -70,8 +73,8 @@ class EstimatorInput:
 
     category_index: np.ndarray
     n_categories:   int
-    weights:        Weights | None = None
-    subject_ids:    np.ndarray | None = None
+    weights:        Weights | None
+    subject_ids:    np.ndarray | None
 
     # Constructor ------------------------------------------------------------  #
 
@@ -186,7 +189,7 @@ class EstimatorInput:
         **The conversion only runs one way.** Count matrices have no rater
         information so you cannot build back the category_index.
         """
-        return NijMatrix(category_counts(self.category_index, self.n_categories))
+        return NijMatrix(matrix=category_counts(self.category_index, self.n_categories))
 
     def take_subjects(self, rows: np.ndarray) -> EstimatorInput:
         """

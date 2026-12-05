@@ -102,7 +102,7 @@ def _raters(
         rater_names=tuple(names) if names else tuple(f"rater{i}" for i in range(n_raters)),
         n_subjects=n_subjects,
         n_per_rater=per,
-        rater_overlap=RaterSharedMatrix(np.minimum.outer(per, per)),
+        rater_overlap=RaterSharedMatrix(shared=np.minimum.outer(per, per)),
     )
 
 

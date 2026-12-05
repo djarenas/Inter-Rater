@@ -19,6 +19,13 @@ breaking changes; they are listed under "Breaking".
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- The profiles (`AgreementProfile`, `BalanceProfile`, `PrevalenceBiasIndex`,
+  `RaterProfile`, `RaterSharedMatrix`) and the estimator parts
+  (`EstimatorInput`, `NijMatrix`, `Weights`) take keyword arguments only.
+  `EstimatorInput` no longer defaults `weights` and `subject_ids` to None,
+  and `Weights` no longer defaults `kind` to "custom": each is passed, None
+  or "custom" included.
+
 - `NotComputed`, `AgreementParts` and the interval classes
   (`CIResult` and its children) take keyword arguments only, as the panel
   results already did: `NotComputed(reason="no overlap")`, not

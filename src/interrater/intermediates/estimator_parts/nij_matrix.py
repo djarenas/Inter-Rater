@@ -9,7 +9,7 @@ import numpy as np
 _NIJ_ERROR = "[NijMatrix] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class NijMatrix:
     """
     I am the counts matrix: category tallies per subject.
