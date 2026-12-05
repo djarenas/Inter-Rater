@@ -485,7 +485,7 @@ class TestBootstrapIntervalsCheckThemselves:
 
     def test_draws_not_kept_skip_the_bounds_check(self):
         ci = percentile_ci(self._draws(), 0.05)
-        kept_out = dataclasses.replace(ci, draws=NotComputed("not kept"))
+        kept_out = dataclasses.replace(ci, draws=NotComputed(reason="not kept"))
         assert kept_out.as_tuple() == ci.as_tuple()
 
     def test_bca_acceleration_must_follow_from_the_jackknife(self):

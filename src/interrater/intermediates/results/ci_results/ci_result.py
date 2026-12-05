@@ -11,7 +11,7 @@ import numpy as np
 _ERROR_PREFIX = "[CIResult] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CIResult(ABC):
     """
     I am the base for every confidence interval this package produces.

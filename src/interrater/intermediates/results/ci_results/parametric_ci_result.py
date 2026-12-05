@@ -18,7 +18,7 @@ _WARNING_PREFIX = "[ParametricCIResult] Warning"
 _VALID_VARIANCE_SOURCES = ("null",)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ParametricCIResult(CIResult):
     """
     I am an interval from a closed-form variance rather than a resampling.

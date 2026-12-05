@@ -7,7 +7,7 @@ from dataclasses import dataclass
 _ERROR_PREFIX = "[NotComputed] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class NotComputed:
     """
     I stand in for a value that does not apply here, and say why.

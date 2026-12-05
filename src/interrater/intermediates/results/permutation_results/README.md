@@ -133,7 +133,7 @@ iterating yields them in sorted order. The `ks` field lists them.
 Each unit's interval holds its raw draws (`confidence_interval.draws`), for
 callers who want to plot or re-analyse them rather than read the summarised
 interval. With `keep_draws: false` the interval holds
-`NotComputed("draws not kept: keep_draws false")` in their place, and a BCa
+`NotComputed(reason="draws not kept: keep_draws false")` in their place, and a BCa
 interval its jackknife estimates too (see
 `analyzers/permutation_analysis/README.md`).
 

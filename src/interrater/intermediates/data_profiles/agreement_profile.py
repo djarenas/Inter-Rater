@@ -202,7 +202,7 @@ class AgreementProfile:
             )
         else:
             prevalence_bias = NotComputed(
-                f"defined for two raters and two categories; this data has "
+                reason=f"defined for two raters and two categories; this data has "
                 f"{len(rater_names)} raters and {n_categories} categories"
             )
         names = tuple(category_names)

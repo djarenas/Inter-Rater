@@ -32,7 +32,7 @@ _MIN_RESAMPLES = {
 }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class BootstrapCIResult(CIResult):
     """
     I am an interval from a bootstrap, and a clear account of what it was

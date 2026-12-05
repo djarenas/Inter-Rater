@@ -167,7 +167,7 @@ being held through the whole run.)
 bootstrapped, its interval built, its share of the mean added, and its draws
 discarded, so memory holds one unit's draws at a time. Every value and
 interval is the same; each unit's interval holds
-`NotComputed("draws not kept: keep_draws false")` in place of its draws (and,
+`NotComputed(reason="draws not kept: keep_draws false")` in place of its draws (and,
 for BCa, its jackknife estimates).
 
 The same seed gives the same numbers under either setting. The independent

@@ -12,7 +12,7 @@ from .bootstrap_ci_result import BootstrapCIResult
 _ERROR_PREFIX = "[EmptyBootstrapCIResult] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class EmptyBootstrapCIResult(BootstrapCIResult):
     """
     I am a bootstrap interval that produced nothing. Every draw failed;

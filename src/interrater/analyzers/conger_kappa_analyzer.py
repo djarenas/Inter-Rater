@@ -184,7 +184,7 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
         NotComputed with more.
         """
         if self.estimator_input.category_index.shape[1] != 2:
-            return NotComputed(KAPPA_MAX_NOT_COMPUTED)
+            return NotComputed(reason=KAPPA_MAX_NOT_COMPUTED)
         marginals = rater_marginals(self.estimator_input)
         return cohen_kappa_max(marginals[0], marginals[1])
 

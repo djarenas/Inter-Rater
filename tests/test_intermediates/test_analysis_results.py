@@ -120,8 +120,8 @@ _PROFILE_RATERS = _raters(3, names=tuple(_PROFILE.rater_marginals))
 _LINEAR = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]
 
 _NOT_UNDER_TEST = dict(
-    parts=NotComputed("not under test"),
-    kappa_max=NotComputed("not under test"),
+    parts=NotComputed(reason="not under test"),
+    kappa_max=NotComputed(reason="not under test"),
     agreement_profile=_PROFILE,
     rater_profile=_PROFILE_RATERS,
 )
@@ -139,7 +139,7 @@ def _fields(point: float, pe: float, weighted: bool = False) -> dict:
             observed=point * (1 - pe) + pe, chance=pe,
             kind="agreement", weighted=weighted,
         ),
-        kappa_max=NotComputed("no limit below 1"),
+        kappa_max=NotComputed(reason="no limit below 1"),
         agreement_profile=_PROFILE,
         rater_profile=_PROFILE_RATERS,
     )
@@ -215,8 +215,8 @@ def _light(point: float) -> dict:
     pairs = list(itertools.combinations(range(3), 2))
     pair = _fields(point, 0.5)["parts"]
     return dict(
-        parts=NotComputed("a mean of pairs"),
-        kappa_max=NotComputed("an upper bound only"),
+        parts=NotComputed(reason="a mean of pairs"),
+        kappa_max=NotComputed(reason="an upper bound only"),
         agreement_profile=_PANEL,
         rater_profile=_raters(3),
         pair_parts={p: pair for p in pairs},
@@ -231,7 +231,7 @@ def _alpha(point: float, weighted: bool = False) -> dict:
             observed=(1 - point) * 0.5, chance=0.5,
             kind="disagreement", weighted=weighted,
         ),
-        kappa_max=NotComputed("no limit below 1"),
+        kappa_max=NotComputed(reason="no limit below 1"),
         agreement_profile=_PROFILE,
         rater_profile=_PROFILE_RATERS,
     )
@@ -292,7 +292,7 @@ def _ci(lower: float = 0.45, upper: float = 0.55, point: float | None = None, **
         )
         return BCABootstrapCIResult(
             **base, point=point,
-            jackknife_estimates=NotComputed("not under test"),
+            jackknife_estimates=NotComputed(reason="not under test"),
             acceleration=acceleration, bias_correction=z0,
         )
     return PercentileBootstrapCIResult(**base)
@@ -305,7 +305,7 @@ def _ci_from(draws, alpha: float = 0.05):
 
 def _not_kept(ci):
     """``ci`` with its draws dropped, as keep_draws false leaves it."""
-    return dataclasses.replace(ci, draws=NotComputed("draws not kept: keep_draws false"))
+    return dataclasses.replace(ci, draws=NotComputed(reason="draws not kept: keep_draws false"))
 
 
 def _parametric_ci(lower: float = 0.35, upper: float = 0.45) -> ParametricCIResult:
@@ -825,7 +825,7 @@ class TestPointEstimateResultRaterProfile:
     """The raters are required, and the two profiles must agree."""
 
     def test_missing_raters_refused(self):
-        for missing in (None, NotComputed("no raters")):
+        for missing in (None, NotComputed(reason="no raters")):
             with pytest.raises(TypeError, match="rater_profile must be RaterProfile, got"):
                 PointEstimateResult(
                     point=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=missing),
@@ -1882,14 +1882,14 @@ class TestPairwisePermutationResultValidation:
 
     def test_not_computed_pair_left_out_of_the_mean(self):
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,  # (0.6 + 0.4) / 2
         ))
         assert r.pair_results[(1, 2)].reason == "raters 1, 2 share 0 subjects"
 
     def test_no_pair_computed_mean_is_nan(self):
-        units = {key: NotComputed("share 0 subjects") for key in PAIRS}
+        units = {key: NotComputed(reason="share 0 subjects") for key in PAIRS}
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=float("nan"),
         ))
@@ -1979,7 +1979,7 @@ class TestPairwisePermutationResultValidation:
     def test_not_computed_pair_does_not_count_as_a_mix(self):
         """A pair with no result has no draws to keep either way."""
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,
         ))
@@ -2058,7 +2058,7 @@ class TestPairwisePermutationResultSummary:
 
     def test_not_computed_pair(self):
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         d = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,
         )).summary()
@@ -2219,7 +2219,7 @@ class TestSubsetPermutationResultValidation:
 
     def test_not_computed_subset_left_out_of_the_mean(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
-        units[(1, 2)] = NotComputed("raters 1, 2: 1 subjects rated by at least two of them")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2: 1 subjects rated by at least two of them")
         r = SubsetPermutationResult(**_subset_kwargs(
             subset_results=units, mean_over_subsets=0.5,  # (0.6 + 0.4) / 2
         ))
@@ -2378,7 +2378,7 @@ class TestSubsetPermutationResultSummary:
 
     def test_not_computed_subset(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         d = SubsetPermutationResult(**_subset_kwargs(
             subset_results=units, mean_over_subsets=0.5,
         )).summary()
@@ -2956,11 +2956,11 @@ class TestFleissKappaResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match=r"parts must be agreement parts \(Po and Pe\)"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_disagreement_parts_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=AgreementParts(0.2, 0.5, "disagreement", False))
+            self._result(parts=AgreementParts(observed=0.2, chance=0.5, kind="disagreement", weighted=False))
 
     def test_weighted_parts_on_unweighted_result_refused(self):
         parts = _pooled(0.6, weighted=True)["parts"]
@@ -2978,13 +2978,13 @@ class TestFleissKappaResultParts:
 
     def test_pe_from_other_data_refused(self):
         """Parts that rebuild the point, but not from the profile's shares."""
-        other = AgreementParts(0.8, 0.5, "agreement", False)
+        other = AgreementParts(observed=0.8, chance=0.5, kind="agreement", weighted=False)
         with pytest.raises(ValueError, match="describe different data"):
             self._result(parts=other)
 
     def test_weighted_pe_not_checked_against_shares(self):
         """Weighted Pe is p W p, which needs the weights; not checked here."""
-        weighted = AgreementParts(0.8, 0.5, "agreement", True)
+        weighted = AgreementParts(observed=0.8, chance=0.5, kind="agreement", weighted=True)
         assert self._result(weights_type="linear", parts=weighted).parts is weighted
 
 
@@ -3065,7 +3065,7 @@ class TestScottsPiResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_weighted_parts_refused(self):
         with pytest.raises(ValueError, match="no weighted form"):
@@ -3076,7 +3076,7 @@ class TestScottsPiResultParts:
             self._result(kappa_max=1.0)
 
     def test_pe_from_other_data_refused(self):
-        other = AgreementParts(0.75, 0.5, "agreement", False)
+        other = AgreementParts(observed=0.75, chance=0.5, kind="agreement", weighted=False)
         with pytest.raises(ValueError, match="describe different data"):
             self._result(parts=other)
 
@@ -3181,7 +3181,7 @@ class TestGwetsAC1ResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_weighted_parts_on_unweighted_result_refused(self):
         weighted = _fields(0.7, _gwet(0.7)["parts"].chance, weighted=True)["parts"]
@@ -3343,7 +3343,7 @@ class TestBrennanPredigerResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_weighted_parts_on_unweighted_result_refused(self):
         with pytest.raises(ValueError, match="parts.weighted is True but weights_type is 'identity'"):
@@ -3513,7 +3513,7 @@ class TestKrippendorffAlphaResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="disagreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_unweighted_parts_on_weighted_result_refused(self):
         with pytest.raises(ValueError, match="parts.weighted is False but weights_type is 'quadratic'"):
@@ -3732,7 +3732,7 @@ class TestCohenKappaResultParts:
 
     def test_kappa_max_not_computed_refused(self):
         with pytest.raises(TypeError, match="kappa_max must be computed for Cohen's kappa"):
-            self._result(kappa_max=NotComputed("no reason"))
+            self._result(kappa_max=NotComputed(reason="no reason"))
 
     def test_kappa_max_the_marginals_do_not_give_refused(self):
         with pytest.raises(ValueError, match="kappa_max is 0.900000, but the raters' marginals allow 1.000000"):
@@ -3766,7 +3766,7 @@ class TestCohenKappaResultParts:
         nan = float("nan")
         r = self._result(
             point=nan, kappa_max=nan,
-            parts=AgreementParts(nan, nan, "agreement", False),
+            parts=AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False),
         )
         assert math.isnan(r.kappa_max)
 
@@ -3865,7 +3865,7 @@ class TestCongerKappaResultParts:
         with pytest.raises(TypeError, match="kappa_max must be computed with 2 raters"):
             CongerKappaResult(
                 point=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
-                **dict(_cohen(0.7), kappa_max=NotComputed("no reason")),
+                **dict(_cohen(0.7), kappa_max=NotComputed(reason="no reason")),
             )
 
     def test_fleiss_pe_refused(self):
@@ -4033,13 +4033,13 @@ class TestLightKappaResultPairs:
         """As light_kappa does: the mean is over the pairs that have a kappa."""
         nan = float("nan")
         pairs = self._pairs_at(0.5, 0.6, 0.0)
-        pairs[self.PAIRS[2]] = AgreementParts(nan, nan, "agreement", False)
+        pairs[self.PAIRS[2]] = AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False)
         r = self._result(point=0.55, pair_parts=pairs)
         assert r.point == 0.55
 
     def test_every_pair_undefined_means_nan(self):
         nan = float("nan")
-        pairs = {p: AgreementParts(nan, nan, "agreement", False) for p in self.PAIRS}
+        pairs = {p: AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False) for p in self.PAIRS}
         r = self._result(point=nan, pair_parts=pairs, pair_kappa_max={p: nan for p in self.PAIRS})
         assert math.isnan(r.point)
 
@@ -4132,7 +4132,7 @@ class TestPrintedForm:
         parts = {
             pairs[0]: _fields(0.4, 0.5)["parts"],
             pairs[1]: _fields(0.6, 0.5)["parts"],
-            pairs[2]: AgreementParts(nan, nan, "agreement", False),
+            pairs[2]: AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False),
         }
         r = LightKappaResult(
             point=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca",
@@ -4199,7 +4199,7 @@ class TestPermutationRaterNames:
 
     def test_not_computed_row_named_too(self):
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters bob, cat share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters bob, cat share 0 subjects")
         r = PairwisePermutationResult(**_pairwise_kwargs(pair_results=units, mean_over_pairs=0.5))
         row = next(line for line in str(r).splitlines() if line.startswith("    bob, cat"))
         assert "not computed" in row
@@ -4241,7 +4241,7 @@ class TestPermutationPrintedForm:
             float("nan"), "fleiss_kappa",
             ci=_undefined_ci(method_intended="percentile"),
         )
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         frame = SubsetPermutationResult(**_subset_kwargs(
             subset_results=units, mean_over_subsets=0.6,
         )).to_frame()
@@ -4335,7 +4335,7 @@ class TestPermutationPrintedForm:
     def test_not_computed_pair_says_why(self):
         """Not computed is not undefined: there was no result to compute."""
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,
         ))

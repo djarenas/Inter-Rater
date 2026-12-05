@@ -372,7 +372,7 @@ class PermutationAnalysis:
                     f"yet this analysis computed {point!r} for them; this is "
                     f"a bug."
                 )
-            return NotComputed(reason)
+            return NotComputed(reason=reason)
 
         unit_ratings = Ratings(
             columns[rows],
@@ -419,12 +419,12 @@ class PermutationAnalysis:
         from ...intermediates.not_computed import NotComputed
         from ...intermediates.results.ci_results import BCABootstrapCIResult
 
-        reason = NotComputed("draws not kept: keep_draws false")
+        reason = NotComputed(reason="draws not kept: keep_draws false")
         if isinstance(ci, BCABootstrapCIResult):
             return dataclasses.replace(
                 ci, draws=reason,
                 jackknife_estimates=NotComputed(
-                    "jackknife estimates not kept: keep_draws false"
+                    reason="jackknife estimates not kept: keep_draws false"
                 ),
             )
         return dataclasses.replace(ci, draws=reason)

@@ -15,7 +15,7 @@ _ERROR_PREFIX = "[BCABootstrapCIResult] Error"
 _TOL = 1e-12
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class BCABootstrapCIResult(BootstrapCIResult):
     """
     I am a BCa bootstrap interval (Efron & Tibshirani 1986, eq. 7.15): the

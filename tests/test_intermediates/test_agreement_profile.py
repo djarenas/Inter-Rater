@@ -142,7 +142,7 @@ class TestSelfChecks:
             prevalence={"yes": 0.5, "no": 0.5},
             specific_agreement={"yes": 0.6, "no": 0.6},
             rater_marginals={"a": {"yes": 0.5, "no": 0.5}},
-            prevalence_bias=NotComputed("not two raters"),
+            prevalence_bias=NotComputed(reason="not two raters"),
         )
         base.update(overrides)
         return base
@@ -174,7 +174,7 @@ class TestSelfChecks:
             AgreementProfile(**self._kwargs(prevalence_bias=wrong))
 
     def test_rater_marginals_are_required(self):
-        for missing in (None, {}, NotComputed("no raters")):
+        for missing in (None, {}, NotComputed(reason="no raters")):
             with pytest.raises(TypeError, match="non-empty dict"):
                 AgreementProfile(**self._kwargs(rater_marginals=missing))
 

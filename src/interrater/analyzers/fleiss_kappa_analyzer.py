@@ -282,7 +282,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             parts=self._agreement_parts(self.estimator_input.nij),
-            kappa_max=NotComputed(KAPPA_MAX_NOT_COMPUTED),
+            kappa_max=NotComputed(reason=KAPPA_MAX_NOT_COMPUTED),
             agreement_profile=self._agreement_profile(),
             ci_method=self.config.ci_method,
             weights_type=self._weights_kind(),

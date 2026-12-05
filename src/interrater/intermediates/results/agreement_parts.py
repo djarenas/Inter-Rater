@@ -12,7 +12,7 @@ _TOL = 1e-9
 _KINDS = ("agreement", "disagreement")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AgreementParts:
     """
     I hold the observed and chance terms a coefficient is built from, and

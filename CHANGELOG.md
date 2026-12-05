@@ -19,6 +19,11 @@ breaking changes; they are listed under "Breaking".
   property and in `summary()`: with the counts route gone it is no longer
   a bound, just the most raters any subject had.
 
+- `NotComputed`, `AgreementParts` and the interval classes
+  (`CIResult` and its children) take keyword arguments only, as the panel
+  results already did: `NotComputed(reason="no overlap")`, not
+  `NotComputed("no overlap")`.
+
 - `HypothesisTestResult` follows the rules every other result does:
   - Every field is passed by name (`kw_only`), with no defaults. The
     fields of the method that did not run are passed as None, and a value

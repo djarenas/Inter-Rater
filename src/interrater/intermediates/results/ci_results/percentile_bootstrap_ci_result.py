@@ -15,7 +15,7 @@ _ERROR_PREFIX = "[PercentileBootstrapCIResult] Error"
 _TOL = 1e-12
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PercentileBootstrapCIResult(BootstrapCIResult):
     """
     I am a percentile bootstrap interval: my bounds are the alpha/2 and
