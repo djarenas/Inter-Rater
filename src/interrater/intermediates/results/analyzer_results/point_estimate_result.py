@@ -100,9 +100,9 @@ class PointEstimateResult(PanelResult):
     # What a coefficient is called: its config name, printed name and
     # symbol. Empty here; each coefficient's result declares its own, and
     # every name shown anywhere comes from those (see COEFFICIENT_RESULTS).
-    COEFFICIENT: ClassVar[str] = ""
-    NAME:        ClassVar[str] = ""
-    SYMBOL:      ClassVar[str] = ""
+    COEFFICIENT_NAME: ClassVar[str] = ""
+    PRINTED_NAME:     ClassVar[str] = ""
+    SYMBOL:           ClassVar[str] = ""
 
     # Whether the coefficient has a weighted form. Each coefficient's result
     # with one sets True; PanelResult refuses weights otherwise.
@@ -348,8 +348,8 @@ class PointEstimateResult(PanelResult):
         return " ".join(parts)
 
     def _name(self) -> str:
-        """The coefficient's printed name: NAME, declared by each coefficient."""
-        return self.NAME
+        """The coefficient's printed name: PRINTED_NAME, declared by each coefficient."""
+        return self.PRINTED_NAME
 
     def _kappa_max_note(self) -> str:
         """A few words on kappa_max, to fit on one line."""

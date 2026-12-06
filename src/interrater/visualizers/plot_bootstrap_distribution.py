@@ -104,7 +104,7 @@ def plot_bootstrap_distribution(
         )
 
     # The result names itself; a bare PointEstimateResult has no name
-    name = result.NAME or type(result).__name__
+    name = result.PRINTED_NAME or type(result).__name__
 
     if ax is None:
         fig, ax = plt.subplots(figsize=(7, 4.5))

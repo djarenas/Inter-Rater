@@ -108,9 +108,9 @@ class CohenKappaResult(IndividualMarginalResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "cohen_kappa"
-    NAME:        ClassVar[str] = "Cohen's κ"
-    SYMBOL:      ClassVar[str] = "κ"
+    COEFFICIENT_NAME: ClassVar[str] = "cohen_kappa"
+    PRINTED_NAME:     ClassVar[str] = "Cohen's κ"
+    SYMBOL:           ClassVar[str] = "κ"
     _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
         {"percentile", "bca", "parametric_null"}
     )

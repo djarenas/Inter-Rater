@@ -107,9 +107,9 @@ class GwetsAC1Result(PointEstimateResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "gwet_ac1"
-    NAME:        ClassVar[str] = "Gwet's AC1"
-    SYMBOL:      ClassVar[str] = "AC1"
+    COEFFICIENT_NAME: ClassVar[str] = "gwet_ac1"
+    PRINTED_NAME:     ClassVar[str] = "Gwet's AC1"
+    SYMBOL:           ClassVar[str] = "AC1"
     _ACCEPTS_WEIGHTS: ClassVar[bool] = True
 
     # Inherited from parent class PanelResult

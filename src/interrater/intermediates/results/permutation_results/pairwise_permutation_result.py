@@ -254,7 +254,7 @@ class PairwisePermutationResult(PermutationResult):
         MAX_ROWS_PRINTED pairs, a line points to to_frame() instead of the
         list. See PermutationResult._printed.
         """
-        name = result_class_for(self.coefficient_name).NAME
+        name = result_class_for(self.coefficient_name).PRINTED_NAME
         return self._printed(
             title=f"Pairwise {name}, {self.n_pairs:,} pairs",
             mean=self.mean_over_pairs,

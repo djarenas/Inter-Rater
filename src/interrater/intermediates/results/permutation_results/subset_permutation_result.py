@@ -278,7 +278,7 @@ class SubsetPermutationResult(PermutationResult):
         MAX_ROWS_PRINTED subsets, a line points to to_frame() instead of
         the list. See PermutationResult._printed.
         """
-        name = result_class_for(self.coefficient_name).NAME
+        name = result_class_for(self.coefficient_name).PRINTED_NAME
         word = "subset" if self.n_subsets == 1 else "subsets"
         return self._printed(
             title=f"Subsets of {self.subset_k} raters, {name}, {self.n_subsets:,} {word}",

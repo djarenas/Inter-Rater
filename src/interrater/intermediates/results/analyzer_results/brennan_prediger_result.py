@@ -109,9 +109,9 @@ class BrennanPredigerResult(PointEstimateResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "brennan_prediger"
-    NAME:        ClassVar[str] = "Brennan-Prediger"
-    SYMBOL:      ClassVar[str] = "B-P"
+    COEFFICIENT_NAME: ClassVar[str] = "brennan_prediger"
+    PRINTED_NAME:     ClassVar[str] = "Brennan-Prediger"
+    SYMBOL:           ClassVar[str] = "B-P"
     _ACCEPTS_WEIGHTS: ClassVar[bool] = True
 
     # Inherited from parent class PanelResult

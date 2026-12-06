@@ -105,9 +105,9 @@ class ScottsPiResult(PointEstimateResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "scotts_pi"
-    NAME:        ClassVar[str] = "Scott's π"
-    SYMBOL:      ClassVar[str] = "π"
+    COEFFICIENT_NAME: ClassVar[str] = "scotts_pi"
+    PRINTED_NAME:     ClassVar[str] = "Scott's π"
+    SYMBOL:           ClassVar[str] = "π"
     _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
         {"percentile", "bca", "parametric_null"}
     )

@@ -110,9 +110,9 @@ class FleissKappaResult(PointEstimateResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "fleiss_kappa"
-    NAME:        ClassVar[str] = "Fleiss' κ"
-    SYMBOL:      ClassVar[str] = "κ"
+    COEFFICIENT_NAME: ClassVar[str] = "fleiss_kappa"
+    PRINTED_NAME:     ClassVar[str] = "Fleiss' κ"
+    SYMBOL:           ClassVar[str] = "κ"
     _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
         {"percentile", "bca", "parametric_null"}
     )

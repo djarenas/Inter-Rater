@@ -242,7 +242,7 @@ def plot_pairwise_permutation(
         fontsize=9,
     )
     ax.set_xlabel("Rater", fontsize=10)
-    name = result_class_for(result.coefficient_name).NAME
+    name = result_class_for(result.coefficient_name).PRINTED_NAME
     ax.set_ylabel(name, fontsize=10)
 
     # Title

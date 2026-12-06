@@ -74,7 +74,7 @@ def plot_null_distribution(
         )
 
     # Named as the coefficient's own result class names it
-    label = result_class_for(result.coefficient_name).NAME
+    label = result_class_for(result.coefficient_name).PRINTED_NAME
     draws = np.asarray(result.null_distribution, dtype=float)
     usable = draws[np.isfinite(draws)]
 

@@ -248,7 +248,7 @@ def plot_subset_sorted(
     # Y-axis and title
     # ------------------------------------------------------------------ #
 
-    name = result_class_for(result.coefficient_name).NAME
+    name = result_class_for(result.coefficient_name).PRINTED_NAME
     ax.set_ylabel(name, fontsize=10)
 
     method_str = ""

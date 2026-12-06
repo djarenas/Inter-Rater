@@ -10,6 +10,11 @@ breaking changes; they are listed under "Breaking".
 
 ### Breaking
 
+- On every coefficient's result class, `COEFFICIENT` is renamed
+  `COEFFICIENT_NAME` and `NAME` is renamed `PRINTED_NAME`; `SYMBOL` is
+  unchanged. `COEFFICIENT` holds the name a config uses ("cohen_kappa"),
+  not a coefficient, and `COEFFICIENT_NAME` is what the permutation and
+  hypothesis-test results already call that string (`coefficient_name`).
 - `BalanceProfile` has one field, `n_per_subject`. `is_balanced`,
   `subject_counts` and `raters_per_subject` are now properties worked out
   from it, so they can no longer be passed. Before, two contradictions were

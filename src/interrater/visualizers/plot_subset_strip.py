@@ -309,7 +309,7 @@ def plot_subset_strip(
     # Y-axis and title
     # ------------------------------------------------------------------ #
 
-    name = result_class_for(result.coefficient_name).NAME
+    name = result_class_for(result.coefficient_name).PRINTED_NAME
     ax.set_ylabel(name, fontsize=10)
 
     # Determine bootstrap method (should be same across all k)

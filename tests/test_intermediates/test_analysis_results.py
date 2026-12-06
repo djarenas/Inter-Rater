@@ -1517,10 +1517,10 @@ class TestCoefficientNames:
     @pytest.mark.parametrize("cls", LEAVES, ids=lambda c: c.__name__)
     def test_each_class_declares_its_own(self, cls):
         """Declared on the class itself, not inherited, and not a dataclass field."""
-        for attr in ("COEFFICIENT", "NAME", "SYMBOL"):
+        for attr in ("COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL"):
             assert vars(cls).get(attr), (cls.__name__, attr)
         assert "_name" not in vars(cls)
-        assert {f.name for f in dataclasses.fields(cls)}.isdisjoint({"COEFFICIENT", "NAME", "SYMBOL"})
+        assert {f.name for f in dataclasses.fields(cls)}.isdisjoint({"COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL"})
 
     def test_one_class_per_coefficient(self):
         from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS
@@ -1529,7 +1529,7 @@ class TestCoefficientNames:
             self.LEAVES, key=lambda c: c.__name__,
         )
         for coefficient, cls in COEFFICIENT_RESULTS.items():
-            assert cls.COEFFICIENT == coefficient
+            assert cls.COEFFICIENT_NAME == coefficient
 
     def test_every_coefficient_the_package_runs_has_a_name(self):
         from interrater.contracts import (
@@ -1545,9 +1545,9 @@ class TestCoefficientNames:
     def test_names_are_greek(self):
         from interrater.intermediates.results.analyzer_results import result_class_for
 
-        assert result_class_for("fleiss_kappa").NAME == "Fleiss' κ"
+        assert result_class_for("fleiss_kappa").PRINTED_NAME == "Fleiss' κ"
         assert result_class_for("scotts_pi").SYMBOL == "π"
-        assert result_class_for("krippendorff_alpha").NAME == "Krippendorff's α"
+        assert result_class_for("krippendorff_alpha").PRINTED_NAME == "Krippendorff's α"
 
     def test_unknown_name_raises(self):
         from interrater.intermediates.results.analyzer_results import result_class_for

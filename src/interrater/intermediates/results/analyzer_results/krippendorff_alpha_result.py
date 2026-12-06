@@ -113,9 +113,9 @@ class KrippendorffAlphaResult(PointEstimateResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "krippendorff_alpha"
-    NAME:        ClassVar[str] = "Krippendorff's α"
-    SYMBOL:      ClassVar[str] = "α"
+    COEFFICIENT_NAME: ClassVar[str] = "krippendorff_alpha"
+    PRINTED_NAME:     ClassVar[str] = "Krippendorff's α"
+    SYMBOL:           ClassVar[str] = "α"
     _ACCEPTS_WEIGHTS: ClassVar[bool] = True
 
     # Inherited from parent class PanelResult

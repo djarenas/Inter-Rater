@@ -252,7 +252,7 @@ class MultiKSubsetResult(PermutationResult):
         its draws is not the same claim as one from all of them. An
         independent mean adds the "!" line.
         """
-        name = result_class_for(self.coefficient_name).NAME
+        name = result_class_for(self.coefficient_name).PRINTED_NAME
         bp = self.balance_profile
         # Weighted as the coefficient's own result says it, e.g. 'quadratic weights'
         weights = ""

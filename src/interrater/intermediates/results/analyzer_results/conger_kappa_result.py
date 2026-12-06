@@ -110,9 +110,9 @@ class CongerKappaResult(IndividualMarginalResult):
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "conger_kappa"
-    NAME:        ClassVar[str] = "Conger's κ"
-    SYMBOL:      ClassVar[str] = "κ"
+    COEFFICIENT_NAME: ClassVar[str] = "conger_kappa"
+    PRINTED_NAME:     ClassVar[str] = "Conger's κ"
+    SYMBOL:           ClassVar[str] = "κ"
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile

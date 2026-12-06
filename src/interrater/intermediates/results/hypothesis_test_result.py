@@ -472,7 +472,7 @@ class HypothesisTestResult:
 
         # The coefficient as every other result prints it, e.g. "Fleiss' κ",
         # with its weighting when it has one
-        tested = result_class_for(self.coefficient_name).NAME
+        tested = result_class_for(self.coefficient_name).PRINTED_NAME
         if self.weights_type != "identity":
             tested += f" ({self.weights_type} weights)"
 
