@@ -71,8 +71,8 @@ is NaN are not counted in `n_usable`. A NaN observed coefficient is refused.
   appears even when the parent's check fails.
 - **Self-describing.** What is needed to read the number travels with it:
   `ci_method`, `weights_type` and `weight_matrix`, `random_state`,
-  `is_exact` (Scott's pi), the balance and rater profiles. A caller never
-  has to ask the config.
+  `is_exact` (Fleiss, Scott, Gwet, Brennan-Prediger, Krippendorff), the
+  balance and rater profiles. A caller never has to ask the config.
 - **Imports.** Some callers import from the module file rather than from
   these `__init__`s, so moving a file means updating those imports.
 

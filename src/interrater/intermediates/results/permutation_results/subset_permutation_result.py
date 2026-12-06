@@ -15,6 +15,7 @@ from .permutation_result import PermutationResult
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ..analyzer_results.point_estimate_result import PointEstimateResult
 
 _ERROR_PREFIX = "[SubsetPermutationResult] Error"
 
@@ -135,7 +136,7 @@ class SubsetPermutationResult(PermutationResult):
     coefficient_name: str
 
     # Each subset (rater heterogeneity)
-    subset_results: dict   # values are a coefficient's result, or NotComputed
+    subset_results: dict[tuple[int, ...], PointEstimateResult | NotComputed]
     n_subsets: int
     subset_k: int
     mean_over_subsets: float
@@ -316,7 +317,7 @@ class SubsetPermutationResult(PermutationResult):
         # Observed
         result["subset_k"] = self.subset_k
         result["n_subsets"] = self.n_subsets
-        result["mean_over_subsets"] = self.mean_over_subsets
+        result["mean_over_subsets"] = float(self.mean_over_subsets)
         result["subset_results"] = self._unit_summaries(self.subset_results)
 
         # Bootstrap

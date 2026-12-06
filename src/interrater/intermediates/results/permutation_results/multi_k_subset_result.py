@@ -8,12 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..analyzer_results import result_class_for
-from .permutation_result import (
-    INDEPENDENT_MEAN_CAVEAT,
-    PermutationResult,
-    has_weighted_form,
-    interval_notes,
-)
+from .permutation_result import INDEPENDENT_MEAN_CAVEAT, PermutationResult
 from .subset_permutation_result import SubsetPermutationResult
 
 if TYPE_CHECKING:
@@ -85,8 +80,8 @@ class MultiKSubsetResult(PermutationResult):
     coefficient_name: str
 
     # Multi-k container
-    per_k_results: dict  # dict[int, SubsetPermutationResult]
-    ks: list  # list[int], sorted
+    per_k_results: dict[int, SubsetPermutationResult]
+    ks: list[int]  # sorted
 
     # Constructor ------------------------------------------------------------ #
 
@@ -261,7 +256,7 @@ class MultiKSubsetResult(PermutationResult):
         bp = self.balance_profile
         # Weighted as the coefficient's own result says it, e.g. 'quadratic weights'
         weights = ""
-        if has_weighted_form(self.coefficient_name):
+        if self._accepts_weights():
             from ..analyzer_results.point_estimate_result import PointEstimateResult
 
             weights = f", {PointEstimateResult._weights_phrase(self.weights_type)}"
@@ -279,7 +274,7 @@ class MultiKSubsetResult(PermutationResult):
                 interval = "no CI: every draw failed"
             else:
                 interval = f"[{mean_ci.lower:.3f}, {mean_ci.upper:.3f}]"
-                notes = interval_notes(mean_ci)
+                notes = mean_ci.notes()
                 if notes:
                     interval += f"  {'; '.join(notes)}"
             if mean_ci is not None and first_ci is None:

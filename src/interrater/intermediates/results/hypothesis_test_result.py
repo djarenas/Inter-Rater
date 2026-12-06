@@ -26,12 +26,14 @@ class HypothesisTestResult:
     I store the test outcome and enough metadata to interpret it.
     Different methods produce different statistics: z_statistic
     is only meaningful for parametric_null, while null_distribution
-    is only meaningful for permutation. Every field must be passed, by
-    name; the fields of the method that did not run are passed as None,
-    and I refuse a value there.
+    is only meaningful for permutation.
 
     I am not a PanelResult: I carry no profiles, only what the test needs
     to be read on its own.
+
+    For the constructor, every field must be passed, by name. The fields
+    of the method that did not run must be None; I refuse any other value
+    in those fields.
 
     Attributes
     ----------
@@ -142,7 +144,11 @@ class HypothesisTestResult:
         # is False, so a permutation test on it counts no null value as
         # extreme and reports p = 0 -- a rejection about a number that
         # does not exist.
-        if isinstance(self.point, (int, float)) and np.isnan(self.point):
+        if (
+            isinstance(self.point, (int, float, np.integer, np.floating))
+            and not isinstance(self.point, bool)
+            and np.isnan(self.point)
+        ):
             raise ValueError(
                 f"{_ERROR_PREFIX}: the coefficient is undefined (NaN) on "
                 f"these ratings, so there is no agreement to test. This "
@@ -309,6 +315,7 @@ class HypothesisTestResult:
                     f"got {type(self.null_distribution).__name__}"
                 )
         if self.n_permutations is not None:
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
             if isinstance(self.n_permutations, bool) or not isinstance(
                 self.n_permutations, (int, np.integer)
             ):
@@ -333,6 +340,7 @@ class HypothesisTestResult:
                 f"{_ERROR_PREFIX}: scheme must be 'within_rater_shuffle' or "
                 f"'pool_and_redistribute', got {self.scheme!r}"
             )
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.random_state, bool) or not isinstance(
             self.random_state, (int, np.integer)
         ):
@@ -349,6 +357,7 @@ class HypothesisTestResult:
             "n_at_or_below": self.n_at_or_below,
         }
         for name, value in counts.items():
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
             if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: {name} must be int, "

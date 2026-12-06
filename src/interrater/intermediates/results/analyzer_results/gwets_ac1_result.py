@@ -10,7 +10,7 @@ import numpy as np
 
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
-from .point_estimate_result import PointEstimateResult
+from .point_estimate_result import GWET_2016_UNBALANCED_LABEL, PointEstimateResult
 
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
@@ -20,8 +20,6 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[GwetsAC1Result] Error"
 _TOL = 1e-9
-# Printed on unbalanced data: the formula is Gwet's own, not an approximation
-UNBALANCED_DATA_LABEL = "unbalanced data: Gwet (2016) formula for missing ratings"
 
 # Why kappa_max is not computed for me. The analyzer passes it in.
 KAPPA_MAX_NOT_COMPUTED = (
@@ -33,57 +31,76 @@ KAPPA_MAX_NOT_COMPUTED = (
 @dataclass(frozen=True, kw_only=True)
 class GwetsAC1Result(PointEstimateResult):
     """
-    I am Gwet's AC1, with data context. With weights I am AC2, the weighted
-    AC1, and my printed data line says so.
+    I am Gwet's AC1, with additional context. With weights I am AC2, the
+    weighted AC1, and my printed data line says so.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers whether the data was balanced.
+    I inherit point, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
+
+    balance_profile tells users and visualizers whether the data was
+    balanced.
 
     When is_exact is True, the data was balanced (constant raters per
-    subject), where every reference gives the same formula. When False, I
-    am Gwet's formula for missing ratings: Po and p_j averaged per subject,
-    each subject divided by its own rater count (Gwet, K. L. (2016).
-    Educational and Psychological Measurement, 76(4), 609-637, Appendix A).
-    Not an approximation; my printed form names the source.
+    subject), where every reference gives the same formula. When False,
+    I am Gwet's formula for missing ratings: Po and p_j averaged per
+    subject, each subject divided by its own rater count (Gwet 2016,
+    Appendix A). Not an approximation; my printed form names the source.
 
-    I exist as a separate class (rather than just using PointEstimateResult)
-    for type clarity. This is especially useful for error chaining.
+    My parts are Po and Pe, weighted as I am, and Pe must be Gwet's
+    chance term on the category shares in my agreement profile (weighted
+    by my matrix when I am) -- so the parts and the profile must come
+    from the same data. kappa_max is always NotComputed: this chance term
+    puts no limit below 1 on agreement.
 
-    My parts are Po and Pe, weighted as I am, and Pe must be
-    Sum_j p_j (1 - p_j) / (K - 1) over the category shares in my agreement
-    profile, times T_w / K when weighted (T_w the sum of the weights) -- so
-    the parts and the profile must come from the same data.
-    kappa_max is always NotComputed: this chance term puts no limit below 1
-    on agreement.
+    References
+    ----------
+    Gwet, K. L. (2016). Educational and Psychological Measurement, 76(4),
+        609--637.
 
     Attributes
     ----------
     point : float
-        Gwet's AC1 (inherited from PointEstimateResult).
+        The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
-        The bootstrap interval (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Its is_balanced property
-        determines whether this result is exact or approximate.
-    rater_profile : RaterProfile
-        The raters (inherited).
-    parts : AgreementParts
-        Po and Pe, weighted as I am (inherited). Always computed.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe, weighted exactly when I am.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me: my
+        is_exact is True exactly when this profile is balanced.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile" or "bca".
+        The interval method (from PanelResult). For me: "percentile" or
+        "bca".
     weights_type : str
-        "identity" (AC1), or "linear", "quadratic" or "custom" (AC2).
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult). For me: "identity" (AC1), or
+        "linear", "quadratic" or "custom" (AC2).
     weight_matrix : list[list[float]] | None
-        The weight matrix, None when unweighted.
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
     random_state : int | None
-        The seed the analysis was run with (from PanelResult). Never None
-        here: this coefficient has no parametric interval.
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult). For me: never None, since this coefficient has no
+        parametric interval.
     """
 
     # Attribute declaration
@@ -173,7 +190,7 @@ class GwetsAC1Result(PointEstimateResult):
         return "κ_max not computed (pooled shares)"
 
     def _data_line(self) -> str:
-        exact = "exact formula" if self.is_exact else UNBALANCED_DATA_LABEL
+        exact = "exact formula" if self.is_exact else GWET_2016_UNBALANCED_LABEL
         weights = self._weights_phrase(self.weights_type)
         if self.weights_type != "identity":
             weights += " (AC2)"

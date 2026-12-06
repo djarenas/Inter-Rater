@@ -16,21 +16,19 @@ class CIResult(ABC):
     """
     I am the base for every confidence interval this package produces.
 
-    I hold what every interval has whatever produced it: two bounds, the
-    level they were taken at, the method asked for and the method that ran.
-    How that method works (resampling, a variance formula, something later)
-    belongs to my subclasses, as does the account of what could go wrong on
-    the way.
+    I hold what every confidence interval has and is useful for
+    interpretation: (1) two bounds, (2) the confidence level they were taken
+    at, (3) the method asked for and the method that ran. How that method
+    works (resampling, a variance formula, etc...) belongs to my subclasses;
+    they also extend by giving an account of what could go wrong on the way.
 
-    I carry alpha because an interval without its level is ambiguous, and
-    because the thing holding me should not have to consult a config to
-    print me.
-
-    **I may have no bounds.** When something tried to compute bounds but could
-    not run, both bounds are populated as NaN and :attr:`is_defined` is False.
-    That is an outcome rather than an error. It is possible that the point
-    estimate an interval accompanies is well defined even when the interval is
-    not; therefore, my refusing to exist would destroy useful information.
+    **I may have no bounds.** When something tried to compute bounds but
+    could not run, both bounds are populated as NaN. My property
+    `is_defined` would return False. This package treats undefined bounds as
+    an outcome, worth documenting in a result object, instead of just an
+    error thrown or ignored. This is due to the possibility that the point
+    estimate an interval accompanies is well defined even when the interval
+    is not.
 
     I do not check my bounds against the point estimate. A
     strongly bias-corrected interval can sit entirely to one side of it,
@@ -77,8 +75,9 @@ class CIResult(ABC):
 
         # Bounds must be floats
         for name, value in (("lower", self.lower), ("upper", self.upper)):
-            if not isinstance(value, (int, float, np.floating)) or isinstance(
-                value, bool
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(value, bool) or not isinstance(
+                value, (int, float, np.integer, np.floating)
             ):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: {name} must be float, "
@@ -86,8 +85,9 @@ class CIResult(ABC):
                 )
 
         # alpha must be a float strictly inside (0, 1)
-        if not isinstance(self.alpha, (int, float, np.floating)) or isinstance(
-            self.alpha, bool
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.alpha, bool) or not isinstance(
+            self.alpha, (int, float, np.integer, np.floating)
         ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: alpha must be float, "

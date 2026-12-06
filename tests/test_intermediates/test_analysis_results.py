@@ -4353,3 +4353,109 @@ class TestPermutationPrintedForm:
         last = frame.iloc[2]
         assert np.isnan(last["estimate"]) and np.isnan(last["ci_lower"])
         assert last["not_computed"] == "raters 1, 2 share 0 subjects"
+
+
+# ============================================================================
+# Numbers from numpy
+# ============================================================================
+
+class TestNumpyNumbers:
+    """
+    A number from numpy is accepted wherever a Python number is, and
+    summary() gives it back as a plain float.
+
+    Every float field takes int, float, np.integer or np.floating (not
+    bool). np.float32 is not a subclass of float and np.int64 not of int,
+    so a check on (int, float) alone refused them.
+    """
+
+    def test_point_from_numpy(self):
+        r = _pe(np.float32(0.5), _ci(0.3, 0.7))
+        assert type(r.summary()["point"]) is float
+
+    def test_point_numpy_float64_summarized_as_float(self):
+        # np.float64 passes isinstance(float), but is not a plain float
+        r = _pe(np.float64(0.5), _ci(0.3, 0.7))
+        assert type(r.summary()["point"]) is float
+
+    def test_kappa_max_from_numpy(self):
+        kwargs = dict(_NOT_UNDER_TEST, kappa_max=np.float32(0.9))
+        r = PointEstimateResult(
+            point=0.5, confidence_interval=_ci(0.3, 0.7), balance_profile=_bp(),
+            weights_type="identity", random_state=42, weight_matrix=None,
+            ci_method="percentile", **kwargs,
+        )
+        assert r.summary()["kappa_max"] == pytest.approx(0.9)
+
+    def test_agreement_parts_from_numpy(self):
+        parts = AgreementParts(
+            observed=np.float32(0.75), chance=np.float32(0.5),
+            kind="agreement", weighted=False,
+        )
+        assert parts.compute_coefficient() == pytest.approx(0.5)
+
+    def test_light_pair_ceiling_from_numpy(self):
+        fields = _light(0.55)
+        fields["pair_kappa_max"] = {p: np.float32(1.0) for p in fields["pair_kappa_max"]}
+        r = LightKappaResult(
+            point=0.55, confidence_interval=_ci_around(0.55), balance_profile=_bp(),
+            weights_type="identity", random_state=42, weight_matrix=None,
+            n_pairs=3, ci_method="percentile", **fields,
+        )
+        assert r.point == 0.55
+
+    def test_interval_bounds_from_numpy_ints(self):
+        ci = _parametric_ci(np.int64(0), np.int64(1))
+        assert (type(ci.lower), type(ci.upper)) == (float, float)
+
+    def test_pairwise_mean_summarized_as_float(self):
+        r = PairwisePermutationResult(**_pairwise_kwargs(mean_over_pairs=np.float64(PAIRWISE_MEAN)))
+        assert type(r.summary()["mean_over_pairs"]) is float
+
+    def test_subset_mean_summarized_as_float(self):
+        kwargs = _subset_kwargs()
+        kwargs["mean_over_subsets"] = np.float64(kwargs["mean_over_subsets"])
+        r = SubsetPermutationResult(**kwargs)
+        assert type(r.summary()["mean_over_subsets"]) is float
+
+    def test_hypothesis_test_refuses_numpy_nan_point(self):
+        # The NaN check ran only on (int, float), so a float32 NaN got past it
+        with pytest.raises(ValueError, match="undefined"):
+            _permutation_test(point=np.float32("nan"))
+
+    def test_bool_still_refused(self):
+        with pytest.raises(TypeError, match="point must be float"):
+            _pe(True, _ci(0.3, 0.7))
+
+
+# ============================================================================
+# BootstrapCIResult.notes(): what a table row says beside the bounds
+# ============================================================================
+
+class TestBootstrapNotes:
+    """
+    notes() names a fallback, a method that never ran, and failed draws, and
+    nothing else; the interval's own printed form uses the same phrases.
+    """
+
+    def test_clean_interval_has_no_notes(self):
+        assert _ci(0.3, 0.7).notes() == []
+
+    def test_fallback_named(self):
+        ci = _ci(0.3, 0.7, method_intended="bca", method_used="percentile")
+        assert ci.notes() == ["method: percentile [bca requested]"]
+
+    def test_failed_draws_counted(self):
+        ci = _ci(0.3, 0.7, n_resamples=1200, n_failed=12)
+        assert ci.notes() == ["12 failed"]
+
+    def test_nothing_ran(self):
+        ci = _ci(float("nan"), float("nan"), method_intended="bca",
+                 method_used=None, n_resamples=200, n_failed=200)
+        assert ci.notes() == ["method: none [bca requested]", "all 200 failed"]
+
+    def test_printed_form_uses_the_same_phrases(self):
+        ci = _ci(0.3, 0.7, method_intended="bca", method_used="percentile",
+                 n_resamples=1200, n_failed=12)
+        for note in ci.notes():
+            assert note in str(ci)

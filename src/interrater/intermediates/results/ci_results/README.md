@@ -17,10 +17,10 @@ CIResult (ABC)                      lower, upper, alpha, methods
 
 | Class                | What It Holds                                                                 | Why It Exists                                                             |
 |----------------------|-------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| `CIResult`           | lower, upper, alpha, method_intended, method_used; `is_defined`, `degraded`, `confidence_level`, `as_tuple()` | What every interval has, whatever produced it.                            |
-| `BootstrapCIResult`  | n_resamples, n_failed, draws; `n_usable`, `recommended_resamples`, `below_recommended_resamples`, `compute_draw_moments()` | A resampled interval, with its draws, what failed, and how many draws it ran on. Checks the draws against its counts. |
-| `PercentileBootstrapCIResult` | `compute_bounds()` | Percentile ran (asked for, or BCa fell back). Checks its bounds are the quantiles of its draws. |
-| `BCABootstrapCIResult` | point, jackknife_estimates, acceleration, bias_correction; `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point and draws. |
+| `CIResult`           | lower, upper, alpha, method_intended, method_used; properties `is_defined`, `degraded`, `confidence_level`; method `as_tuple()` | What every interval has, whatever produced it.                            |
+| `BootstrapCIResult`  | n_resamples, n_failed, draws; properties `n_usable`, `recommended_resamples`, `below_recommended_resamples`; methods `compute_draw_moments()`, `notes()` | A resampled interval, with its draws, what failed, and how many draws it ran on. Checks the draws against its counts. |
+| `PercentileBootstrapCIResult` | method `compute_bounds()` | Percentile ran (asked for, or BCa fell back). Checks its bounds are the quantiles of its draws. |
+| `BCABootstrapCIResult` | point, jackknife_estimates, acceleration, bias_correction; methods `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point and draws. |
 | `EmptyBootstrapCIResult` | -- | Every draw failed, so no method ran and there are no bounds. |
 | `ParametricCIResult` | variance_source, variance_reference                                           | A closed-form interval. Nothing to fall back to.                          |
 

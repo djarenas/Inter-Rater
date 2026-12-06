@@ -32,57 +32,78 @@ KAPPA_MAX_NOT_COMPUTED = (
 class FleissKappaResult(PointEstimateResult):
     """
     I am Fleiss' kappa, exact or approximate, weighted or unweighted,
-    with data context.
+    with additional context.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers whether this is the exact coefficient from Fleiss 1971
-    or a generalization applied to unbalanced data.
+    I inherit point, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
 
-    When is_exact is True, I am the exact formula (balanced data, constant
-    raters per subject). When False, I am a valid generalization using
-    per-subject averaging of p_j, but not the original coefficient.
+    balance_profile tells users and visualizers whether this is the
+    exact coefficient from Fleiss 1971 or a generalization applied to
+    unbalanced data.
+
+    When is_exact is True, I am the exact formula (balanced data,
+    constant raters per subject). When False, I am a valid
+    generalization using per-subject averaging of p_j, but not the
+    original coefficient.
 
     weights_type is on me (not just on the config) because weighted and
     unweighted Fleiss' kappa are different statistics with different
     interpretations. A result must be self-describing.
 
-    My parts are Po and Pe, and I check them against the rest of me: they
-    are weighted exactly when I am, and when unweighted, Pe is the sum of
-    squared category shares in my agreement profile -- so the parts and the
-    profile must come from the same data. kappa_max is always NotComputed:
-    pooled shares put no limit below 1 on agreement.
+    My parts are Po and Pe, and I check them against the rest of me:
+    they are weighted exactly when I am, and when unweighted, Pe is the
+    sum of squared category shares in my agreement profile -- so the
+    parts and the profile must come from the same data. kappa_max is
+    always NotComputed: pooled shares put no limit below 1 on agreement.
+
+    References
+    ----------
+    Fleiss, J. L. (1971). Measuring nominal scale agreement among many
+        raters. Psychological Bulletin, 76(5), 378--382.
 
     Attributes
     ----------
     point : float
-        Fleiss' kappa (inherited from PointEstimateResult).
+        The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
-        The interval, bootstrap or parametric (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Its is_balanced property
-        determines whether this result is exact or approximate.
-    rater_profile : RaterProfile
-        The raters (inherited).
-    parts : AgreementParts
-        Po and Pe (inherited). Always computed for Fleiss' kappa.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe, weighted exactly when I am.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me: I
+        am the exact formula when this profile is balanced, and an
+        approximation when not; my is_exact says which.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile", "bca", or "parametric_null".
+        The interval method (from PanelResult). For me: "percentile",
+        "bca" or "parametric_null".
     weights_type : str
-        Weighting scheme: "identity" (unweighted), "linear", "quadratic",
-        or "custom". Determines what statistic this result represents.
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult).
     weight_matrix : list[list[float]] | None
-        The weight matrix that was used, as nested lists (row i, column j is
-        the credit for categories i and j). None when unweighted. Recorded so
-        a report shows the numbers, not only the name of the scheme.
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
     random_state : int | None
-        The seed the analysis was run with; None for a parametric interval,
-        which uses no random numbers (from PanelResult).
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult).
     """
 
     # Attribute declaration

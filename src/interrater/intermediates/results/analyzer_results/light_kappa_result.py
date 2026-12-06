@@ -37,33 +37,39 @@ KAPPA_MAX_NOT_COMPUTED = (
 @dataclass(frozen=True, kw_only=True)
 class LightKappaResult(IndividualMarginalResult):
     """
-    I am Light's kappa -- the mean of all C(n_raters, 2) pairwise Cohen's
-    kappas.
+    I am Light's kappa -- the mean of all C(n_raters, 2) pairwise
+    Cohen's kappas.
 
-    I am an individual marginal coefficient: each pair's chance term is
-    built from that pair's own marginals.
+    My parent is IndividualMarginalResult, the coefficients that keep
+    each rater's own marginals. I inherit point, confidence_interval,
+    parts, kappa_max and agreement_profile from PointEstimateResult, and
+    balance_profile, rater_profile, ci_method, weights_type,
+    weight_matrix and random_state from PanelResult.
 
     I am the headline number: one summary of average pairwise agreement.
     Spread and per-rater diagnostics belong to the pairwise permutation
-    analyzer, which shows which raters are the problem. I am what you report
-    when you want a single number.
+    analyzer, which shows which raters are the problem. I am what you
+    report when you want a single number.
 
-    I exist only for complete data, where every rater rated every subject
-    (Light 1971), so my rater profile must have a fill rate of 1.
+    I exist only for complete data, where every rater rated every
+    subject (Light 1971), so my rater profile must have a fill rate of
+    1.
 
     I am not one Po and Pe, so my parts and kappa_max are NotComputed.
-    Instead I carry each pair's: pair_parts holds every pair's Po and Pe,
-    and pair_kappa_max its Cohen ceiling, both keyed by the pair's
-    positions in rater_profile, e.g. (0, 2); the names are looked up there.
-    I check that they cover every pair of positions, in order, that each
-    pair's kappa is within its ceiling, and that the mean of the pair
-    kappas (skipping undefined ones, as Light's kappa does) is my point
-    estimate.
+    Instead I carry each pair's: pair_parts holds every pair's Po and
+    Pe, and pair_kappa_max its Cohen ceiling, both keyed by the pair's
+    positions in rater_profile, e.g. (0, 2); the names are looked up
+    there. I check that they cover every pair of positions, in order,
+    that each pair's kappa is within its ceiling, and that the mean of
+    the pair kappas (skipping undefined ones, as Light's kappa does) is
+    my point estimate.
 
-    At exactly two raters (n_pairs=1) I reduce to Cohen's unweighted kappa.
+    At exactly two raters (n_pairs=1) I reduce to Cohen's unweighted
+    kappa.
 
-    I am always unweighted. Light (1971) defined the coefficient as the mean
-    of unweighted pairwise kappas. My weights_type is always "identity".
+    I am always unweighted. Light (1971) defined the coefficient as the
+    mean of unweighted pairwise kappas. My weights_type is always
+    "identity".
 
     References
     ----------
@@ -74,31 +80,54 @@ class LightKappaResult(IndividualMarginalResult):
     Attributes
     ----------
     point : float
-        Light's kappa (inherited from PointEstimateResult).
+        The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
-        Bootstrap confidence interval (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited).
-    rater_profile : RaterProfile
-        The raters (inherited). Always a RaterProfile: Light's kappa needs
-        rater identity.
-    parts : NotComputed
-        Always NotComputed, with PARTS_NOT_COMPUTED as the reason (inherited).
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always NotComputed, with
+        PARTS_NOT_COMPUTED as the reason.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, each rater's marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult).
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult). For me: a fill rate of 1: every
+        rater rated every subject.
+    ci_method : str
+        The interval method (from PanelResult). For me: "percentile" or
+        "bca".
+    weights_type : str
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult). For me: always "identity".
+    weight_matrix : list[list[float]] | None
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult). For me:
+        always None.
+    random_state : int | None
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult). For me: never None, since this coefficient has no
+        parametric interval.
     n_pairs : int
         Number of rater pairs: C(n_raters, 2).
-    ci_method : str
-        Method used: "percentile" or "bca".
     pair_parts : dict[tuple[int, int], AgreementParts]
-        Each pair's Po and Pe, unweighted, keyed by the pair's positions in
-        rater_profile.rater_names, e.g. (0, 2), in order. NaN terms for a
-        pair sharing fewer than two subjects.
+        Each pair's Po and Pe, unweighted, keyed by the pair's positions
+        in rater_profile.rater_names, e.g. (0, 2), in order. NaN terms
+        for a pair sharing fewer than two subjects.
     pair_kappa_max : dict[tuple[int, int], float]
-        Each pair's Cohen ceiling, same keys. NaN where the pair's kappa is.
+        Each pair's Cohen ceiling, same keys. NaN where the pair's kappa
+        is.
     """
 
     # Attribute declaration
@@ -127,8 +156,8 @@ class LightKappaResult(IndividualMarginalResult):
 
     # Populated at this level
     n_pairs: int
-    pair_parts: dict
-    pair_kappa_max: dict
+    pair_parts: dict[tuple[int, int], AgreementParts]
+    pair_kappa_max: dict[tuple[int, int], float]
 
     # Constructor ------------------------------------------------------------ #
 
@@ -199,7 +228,8 @@ class LightKappaResult(IndividualMarginalResult):
                     f"agreement parts (Po and Pe), got {parts!r}"
                 )
             ceiling = self.pair_kappa_max[pair]
-            if isinstance(ceiling, bool) or not isinstance(ceiling, (int, float)):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(ceiling, bool) or not isinstance(ceiling, (int, float, np.integer, np.floating)):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: pair_kappa_max[{pair}] must be a "
                     f"number, got {type(ceiling).__name__}"

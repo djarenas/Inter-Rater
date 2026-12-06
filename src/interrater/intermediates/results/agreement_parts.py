@@ -30,9 +30,9 @@ class AgreementParts:
     - "disagreement" (Krippendorff's alpha): observed disagreement Do and
       expected disagreement De; the coefficient is 1 - Do / De.
 
-    Any class object that holds me can check that its point estimate equals
-    ``compute_coefficient()``; a check that the terms cannot disagree with
-    the number they explain.
+    Result objects in the point_estimate_result inheritance tree that hold me
+    can check that their point estimate equals ``compute_coefficient()``;
+    a check that the terms cannot disagree with the number they explain.
 
     Attributes
     ----------
@@ -68,7 +68,8 @@ class AgreementParts:
             )
         for name in ("observed", "chance"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: {name} must be a number, "
                     f"got {type(value).__name__}"

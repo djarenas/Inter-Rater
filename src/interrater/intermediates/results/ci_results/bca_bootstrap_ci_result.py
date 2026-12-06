@@ -97,8 +97,9 @@ class BCABootstrapCIResult(BootstrapCIResult):
             ("acceleration", self.acceleration),
             ("bias_correction", self.bias_correction),
         ):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
             if isinstance(value, bool) or not isinstance(
-                value, (int, float, np.floating)
+                value, (int, float, np.integer, np.floating)
             ):
                 raise TypeError(
                     f"{name} must be float, got {type(value).__name__}"

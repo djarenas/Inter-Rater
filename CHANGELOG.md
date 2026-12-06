@@ -161,6 +161,12 @@ breaking changes; they are listed under "Breaking".
 
 ### Added
 
+- `BootstrapCIResult.notes()`: what a row in a table of intervals says
+  beside the bounds (a fallback, a method that never ran, failed draws).
+  The permutation printouts and the interval's own printed form use it, so
+  the phrases are written once. It replaces the module function
+  `interval_notes` in `permutation_result.py`; `has_weighted_form` there
+  is removed too, since `_accepts_weights()` gives the same answer.
 - `example_data/Synthetic_with_drops`: a made-up screening where the
   cleaner drops three raters and five subjects over three passes, each a
   cascade from the one before. Its printed cleaning report is a worked example in
@@ -205,6 +211,15 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- A number from numpy is accepted wherever a Python number is, in every
+  result. A result's `point` and `kappa_max`, `AgreementParts`' observed
+  and chance terms, Light's pair ceilings, and an interval's bounds and
+  alpha refused `np.float32` or `np.int64`, since those are not
+  subclasses of float or int. `summary()` now gives `point`,
+  `mean_over_pairs` and `mean_over_subsets` as plain floats, where a numpy
+  value used to pass through. A hypothesis test also refused an undefined
+  (NaN) point only when it was a Python float; it now refuses a numpy NaN
+  too. bool is still refused.
 - The resampling functions' `n_permutations` and `n_resamples`, and the
   rater indices in a pairwise or subset result's keys, accepted True or
   False as a number (bool is a subclass of int, PEP 285). They now refuse

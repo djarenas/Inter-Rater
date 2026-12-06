@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
+import numpy as np
+
 from ...data_profiles.agreement_profile import AgreementProfile
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
@@ -19,6 +21,9 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[PointEstimateResult] Error"
 _TOL = 1e-9
+# Printed by Gwet's AC1 and Brennan-Prediger on unbalanced data: both use
+# Gwet's (2016) formula for missing ratings, which is not an approximation
+GWET_2016_UNBALANCED_LABEL = "unbalanced data: Gwet (2016) formula for missing ratings"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,18 +39,19 @@ class PointEstimateResult(PanelResult):
     the data said at one moment and should never change.
 
     I do not compute my own confidence interval. That is the analyzer's job,
-    and it always computes one, so I require it. It is a CIResult (a
-    BootstrapCIResult or a ParametricCIResult), which carries what is needed
-    to understand the interval. When every resample failed it is an
-    EmptyBootstrapCIResult: a BootstrapCIResult with no bounds.
+    and it always computes one, so I require it. The confidence interval
+    must be a CIResult object (a BootstrapCIResult or a ParametricCIResult),
+    which carries what is needed to understand the interval; when every
+    resample failed it must be an EmptyBootstrapCIResult: a BootstrapCIResult
+    with no bounds.
 
     I do not require my point estimate to fall inside my interval. A strongly
     bias-corrected BCa interval can sit entirely to one side of it, which is
-    correct behaviour, and refusing to exist would be the wrong response to
-    it. Instead, I state this in three ways
-    (point_outside_interval, summary()["point_outside_interval"], and POINT
-    OUTSIDE INTERVAL in my printed form), because it is also the signature of
-    a degenerate bootstrap.
+    correct behaviour, and refusing to exist would be the wrong rule.
+    Instead, I state this in three ways (point_outside_interval,
+    summary()["point_outside_interval"], and POINT OUTSIDE INTERVAL in my
+    printed form), because it is also the signature of a degenerate
+    bootstrap.
 
     A bootstrap interval holds its draws, every coefficient value computed
     during resampling, useful for visualization, diagnostics and convergence
@@ -128,8 +134,9 @@ class PointEstimateResult(PanelResult):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        # point must be a float (bool is a kind of int, so refuse it by name)
-        if isinstance(self.point, bool) or not isinstance(self.point, (int, float)):
+        # point must be a number
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.point, bool) or not isinstance(self.point, (int, float, np.integer, np.floating)):
             raise TypeError(
                 f"{_ERROR_PREFIX}: point must be float, got {type(self.point).__name__}"
             )
@@ -253,8 +260,9 @@ class PointEstimateResult(PanelResult):
         """kappa_max is in [0, 1], and my point estimate is at most kappa_max."""
         if isinstance(self.kappa_max, NotComputed):
             return
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.kappa_max, bool) or not isinstance(
-            self.kappa_max, (int, float)
+            self.kappa_max, (int, float, np.integer, np.floating)
         ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: kappa_max must be a number or NotComputed, "
@@ -392,7 +400,7 @@ class PointEstimateResult(PanelResult):
             'parts', 'kappa_max' and 'agreement_profile', each a plain value
             or ``{"not_computed": reason}``.
         """
-        result = {"point": self.point}
+        result = {"point": float(self.point)}
         result["ci"] = self.confidence_interval.summary()
         result["ci_lower"] = self.confidence_interval.lower
         result["ci_upper"] = self.confidence_interval.upper

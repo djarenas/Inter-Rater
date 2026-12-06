@@ -28,30 +28,30 @@ _ERROR_PREFIX = "[CohenKappaResult] Error"
 @dataclass(frozen=True, kw_only=True)
 class CohenKappaResult(IndividualMarginalResult):
     """
-    I am Cohen's kappa, weighted or unweighted, for a single pair of raters.
+    I am Cohen's kappa, weighted or unweighted, for one pair of raters.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult. My CI method and weights_type,
-    held by PanelResult, tell anyone reading me what statistic I am.
+    My parent is IndividualMarginalResult, the coefficients that keep
+    each rater's own marginals. I inherit point, confidence_interval,
+    parts, kappa_max and agreement_profile from PointEstimateResult, and
+    balance_profile, rater_profile, ci_method, weights_type,
+    weight_matrix and random_state from PanelResult.
 
-    weights_type is on me (not just on the config) because weighted Cohen's
-    kappa and unweighted Cohen's kappa are different statistics with different
-    interpretations. A result must be self-describing.
+    Weighted and unweighted Cohen's kappa are different statistics with
+    different interpretations, so my weights_type travels with me, not
+    just with the config. A result must be self-describing.
 
-    Cohen's kappa operates on paired data (two raters, fully crossed), so
-    balance is guaranteed by construction. My balance_profile is always
-    populated and always balanced. n_subjects is available via
-    balance_profile.n_subjects.
+    I am computed on the subjects both raters rated, so my data is
+    always balanced.
 
-    My rater_profile holds the two raters: their names, how many subjects
-    each rated, and how many they share.
-
-    My parts are Po and Pe, weighted exactly when I am, and kappa_max is
-    always computed: two raters' marginals cap their agreement (Cohen 1960).
-    I check both against the two raters' marginals in my agreement profile:
-    Pe is Sum_j p_aj p_bj (p_a W p_b when weighted), and unweighted
-    kappa_max is built from Sum_j min(p_aj, p_bj). The weighted maximum
-    needs a linear program, so it is checked only through kappa <= kappa_max.
+    My parts attribute holds Po and Pe, weighted exactly when I am, and
+    kappa_max is always computed: two raters' marginals cap their
+    agreement (Cohen 1960). I check both against the two raters'
+    marginals in my agreement profile. Pe and the unweighted kappa_max
+    follow directly from those marginals, so I recompute them. The
+    weighted kappa_max does not: the analyzer finds it by searching
+    every agreement table with these marginals for the one with the most
+    weighted agreement, a search I do not repeat. I check it only
+    through kappa <= kappa_max.
 
     References
     ----------
@@ -64,35 +64,44 @@ class CohenKappaResult(IndividualMarginalResult):
     Attributes
     ----------
     point : float
-        Cohen's kappa (inherited from PointEstimateResult).
+        The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
-        Bootstrap or parametric confidence interval (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Always populated for
-        Cohen's kappa. n_subjects available via balance_profile.n_subjects.
-    rater_profile : RaterProfile
-        The raters (inherited). Always a RaterProfile: Cohen's kappa needs
-        rater identity.
-    parts : AgreementParts
-        Po and Pe (inherited). Always computed for Cohen's kappa.
-    kappa_max : float
-        The largest kappa these two raters' marginals allow (inherited).
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always a float, the ceiling these two raters' marginals allow;
         NaN when kappa itself is undefined.
     agreement_profile : AgreementProfile
-        Prevalence, the two raters' marginals, specific agreement, and the
-        prevalence and bias indices for two categories (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me:
+        always balanced.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult). For me: the two raters.
     ci_method : str
-        Method used: "percentile", "bca", or "parametric_null".
+        The interval method (from PanelResult). For me: "percentile",
+        "bca" or "parametric_null".
     weights_type : str
-        Weighting scheme: "identity" (unweighted), "linear", "quadratic",
-        or "custom". Determines what statistic this result represents.
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult).
     weight_matrix : list[list[float]] | None
-        The weight matrix that was used, as nested lists (row i, column j is
-        the credit for categories i and j). None when unweighted. Recorded so
-        a report shows the numbers, not only the name of the scheme.
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
     random_state : int | None
-        The seed the analysis was run with; None for a parametric interval,
-        which uses no random numbers (from PanelResult).
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult).
     """
 
     # Attribute declaration
@@ -115,8 +124,7 @@ class CohenKappaResult(IndividualMarginalResult):
     weight_matrix: list[list[float]] | None
     random_state: int | None
 
-    # Inherited from IndividualMarginalResult (which validates
-    # balance_profile is not None and rater_profile is a RaterProfile)
+    # Inherited from PointEstimateResult
     point: float
     confidence_interval: CIResult
     parts: AgreementParts
@@ -184,8 +192,6 @@ class CohenKappaResult(IndividualMarginalResult):
                     f"the raters' marginals allow {ceiling:.6f}"
                 )
 
-    # Public API ------------------------------------------------------------- #
-
     # Printed form: see PointEstimateResult.__str__ ----------------------- #
 
     def _kappa_max_note(self) -> str:
@@ -197,18 +203,3 @@ class CohenKappaResult(IndividualMarginalResult):
             f"{self._subjects_phrase()}; "
             f"{self._weights_phrase(self.weights_type)}"
         )
-
-    def summary(self) -> dict:
-        """
-        Return point, CI, bootstrap diagnostics, and Cohen-specific metadata.
-
-        Returns
-        -------
-        dict
-            Keys from parent (including balance, ci_method, weights_type,
-            weight_matrix).
-        """
-        result = super().summary()
-        result.update({
-        })
-        return result

@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[ScottsPiResult] Error"
 _TOL = 1e-9
+# Printed on unbalanced data, where my formula is an approximation
+UNBALANCED_DATA_LABEL = "approximation (unbalanced data)"
 
 # Why kappa_max is not computed for me. The analyzer passes it in.
 KAPPA_MAX_NOT_COMPUTED = (
@@ -29,46 +31,74 @@ KAPPA_MAX_NOT_COMPUTED = (
 @dataclass(frozen=True, kw_only=True)
 class ScottsPiResult(PointEstimateResult):
     """
-    I am Scott's pi, exact or approximate, with data context.
+    I am Scott's pi, exact or approximate, with additional context.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers whether this is the exact coefficient from Scott 1955
-    or a generalization applied to unbalanced data.
+    I inherit point, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
 
-    When is_exact is True, I am the exact formula (balanced data, constant
-    raters per subject). When False, I am a valid generalization using
-    per-subject averaging of p_j, but not the original coefficient.
+    balance_profile tells users and visualizers whether this is the
+    exact coefficient from Scott 1955 or a generalization applied to
+    unbalanced data.
 
-    I exist as a separate class (rather than just using PointEstimateResult)
-    for type clarity. Downstream code can see `result: ScottsPiResult` and
-    know the coefficient and that metadata about balance is available.
+    When is_exact is True, I am the exact formula (balanced data,
+    constant raters per subject). When False, I am a valid
+    generalization using per-subject averaging of p_j, but not the
+    original coefficient.
 
-    My parts are Po and Pe, unweighted, and Pe must be the sum of squared
-    category shares in my agreement profile -- so the parts and the profile
-    must come from the same data. kappa_max is always NotComputed: pooled
-    shares put no limit below 1 on agreement.
+    My parts are Po and Pe, unweighted, and Pe must be the sum of
+    squared category shares in my agreement profile -- so the parts and
+    the profile must come from the same data. kappa_max is always
+    NotComputed: pooled shares put no limit below 1 on agreement.
+
+    References
+    ----------
+    Scott, W. A. (1955). Reliability of content analysis: The case of
+        nominal scale coding. Public Opinion Quarterly, 19(3), 321--325.
 
     Attributes
     ----------
     point : float
-        Scott's pi (inherited from PointEstimateResult).
+        The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
-        The interval, bootstrap or parametric (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Its is_balanced property
-        determines whether this result is exact or approximate.
-    rater_profile : RaterProfile
-        The raters (inherited).
-    parts : AgreementParts
-        Po and Pe, unweighted (inherited). Always computed for Scott's pi.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe, unweighted.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me: I
+        am the exact formula when this profile is balanced, and an
+        approximation when not; my is_exact says which.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile", "bca", or "parametric_null".
+        The interval method (from PanelResult). For me: "percentile",
+        "bca" or "parametric_null".
+    weights_type : str
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult). For me: always "identity".
+    weight_matrix : list[list[float]] | None
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult). For me:
+        always None.
+    random_state : int | None
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult).
     """
 
     # Attribute declaration
@@ -146,7 +176,7 @@ class ScottsPiResult(PointEstimateResult):
         return "κ_max not computed (pooled shares)"
 
     def _data_line(self) -> str:
-        exact = "exact formula" if self.is_exact else "approximation (unbalanced data)"
+        exact = "exact formula" if self.is_exact else UNBALANCED_DATA_LABEL
         return f"{self._subjects_phrase()}; {self._raters_phrase()}; {exact}"
 
     def summary(self) -> dict:

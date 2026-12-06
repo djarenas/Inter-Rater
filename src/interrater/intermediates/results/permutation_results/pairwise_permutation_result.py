@@ -16,6 +16,7 @@ from .permutation_result import PermutationResult
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ..analyzer_results.point_estimate_result import PointEstimateResult
 
 _ERROR_PREFIX = "[PairwisePermutationResult] Error"
 
@@ -131,7 +132,7 @@ class PairwisePermutationResult(PermutationResult):
     coefficient_name: str
 
     # Each pair (rater heterogeneity)
-    pair_results: dict   # values are a coefficient's result, or NotComputed
+    pair_results: dict[tuple[int, int], PointEstimateResult | NotComputed]
     n_pairs: int
     mean_over_pairs: float
 
@@ -289,7 +290,7 @@ class PairwisePermutationResult(PermutationResult):
 
         # Observed
         result["n_pairs"] = self.n_pairs
-        result["mean_over_pairs"] = self.mean_over_pairs
+        result["mean_over_pairs"] = float(self.mean_over_pairs)
         result["pair_results"] = self._unit_summaries(self.pair_results)
 
         # Bootstrap

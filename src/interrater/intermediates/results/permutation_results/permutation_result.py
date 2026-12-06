@@ -30,33 +30,6 @@ INDEPENDENT_MEAN_CAVEAT = (
 # A coefficient's printed name, symbol and result class all come from its
 # result class (analyzer_results.result_class_for), so nothing here spells them.
 
-def has_weighted_form(coefficient: str) -> bool:
-    """Whether the coefficient's own result records a weighting."""
-    return result_class_for(coefficient)._ACCEPTS_WEIGHTS
-
-
-def interval_notes(ci: BootstrapCIResult) -> list[str]:
-    """
-    What a per-pair or per-subset interval needs said beside its bounds.
-
-    The method that ran, when it is not the one asked for, and failed draws.
-    The level, method and draw count are the same for every row, so they
-    are said once, in the column heading and the header lines.
-    """
-    notes = []
-    if ci.method_used is None:
-        notes.append(f"method: none [{ci.method_intended} requested]")
-    elif ci.degraded:
-        notes.append(
-            f"method: {ci.method_used} [{ci.method_intended} requested]"
-        )
-    if ci.n_failed:
-        notes.append(
-            f"all {ci.n_failed} failed" if ci.n_usable == 0
-            else f"{ci.n_failed} failed"
-        )
-    return notes
-
 
 @dataclass(frozen=True, kw_only=True)
 class PermutationResult(PanelResult):
@@ -65,7 +38,7 @@ class PermutationResult(PanelResult):
 
     I am the permutation-branch counterpart of PointEstimateResult. Where
     PointEstimateResult holds one number for one coefficient, my children
-    hold C(n_raters, k) numbers -- one per subset or pair -- plus summary
+    hold C(n_raters, k) numbers (one per subset or pair) -- plus summary
     statistics and bootstrap intervals. The two branches share
     PanelResult as their root but are otherwise independent.
 
@@ -154,7 +127,7 @@ class PermutationResult(PanelResult):
 
     def _accepts_weights(self) -> bool:
         """Whether my coefficient's own result records a weighting."""
-        return has_weighted_form(self.coefficient_name)
+        return result_class_for(self.coefficient_name)._ACCEPTS_WEIGHTS
 
     @property
     def rater_names(self) -> tuple[str, ...]:
@@ -432,7 +405,7 @@ class PermutationResult(PanelResult):
         bp = self.balance_profile
         # Weighted as the coefficient's own result says it, e.g. 'quadratic weights'
         weights = ""
-        if has_weighted_form(self.coefficient_name):
+        if self._accepts_weights():
             from ..analyzer_results.point_estimate_result import PointEstimateResult
 
             weights = f"{PointEstimateResult._weights_phrase(self.weights_type)}; "
@@ -467,7 +440,7 @@ class PermutationResult(PanelResult):
             )
             # The unit's own flag: said on its row, since no warning is raised
             notes = "; ".join(
-                (["POINT OUTSIDE INTERVAL"] if outside else []) + interval_notes(ci)
+                (["POINT OUTSIDE INTERVAL"] if outside else []) + ci.notes()
             )
             cells.append((
                 self._named(raters), estimate, bounds,

@@ -1,4 +1,4 @@
-"""Base class for the results that describe a coefficient on a panel of raters."""
+"""Base class for the results computed on a panel of raters."""
 
 from __future__ import annotations
 
@@ -20,16 +20,16 @@ _ERROR_PREFIX = "[PanelResult] Error"
 @dataclass(frozen=True, kw_only=True)
 class PanelResult(ABC):
     """
-    I am the base for the results that carry a panel. I am extended by (1) a
-    coefficient's result (PointEstimateResult) and (2) a permutation
-    analysis's result (PermutationResult). Both describe a coefficient
-    computed on a panel of raters, so I hold what they share: the panel's
-    profiles, the interval method, the weighting, and the seed, and I
-    validate them once.
+    I am the base for the results computed on a panel of raters. In this
+    package, a panel is a set of raters and the ratings they gave a set of
+    subjects. A pair or subset of raters, with their ratings, is a smaller
+    panel drawn from it.
 
-    In this package, a panel is a set of raters and the ratings they gave a
-    set of subjects. A pair or subset of raters, with their ratings, is a
-    smaller panel drawn from it.
+    I am extended by (1) a coefficient's result on the whole panel
+    (PointEstimateResult) and (2) a permutation analysis's result, a
+    coefficient recomputed on every pair or subset of the panel
+    (PermutationResult). I hold what they share: the panel's profiles, the
+    interval method, the weighting, and the seed, and I validate them once.
 
     Every result must answer "what happened?" through summary(), which is the
     interface for printing, serializing, and feeding to visualizers. I am an
@@ -150,6 +150,7 @@ class PanelResult(ABC):
         """
         if self.random_state is None:
             return
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.random_state, bool) or not isinstance(
             self.random_state, (int, np.integer)
         ):

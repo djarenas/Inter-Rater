@@ -28,15 +28,20 @@ KAPPA_MAX_NOT_COMPUTED = (
 @dataclass(frozen=True, kw_only=True)
 class KrippendorffAlphaResult(PointEstimateResult):
     """
-    I am Krippendorff's alpha, weighted or unweighted, with data context.
+    I am Krippendorff's alpha, weighted or unweighted, with additional
+    context.
 
-    I inherit point, confidence_interval, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers about the balance structure of the data.
+    I inherit point, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
+
+    balance_profile tells users and visualizers about the balance
+    structure of the data.
 
     Unlike the kappa family, alpha handles unbalanced data natively via
-    pair-pooling -- a subject rated by six raters contributes fifteen pairs
-    and one rated by two contributes a single pair. There is no
+    pair-pooling -- a subject rated by six raters contributes fifteen
+    pairs and one rated by two contributes a single pair. There is no
     approximation involved: the unbalanced formula *is* the formula. So
     is_exact is always True, and the balance profile is informational
     context rather than a correctness flag.
@@ -55,42 +60,53 @@ class KrippendorffAlphaResult(PointEstimateResult):
     interpretations. A result must be self-describing.
 
     My parts are Do and De, the observed and expected disagreement, and
-    they are weighted exactly when I am. Unlike the kappa family, De is not
-    checked against my agreement profile: De pools every pairable rating,
-    while the profile's shares are averaged per subject, and the two differ
-    on unbalanced data. kappa_max is always NotComputed.
+    they are weighted exactly when I am. Unlike the kappa family, De is
+    not checked against my agreement profile: De pools every pairable
+    rating, while the profile's shares are averaged per subject, and the
+    two differ on unbalanced data. kappa_max is always NotComputed.
 
     Attributes
     ----------
     point : float
-        Krippendorff's alpha (inherited from PointEstimateResult).
+        The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
-        The bootstrap interval (inherited).
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Informational only --
-        alpha handles both balanced and unbalanced data exactly.
-    rater_profile : RaterProfile
-        The raters (inherited).
-    parts : AgreementParts
-        Do and De, kind "disagreement" (inherited). Always computed for
-        alpha.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Do
+        and De, kind "disagreement", weighted exactly when I am.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me:
+        informational only -- alpha handles both balanced and unbalanced
+        data exactly.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile" or "bca".
+        The interval method (from PanelResult). For me: "percentile" or
+        "bca".
     weights_type : str
-        Weighting scheme: "identity" (unweighted), "linear", "quadratic",
-        or "custom". Determines what statistic this result represents.
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult).
     weight_matrix : list[list[float]] | None
-        The weight matrix that was used, as nested lists (row i, column j is
-        the credit for categories i and j). None when unweighted. Recorded so
-        a report shows the numbers, not only the name of the scheme.
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
     random_state : int | None
-        The seed the analysis was run with (from PanelResult). Never None
-        here: this coefficient has no parametric interval.
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult). For me: never None, since this coefficient has no
+        parametric interval.
     """
 
     # Attribute declaration
