@@ -2,21 +2,21 @@
 
 The three objects that sit between `Ratings` (the validated input) and the
 coefficient estimators. They strip away everything a coefficient does not
-need -- names, semantics, validation -- so the hot path runs on bare arrays
-and integers.
+need (names, semantics, validation), so the hot path runs on bare arrays and
+integers.
 
 | Class            | What It Holds                                                      | Why It Exists                                                                 |
 |------------------|--------------------------------------------------------------------|-------------------------------------------------------------------------------|
 | `Weights`        | K x K float matrix in [0, 1], symmetric, 1 on diagonal             | Says how much credit a disagreement earns. Identity = unweighted.             |
 | `NijMatrix`      | (n_subjects, K) int counts matrix                                  | Rater-anonymous tallies. What the group coefficients' parts (Po, Pe, Do, De) read. |
-| `EstimatorInput` | category_index + n_categories + weights + optional subject_ids     | Bundles what a coefficient needs so K cannot be separated from the array. O(1) validation -- cheap enough for bootstrap loops. |
+| `EstimatorInput` | category_index + n_categories + weights + optional subject_ids     | Bundles what a coefficient needs so K cannot be separated from the array. O(1) validation, cheap enough for bootstrap loops. |
 
 ## Weights
 
 A frozen dataclass. Built from class methods (`identity`, `linear`,
 `quadratic`), or from the categories a semantics declares
-(`build_from_categories`), which is how the analyzers get theirs. The object remembers its
-`kind` -> a report can say *how* a coefficient was weighted.
+(`build_from_categories`), which is how the analyzers get theirs. It keeps
+its `kind`, so a report can say how a coefficient was weighted.
 
 A result records its weighting in plain types, as `weights_type` and
 `weight_matrix`. `check_weights`, in the same file, checks such a record

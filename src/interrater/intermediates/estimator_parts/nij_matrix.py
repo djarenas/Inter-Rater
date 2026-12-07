@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-_NIJ_ERROR = "[NijMatrix] Error"
+_ERROR_PREFIX = "[NijMatrix] Error"
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -40,29 +40,28 @@ class NijMatrix:
     matrix: np.ndarray
 
     def __post_init__(self) -> None:
-        """Validate the counts matrix, then keep my own int64 copy of it."""
+        """Validate the counts matrix, then store an int64 copy of it."""
         m = np.asarray(self.matrix)
         if m.ndim != 2:
             raise ValueError(
-                f"{_NIJ_ERROR}: matrix must be 2-dimensional "
+                f"{_ERROR_PREFIX}: matrix must be 2-dimensional "
                 f"(subjects × categories), got shape {m.shape}."
             )
 
         if m.dtype.kind not in "iu":
             raise TypeError(
-                f"{_NIJ_ERROR}: matrix must hold integers (counts), got dtype {m.dtype}."
+                f"{_ERROR_PREFIX}: matrix must hold integers (counts), got dtype {m.dtype}."
             )
 
         if (m < 0).any():
-            raise ValueError(f"{_NIJ_ERROR}: counts cannot be negative.")
+            raise ValueError(f"{_ERROR_PREFIX}: counts cannot be negative.")
 
         object.__setattr__(self, "matrix", np.array(m, dtype=np.int64, copy=True))
 
     def to_dataframe(self):
         """
-        Return the counts matrix as a bare pandas DataFrame. No column names,
-        no index names -- just the raw integer counts, so the caller gets a
-        clean numeric frame without metadata.
+        The counts matrix as a bare pandas DataFrame: integer counts, with no
+        column or index names.
 
         Returns
         -------
@@ -123,7 +122,7 @@ class NijMatrix:
 
         if not isinstance(df, pd.DataFrame):
             raise TypeError(
-                f"{_NIJ_ERROR}: df must be a pandas DataFrame, "
+                f"{_ERROR_PREFIX}: df must be a pandas DataFrame, "
                 f"got {type(df).__name__}."
             )
 

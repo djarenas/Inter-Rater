@@ -1,11 +1,16 @@
-"""Standardized object to feed to estimators and resamplers"""
+"""Standardized object to feed to estimators and resamplers."""
+
 from __future__ import annotations
+
 from dataclasses import dataclass
+
 import numpy as np
+
 from ...array_utils import category_counts
 from ...contracts import MIN_RATERS
 from .nij_matrix import NijMatrix
 from .weights import Weights
+
 _ERROR_PREFIX = "[EstimatorInput] Error"
 
 
@@ -36,21 +41,17 @@ class EstimatorInput:
 
     Attributes
     ----------
-    category_index:
-        A numpy array of size n_subjects by n_raters, holding integers. Each
-        entry is a position in the rating task's categories, or EMPTY.
-    n_categories:
+    category_index : np.ndarray
+        (n_subjects, n_raters) integers. Each entry is a position in the
+        rating task's categories, or EMPTY.
+    n_categories : int
         K. From the semantics, never inferred from the array.
-    weights:
-        A ``Weights``, or None for identity.
-
-        None is not a missing value. An unweighted coefficient *is* a weighted
-        one with identity weights, so None says so rather than standing in for
-        something left out. It must still be passed: I have no defaults. It also keeps the fast path fast: unweighted observed
-        agreement is one pass over the counts, while weighted agreement is a
-        sum over every pair of categories, so a coefficient that knows it is
-        unweighted can skip work rather than multiply by ones.
-    subject_ids:
+    weights : Weights | None
+        The weights, or None for unweighted (identity). None must still be
+        passed: I have no defaults. It lets a coefficient skip the weighted
+        sum over every pair of categories, which identity weights would
+        only multiply by ones.
+    subject_ids : np.ndarray | None
         A numpy array of length n_subjects, holding one label per row, or
         None. Nothing in the package passes them today; the field is for work
         that needs to know which rows are the same subject. None means the
@@ -83,11 +84,11 @@ class EstimatorInput:
 
     def _validate(self) -> None:
         """
-        Shape, dtype, and that my parts belong together. Nothing more.
+        Shape, dtype, and that the fields belong together. Nothing more.
 
-        Every check here is O(1) -- reading ``.ndim``, ``.shape`` and
-        ``.dtype``, never the array itself. That is the whole reason I am cheap
-        enough to build inside a resampling loop.
+        Every check is O(1): it reads ``.ndim``, ``.shape`` and ``.dtype``,
+        never the array itself, so building one inside a resampling loop is
+        cheap.
         """
         index = self.category_index
 
@@ -108,7 +109,7 @@ class EstimatorInput:
             raise TypeError(
                 f"{_ERROR_PREFIX}: category_index must hold integers, got "
                 f"dtype {index.dtype}. Category names are resolved to "
-                f"positions by a cleaner long before anything reaches me."
+                f"positions by the cleaner."
             )
 
         if index.shape[1] < MIN_RATERS:
@@ -154,37 +155,36 @@ class EstimatorInput:
             if len(self.subject_ids) != index.shape[0]:
                 raise ValueError(
                     f"{_ERROR_PREFIX}: given {len(self.subject_ids):,} subject "
-                    f"id(s) for {index.shape[0]:,} row(s). Ids that do not "
-                    f"line up with rows are worse than no ids at all."
+                    f"id(s) for {index.shape[0]:,} row(s). Give one id per "
+                    f"row, or None."
                 )
 
     # Public API -------------------------------------------------------------  #
 
     @property
     def n_subjects(self) -> int:
+        """Rows: one per subject."""
         return int(self.category_index.shape[0])
 
     @property
     def n_raters(self) -> int:
+        """Columns: one per rater."""
         return int(self.category_index.shape[1])
 
     @property
     def is_weighted(self) -> bool:
-        """Whether a coefficient reading me would apply anything but identity."""
+        """Whether the weights are anything but identity."""
         return self.weights is not None and not self.weights.is_identity
 
     @property
     def nij(self) -> NijMatrix:
         """
-        Me as a counts matrix: how many raters put each subject in each
-        category.
+        The counts matrix: how many raters put each subject in each category.
 
-        What every coefficient that treats raters as interchangeable actually
-        reads. Computed on demand rather than held, for two reasons: (1) A
-        pairwise coefficient never wants it and building it at construction
-        would tax every draw of a bootstrap that was never going to look; (2)
-        each bootstrap draw is converted once, by the coefficient that reads
-        it, so there is no repeat access for a cache to save.
+        What every coefficient that treats raters as interchangeable reads.
+        Computed when asked rather than stored: a pairwise coefficient never
+        uses it, and each bootstrap draw is converted once, by the
+        coefficient that reads it, so a cache would save nothing.
 
         **The conversion only runs one way.** Count matrices have no rater
         information so you cannot build back the category_index.
@@ -193,18 +193,15 @@ class EstimatorInput:
 
     def take_subjects(self, rows: np.ndarray) -> EstimatorInput:
         """
-        Me, restricted to the given rows, carrying K and weights along.
+        A new EstimatorInput with the given rows, carrying K and weights.
 
-        The resampling primitive. ``rows`` may repeat an index, which is the
-        point: drawing whole subject rows with replacement preserves the
-        correlation between coefficients that share a rater without anything
-        having to model it.
+        The resampling primitive: ``rows`` may repeat an index, as a draw
+        with replacement does. Whole subject rows are drawn, so each
+        subject's ratings stay together.
 
-        Numpy's fancy indexing always copies, so the array I return shares no
-        memory with mine and a draw cannot disturb what it was drawn from.
-
-        Subject ids come along only if I am carrying them. Gathering them when
-        nothing will read them is a tax on every draw.
+        Numpy's fancy indexing always copies, so the new array shares no
+        memory with this one and a draw cannot disturb what it was drawn
+        from. Subject ids come along when this input carries them.
         """
         return EstimatorInput(
             category_index = self.category_index[rows],
@@ -217,14 +214,13 @@ class EstimatorInput:
 
     def select_raters(self, keep: np.ndarray) -> EstimatorInput:
         """
-        Me, restricted to the given rater columns.
+        A new EstimatorInput with the given rater columns.
 
         For pairs and subsets of raters: Light's kappa, the individual-marginal
-        pairs, and the pairwise and subset permutation analyses. Note that what
-        comes back may no longer be balanced, and on sparse data may hold
-        subjects with too few ratings to contribute to anything -- I do not
-        check, because the caller is the one who knows whether that matters
-        and needs to report how much survived.
+        pairs, and the pairwise and subset permutation analyses. What comes
+        back may not be balanced, and on sparse data may hold subjects with
+        too few ratings to count. That is not checked here: the caller knows
+        whether it matters and reports how much survived.
         """
         return EstimatorInput(
             category_index = self.category_index[:, keep],
@@ -244,9 +240,7 @@ class EstimatorInput:
             return False
         if (self.weights is None) != (other.weights is None):
             return False
-        if self.weights is not None and not np.array_equal(
-            self.weights, other.weights
-        ):
+        if self.weights is not None and self.weights != other.weights:
             return False
         if (self.subject_ids is None) != (other.subject_ids is None):
             return False
