@@ -3479,6 +3479,15 @@ class TestKrippendorffAlphaResult:
         ))
         assert "exact formula (unbalanced data)" in s
 
+    def test_str_says_subjects_resampled(self):
+        """Its interval resamples subjects, not Krippendorff's pairs; the data line says so."""
+        s = str(KrippendorffAlphaResult(
+            point_estimate=0.625, confidence_interval=_ci_around(0.625, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
+            **_alpha(0.625),
+        ))
+        assert s.splitlines()[-1].endswith("exact formula; subjects resampled, not pairs; seed 42")
+
     def test_summary_keys(self):
         d = KrippendorffAlphaResult(
             point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("quadratic"),

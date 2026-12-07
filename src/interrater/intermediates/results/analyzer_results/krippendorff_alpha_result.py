@@ -31,7 +31,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
     I am Krippendorff's alpha, weighted or unweighted, with additional
     context.
 
-    I inherit point, confidence_interval, parts, kappa_max and
+    I inherit point_estimate, confidence_interval, parts, kappa_max and
     agreement_profile from PointEstimateResult, and balance_profile,
     rater_profile, ci_method, weights_type, weight_matrix and
     random_state from PanelResult.
@@ -64,6 +64,33 @@ class KrippendorffAlphaResult(PointEstimateResult):
     not checked against my agreement profile: De pools every pairable
     rating, while the profile's shares are averaged per subject, and the
     two differ on unbalanced data. kappa_max is always NotComputed.
+
+    With ordered categories and quadratic weights on an evenly spaced
+    scale, I am Krippendorff's interval alpha: the quadratic cost is the
+    squared distance between categories divided by its largest value, and
+    alpha does not change when every distance is scaled by the same
+    constant. Squared rank distance is also what Hughes (2021) gives for
+    ordinal data. Krippendorff's frequency-based ordinal distance and his
+    ratio distance are not implemented.
+
+    My interval resamples subjects, each with all its ratings, and
+    recomputes me on every resample, as for every coefficient in this
+    package. Krippendorff's own bootstrap resamples pairs of ratings
+    instead, and so does not take the dependence between raters into
+    account; Zapf et al. (2016) found its coverage well below the nominal
+    level and used the subject bootstrap. My interval therefore will not
+    match one from Krippendorff's software, while my point estimate will.
+    My printed form says so: "subjects resampled, not pairs".
+
+    References
+    ----------
+    Hughes, J. (2021). krippendorffsalpha: An R package for measuring
+        agreement using Krippendorff's alpha coefficient. The R Journal,
+        13(1), 413--425.
+    Zapf, A., Castell, S., Morawietz, L., & Karch, A. (2016). Measuring
+        inter-rater reliability for nominal data -- which coefficients and
+        confidence intervals are appropriate? BMC Medical Research
+        Methodology, 16, 93.
 
     Attributes
     ----------
@@ -182,9 +209,12 @@ class KrippendorffAlphaResult(PointEstimateResult):
             "exact formula" if self.balance_profile.is_balanced
             else "exact formula (unbalanced data)"
         )
+        # Every interval of mine is a bootstrap over subjects, which is not
+        # how Krippendorff's own software resamples (see my docstring)
         return (
             f"{self._subjects_phrase()}; {self._raters_phrase()}; "
-            f"{self._weights_phrase(self.weights_type)}; {exact}"
+            f"{self._weights_phrase(self.weights_type)}; {exact}; "
+            f"subjects resampled, not pairs"
         )
 
     def summary(self) -> dict:

@@ -48,11 +48,15 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
 
     The weighted form uses a cost function d_ab = 1 - w_ab entering both
     the observed and expected disagreement terms identically. Identity
-    weights give the nominal (unweighted) case.
+    weights give the nominal (unweighted) case. Quadratic weights on an
+    evenly spaced scale give Krippendorff's interval alpha, and squared
+    rank distance is what Hughes (2021) gives for ordinal data.
 
     The package does not implement a parametric null for Krippendorff's alpha,
     so confidence intervals use bootstrap (percentile or BCa) and hypothesis
-    tests use permutation only.
+    tests use permutation only. The bootstrap resamples subjects, as Zapf et
+    al. (2016) recommend, not pairs of ratings as Krippendorff's own
+    software does, so its interval differs from that software's.
 
     I validate that:
     - Ratings and config pass my parent's checks

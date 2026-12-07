@@ -21,6 +21,7 @@ examples read.
 example_data/
   Fleiss1971/          counts only, as published (turned into Ratings in memory)
   Gwet_example/        ratings
+  Krippendorff2011/    ratings, Krippendorff's worked example with missing cells
   Synthetic_2raters/   ratings
   Synthetic_with_drops/  ratings that lose raters and subjects to the cleaner
   SR1_OSF2018/         prelim + main, plus permutation, injector and weighted examples
@@ -457,6 +458,49 @@ Rater1, columns Rater2), subject order is not.
 
 ---
 
+## Krippendorff Example Data
+
+Source: the worked example in Krippendorff (2011), which reports alpha for
+the same ratings under four metrics.
+
+### Krippendorff2011/krippendorff2011_data.csv
+
+Four observers (A-D) rated 12 units on a 1-5 scale; 7 of the 48 cells are
+missing, marked `.` as in the paper.
+
+| Property | Value |
+|---|---|
+| Subjects | 12 in, 11 kept |
+| Raters | 4 (A, B, C, D) |
+| Categories | 5: 1, 2, 3, 4, 5 |
+| Missing marker | `.` (7 of 48 cells) |
+| Balance | Unbalanced: units have 2 to 4 ratings after cleaning |
+
+Unit 12 was rated once, by B. The cleaner drops it (at least 2 ratings per
+subject); alpha could not pair it anyway, so the values are unchanged.
+
+| Metric | Krippendorff (2011) | V2 | Semantics file |
+|---|---|---|---|
+| nominal | 0.743 | 0.743 | `krippendorff2011_semantics.yaml` |
+| ordinal | 0.815 | not implemented | |
+| interval | 0.849 | 0.849 | `krippendorff2011_quadratic_semantics.yaml` |
+| ratio | 0.797 | not implemented | |
+
+- Interval alpha comes from quadratic weights: on an evenly spaced scale the
+  quadratic cost is the interval distance (c - k)^2 divided by its largest
+  value, and alpha does not change when every distance is scaled alike.
+- Krippendorff's ordinal distance depends on how often each category was
+  used, and his ratio distance needs category values with a true zero.
+  Neither is in the package.
+- V2 intervals resample subjects, so they differ from those of Krippendorff's
+  own software, which resamples pairs of ratings (see
+  `KrippendorffAlphaResult`). With `krippendorff2011_analyzer_config.yaml`
+  (BCa, 4000 resamples, seed 42): nominal [0.401, 1.000], interval
+  [0.356, 0.988].
+- `tests/test_example_data/test_reference_data.py` checks both values.
+
+---
+
 ## Derived files
 
 ### SR1_OSF2018/SR1_prelim_data_with_consensus.csv
@@ -545,3 +589,6 @@ keep their own copy, so a folder can be used on its own.
 - Gwet, K. L. (2026). *irrCAC: Computing the Extent of Agreement among Raters
   with Chance-Corrected Agreement Coefficient (CAC)*. R package version 1.4.
   https://CRAN.R-project.org/package=irrCAC
+- Krippendorff, K. (2011). *Computing Krippendorff's alpha-reliability*.
+  Annenberg School for Communication, University of Pennsylvania.
+  https://repository.upenn.edu/asc_papers/43

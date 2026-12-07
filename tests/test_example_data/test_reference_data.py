@@ -17,6 +17,7 @@ Datasets:
     Fleiss 1971     -- 6 made-up rater slots (the source is counts), 5 categories, balanced
     Gwet cont3x3   -- 2 raters, 3 categories, balanced
     Synthetic 2-rater -- ratings pathway, 2 raters, 3 categories, balanced
+    Krippendorff 2011 -- 4 observers, 5 categories, 7 of 48 cells missing
 """
 
 import pytest
@@ -118,6 +119,39 @@ class TestGwetCont3x3:
         result = analyzer.estimate()
 
         assert result.point_estimate == pytest.approx(0.797, abs=TOL)
+        _assert_brackets_point(result)
+
+
+# ── Krippendorff (2011)'s worked example (4 observers, K=5, missing) ───── #
+#
+# Source: Krippendorff, K. (2011). Computing Krippendorff's alpha-reliability
+# (working paper, example_data/README.md). Reported: nominal 0.743, ordinal
+# 0.815, interval 0.849, ratio 0.797. The package has the nominal and, through
+# quadratic weights on the evenly spaced 1-5 scale, the interval metric.
+
+
+class TestKrippendorff2011:
+    """Krippendorff (2011)'s 12 units x 4 observers, with missing ratings."""
+
+    def test_unit_rated_once_is_dropped(self, kripp2011_ratings):
+        """Unit 12 has one rating: the cleaner drops it, and alpha could not pair it."""
+        assert kripp2011_ratings.n_subjects == 11
+
+    def test_nominal_alpha(self, kripp2011_ratings, fast_krippendorff_config):
+        """Nominal alpha = 0.743 (Krippendorff 2011)."""
+        result = KrippendorffAlphaAnalyzer(kripp2011_ratings, fast_krippendorff_config).estimate()
+        assert result.point_estimate == pytest.approx(0.743, abs=TOL)
+        _assert_brackets_point(result)
+
+    def test_interval_alpha_through_quadratic_weights(
+        self, kripp2011_quadratic_ratings, fast_krippendorff_config,
+    ):
+        """Interval alpha = 0.849 (Krippendorff 2011), as quadratic weights on 1-5."""
+        result = KrippendorffAlphaAnalyzer(
+            kripp2011_quadratic_ratings, fast_krippendorff_config,
+        ).estimate()
+        assert result.weights_type == "quadratic"
+        assert result.point_estimate == pytest.approx(0.849, abs=TOL)
         _assert_brackets_point(result)
 
 

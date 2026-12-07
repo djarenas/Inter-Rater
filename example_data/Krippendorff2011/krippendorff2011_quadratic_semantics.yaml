@@ -1,0 +1,9 @@
+# The same 1-5 scale, declared ordered with quadratic weights. With evenly
+# spaced values, quadratic weights are Krippendorff's interval metric up to
+# scale, which alpha does not depend on, so alpha is his interval one (0.849).
+raters: ['A', 'B', 'C', 'D']
+categories:
+    kind: ordered
+    names: ['1', '2', '3', '4', '5']
+    weighting: quadratic
+unique_subjects: true

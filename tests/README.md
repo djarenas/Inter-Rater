@@ -1,11 +1,11 @@
 # Tests
 
-2501 tests across nine packages and three top-level files, run with `pytest tests/`.
+2509 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2012 functions expand to 2501 collected tests.
+each run separately; right now 2016 functions expand to 2509 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -68,7 +68,7 @@ RatingsCleaner pipeline.
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
-## test_intermediates/ (775 tests)
+## test_intermediates/ (776 tests)
 
 Tests for the intermediates layer: estimator parts, data profiles, utility
 functions, and the full analysis-result hierarchy. One test file per
@@ -100,7 +100,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | test_agreement_profile.py | AgreementProfile: prevalence equals the p_j the chance terms use, per-category agreement, per-rater marginals | 18 |
 | test_prevalence_bias_index.py | PrevalenceBiasIndex (Byrt, Bishop and Carlin 1993): the four cells, prevalence and bias indices, positive category and rater order | 11 |
 | test_not_computed.py | NotComputed: carries a reason, no truth value, repr, equality | 8 |
-| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (keyword-only and no defaults, each method's fields, coefficient and weighting, == and repr, __str__, summary, counts, scheme and seed, null variance reference), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all, numbers from numpy (accepted wherever a Python number is, bool still refused, summary() gives plain floats), BootstrapCIResult.notes() (fallback, method never ran, failed draws, same phrases as the printed form) | 544 |
+| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (keyword-only and no defaults, each method's fields, coefficient and weighting, == and repr, __str__, summary, counts, scheme and seed, null variance reference), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all, numbers from numpy (accepted wherever a Python number is, bool still refused, summary() gives plain floats), BootstrapCIResult.notes() (fallback, method never ran, failed draws, same phrases as the printed form), Krippendorff's data line says subjects are resampled, not pairs | 545 |
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
@@ -161,7 +161,7 @@ call. Built bottom-up along the inheritance tree:
 | conftest.py | Shared fixtures: Fleiss 1971 (NijMatrix + expanded Ratings), 2-rater (10x2, K=2), 3-rater (10x3, K=2), expected-value dicts, minimal configs for all 8 coefficients, PairwisePermutationConfig instances | -- |
 
 
-## test_example_data/ (149 tests)
+## test_example_data/ (156 tests)
 
 Integration tests. Every other package tests one layer with data built for the
 purpose; this package loads the datasets shipped in `example_data/` and runs
@@ -188,13 +188,13 @@ with their provenance and shapes, are in `example_data/README.md`.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_reference_data.py | Published values: Fleiss 1971 Table 1 (TestFleiss1971), Gwet's 3x3 continuous example (TestGwetCont3x3), a 2-rater synthetic set (TestSynthetic2Rater), and a BCa run end-to-end through an analyzer (TestBcaEndToEnd) | 11 |
+| test_reference_data.py | Published values: Fleiss 1971 Table 1 (TestFleiss1971), Gwet's 3x3 continuous example (TestGwetCont3x3), a 2-rater synthetic set (TestSynthetic2Rater), Krippendorff's 2011 worked example (TestKrippendorff2011: nominal 0.743, interval 0.849 through quadratic weights), and a BCa run end-to-end through an analyzer (TestBcaEndToEnd) | 14 |
 | test_research_data.py | The six research datasets -- SR1 prelim, SR1 main, SR2, SR3, SR4, SR5 -- on real partially crossed data: point estimates, intervals, and the balance profile each one produces | 10 |
 | test_weighted.py | Weighted coefficients on SR1 prelim, Gwet cont3x3, and the synthetic 2-rater set: linear and quadratic weights through the full pathway, and Gwet's AC2 against irrCAC | 20 |
 | test_pairwise_permutation.py | PairwisePermutationAnalysis on SR1 prelim: per-pair point estimates, per-pair intervals, and the mean bootstrap | 4 |
 | test_subset_permutation.py | SubsetPermutationAnalysis on SR1 main at k=3 and k=2, including the regression that pins subset bootstrapping to the measurable pool rather than to complete cases | 5 |
 | test_missing_structure.py | The three shuffles on SR1 main's partially crossed design (half the cells empty): every draw keeps the empty cells in place, and each shuffle keeps what it promises -- each reviewer's answer mix, each abstract's answers, or the overall mix | 5 |
-| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 61 |
+| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 65 |
 | test_statistical_background.py | `example_data/Statistical_background/`: the committed tables reproduce, interrater gives the statistical background page's numbers, and a wrong page value fails | 3 |
 | test_made_up_ratings.py | `example_data/made_up_ratings.py`: counts come back exactly, names and ids are kept, short rows get empty slots, a subject rated once is refused | 4 |
 | test_synthetic_with_drops.py | `example_data/Synthetic_with_drops/`: the cleaner drops eve and three abstracts in pass 1, fay and one abstract in pass 2, gil and one abstract in pass 3, and nothing in pass 4; what each casualty held; the 25 x 5 kept; and the printed report in `reports/README.md` is this run's, verbatim | 6 |

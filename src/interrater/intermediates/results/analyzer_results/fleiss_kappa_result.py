@@ -34,7 +34,7 @@ class FleissKappaResult(PointEstimateResult):
     I am Fleiss' kappa, exact or approximate, weighted or unweighted,
     with additional context.
 
-    I inherit point, confidence_interval, parts, kappa_max and
+    I inherit point_estimate, confidence_interval, parts, kappa_max and
     agreement_profile from PointEstimateResult, and balance_profile,
     rater_profile, ci_method, weights_type, weight_matrix and
     random_state from PanelResult.

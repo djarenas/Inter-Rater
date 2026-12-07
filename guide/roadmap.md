@@ -92,7 +92,9 @@ direction, not a schedule.
   linear and quadratic to ordinal, interval and ratio, which also widens
   Krippendorff's alpha to the variants its literature defines. Further
   coefficients follow once that foundation is in place. (Gwet's AC2 arrived
-  in 2.2.0, with the existing weights.)
+  in 2.2.0, with the existing weights. Ordinal alpha in the sense of
+  Hughes (2021), squared rank distance, is quadratic weights already;
+  Krippendorff's frequency-based ordinal distance is still to come.)
 
 - **Subset permutation, properly visualised.** The current plots show subsets
   sorted by value and as a strip. Neither yet shows what the analysis is for:

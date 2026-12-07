@@ -180,6 +180,16 @@ breaking changes; they are listed under "Breaking".
 
 ### Added
 
+- `example_data/Krippendorff2011`: the worked example in Krippendorff
+  (2011), 4 observers by 12 units with 7 missing cells. Alpha reproduces
+  his nominal value (0.743) and, through quadratic weights on the evenly
+  spaced 1-5 scale, his interval value (0.849). His ordinal and ratio
+  distances are not implemented.
+- Krippendorff's alpha says how its interval was drawn: its printed form
+  ends with "subjects resampled, not pairs", and its docstring explains
+  that Krippendorff's own software resamples pairs of ratings, which Zapf
+  et al. (2016) found under-covers, so the intervals differ while the
+  point estimate matches.
 - `CleanerConfig.rare_threshold` (10 by default, at least 1): below it, the
   cleaning report marks a used category rare. It was fixed at 10 in the
   cleaner; a small study may want a lower one and a large study a higher
@@ -235,6 +245,8 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- The coefficient results' docstrings still said they inherit `point`
+  after its rename to `point_estimate`.
 - A number from numpy is accepted wherever a Python number is, in every
   result. A result's `point` and `kappa_max`, `AgreementParts`' observed
   and chance terms, Light's pair ceilings, and an interval's bounds and

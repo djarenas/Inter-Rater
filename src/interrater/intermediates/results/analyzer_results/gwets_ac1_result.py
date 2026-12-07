@@ -34,7 +34,7 @@ class GwetsAC1Result(PointEstimateResult):
     I am Gwet's AC1, with additional context. With weights I am AC2, the
     weighted AC1, and my printed data line says so.
 
-    I inherit point, confidence_interval, parts, kappa_max and
+    I inherit point_estimate, confidence_interval, parts, kappa_max and
     agreement_profile from PointEstimateResult, and balance_profile,
     rater_profile, ci_method, weights_type, weight_matrix and
     random_state from PanelResult.

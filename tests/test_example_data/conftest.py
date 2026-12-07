@@ -49,6 +49,7 @@ SR2_DIR        = EXAMPLE_DATA_DIR / "SR2_JSRC2019"
 SR3_DIR        = EXAMPLE_DATA_DIR / "SR3_JGIM2019"
 SR4_DIR        = EXAMPLE_DATA_DIR / "SR4_FIS_CVD"
 SR5_DIR        = EXAMPLE_DATA_DIR / "SR5_SciRep2020"
+KRIPP2011_DIR  = EXAMPLE_DATA_DIR / "Krippendorff2011"
 
 
 # -- Resample count --------------------------------------------------------- #
@@ -191,6 +192,26 @@ def gwet_ratings():
         GWET_DIR / "gwet_cont3x3_data.csv",
         GWET_DIR / "gwet_cont3x3_semantics.yaml",
         GWET_DIR / "gwet_cont3x3_cleaner_config.yaml",
+    )
+
+
+@pytest.fixture(scope="module")
+def kripp2011_ratings():
+    """Krippendorff (2011)'s worked example, nominal (12 units, 4 observers, K=5)."""
+    return _load_ratings(
+        KRIPP2011_DIR / "krippendorff2011_data.csv",
+        KRIPP2011_DIR / "krippendorff2011_semantics.yaml",
+        KRIPP2011_DIR / "krippendorff2011_cleaner_config.yaml",
+    )
+
+
+@pytest.fixture(scope="module")
+def kripp2011_quadratic_ratings():
+    """The same example under its quadratic semantics file (Krippendorff's interval metric)."""
+    return _load_ratings(
+        KRIPP2011_DIR / "krippendorff2011_data.csv",
+        KRIPP2011_DIR / "krippendorff2011_quadratic_semantics.yaml",
+        KRIPP2011_DIR / "krippendorff2011_cleaner_config.yaml",
     )
 
 

@@ -36,10 +36,10 @@ class CongerKappaResult(IndividualMarginalResult):
     I am Conger's kappa for any number of raters (n >= 2).
 
     My parent is IndividualMarginalResult, the coefficients that keep
-    each rater's own marginals. I inherit point, confidence_interval,
-    parts, kappa_max and agreement_profile from PointEstimateResult, and
-    balance_profile, rater_profile, ci_method, weights_type,
-    weight_matrix and random_state from PanelResult.
+    each rater's own marginals. I inherit point_estimate,
+    confidence_interval, parts, kappa_max and agreement_profile from
+    PointEstimateResult, and balance_profile, rater_profile, ci_method,
+    weights_type, weight_matrix and random_state from PanelResult.
 
     Conger's kappa generalises Cohen's kappa to many raters while
     keeping individual marginals. At exactly two raters I reduce to

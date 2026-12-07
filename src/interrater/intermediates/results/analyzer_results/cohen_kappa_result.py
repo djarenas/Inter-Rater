@@ -31,10 +31,10 @@ class CohenKappaResult(IndividualMarginalResult):
     I am Cohen's kappa, weighted or unweighted, for one pair of raters.
 
     My parent is IndividualMarginalResult, the coefficients that keep
-    each rater's own marginals. I inherit point, confidence_interval,
-    parts, kappa_max and agreement_profile from PointEstimateResult, and
-    balance_profile, rater_profile, ci_method, weights_type,
-    weight_matrix and random_state from PanelResult.
+    each rater's own marginals. I inherit point_estimate,
+    confidence_interval, parts, kappa_max and agreement_profile from
+    PointEstimateResult, and balance_profile, rater_profile, ci_method,
+    weights_type, weight_matrix and random_state from PanelResult.
 
     Weighted and unweighted Cohen's kappa are different statistics with
     different interpretations, so my weights_type travels with me, not
