@@ -194,7 +194,7 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
             null_variance_reference=self._null_variance_reference(),
             # A parametric test draws no permutations
             null_distribution=None,
-            n_permutations=None,
+            n_resamples=None,
             scheme=None,
             random_state=None,
             n_usable=None,

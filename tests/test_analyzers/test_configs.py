@@ -190,7 +190,7 @@ class TestHypothesisTestConfig:
         cfg = HypothesisTestConfig()
         assert cfg.method == "permutation"
         assert cfg.scheme == "within_rater_shuffle"
-        assert cfg.n_permutations == 5000
+        assert cfg.n_resamples == 5000
         assert cfg.alpha == 0.05
         assert cfg.random_state == 42
 
@@ -220,27 +220,27 @@ class TestHypothesisTestConfig:
         with pytest.raises(ValueError, match="removed in 2.1.0"):
             HypothesisTestConfig(scheme="within_subject")
 
-    # Finding 1b: bool-first guards on n_permutations
+    # Finding 1b: bool-first guards on n_resamples
     def test_n_permutations_bool_rejected(self):
         """bool subclasses int; True must be caught before isinstance(int)."""
-        with pytest.raises(TypeError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=True)
+        with pytest.raises(TypeError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=True)
 
     def test_n_permutations_false_rejected(self):
-        with pytest.raises(TypeError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=False)
+        with pytest.raises(TypeError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=False)
 
     def test_n_permutations_string_rejected(self):
-        with pytest.raises(TypeError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations="1000")
+        with pytest.raises(TypeError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples="1000")
 
     def test_n_permutations_zero_rejected(self):
-        with pytest.raises(ValueError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=0)
+        with pytest.raises(ValueError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=0)
 
     def test_n_permutations_negative_rejected(self):
-        with pytest.raises(ValueError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=-1)
+        with pytest.raises(ValueError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=-1)
 
     # Finding 1b: bool-first guards on alpha
     def test_alpha_bool_rejected(self):
@@ -268,7 +268,7 @@ class TestHypothesisTestConfig:
         cfg = HypothesisTestConfig()
         s = cfg.summary()
         assert set(s.keys()) == {
-            "method", "scheme", "alternative", "n_permutations", "alpha",
+            "method", "scheme", "alternative", "n_resamples", "alpha",
             "random_state",
         }
 
@@ -1103,8 +1103,8 @@ class TestUnknownKeysRefused:
             CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_permutation": 100}})
 
     def test_aliases_still_accepted(self):
-        cfg = CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_permutations": 100}})
-        assert cfg.hypothesis_test_config.n_permutations == 100
+        cfg = CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_resamples": 100}})
+        assert cfg.hypothesis_test_config.n_resamples == 100
         perm = PairwisePermutationConfig.build_from_dict({
             "coefficient_to_compute": "cohen_kappa",
             "config_of_coefficient": {},
@@ -1117,3 +1117,27 @@ class TestUnknownKeysRefused:
         path.write_text("n_resample: 2000\n")
         with pytest.raises(ValueError, match=r"\[FleissKappaConfig\] Error: unknown key\(s\) \['n_resample'\]"):
             FleissKappaConfig.build_from_yaml(path)
+
+
+class TestHypothesisTestRenamedKey:
+    """n_permutations was renamed n_resamples; the old key names the new one."""
+
+    def test_old_argument_refused_with_new_name(self):
+        from interrater.analyzers.configs import HypothesisTestConfig
+        with pytest.raises(TypeError, match="n_permutations was renamed n_resamples"):
+            HypothesisTestConfig(n_permutations=5000)
+
+    def test_old_yaml_key_refused_with_new_name(self):
+        from interrater.analyzers.configs import FleissKappaConfig
+        with pytest.raises(TypeError, match="n_permutations was renamed n_resamples"):
+            FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_permutations": 5000}})
+
+    def test_old_key_not_offered_as_valid(self):
+        from interrater.analyzers.configs import FleissKappaConfig
+        with pytest.raises(ValueError) as err:
+            FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_resample": 5000}})
+        assert "n_permutations" not in str(err.value)
+
+    def test_new_key_read(self):
+        from interrater.analyzers.configs import HypothesisTestConfig
+        assert HypothesisTestConfig(n_resamples=4000).n_resamples == 4000

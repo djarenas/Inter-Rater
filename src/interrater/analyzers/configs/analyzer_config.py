@@ -310,8 +310,11 @@ class AnalyzerConfig:
         if "hypothesis_test_config" in data_dict:
             ht_data = data_dict["hypothesis_test_config"]
             if isinstance(ht_data, dict):
+                # n_permutations (renamed) goes to the constructor, which
+                # names the new key; it is not offered as a valid one
                 refuse_unknown_keys(
-                    ht_data, {f.name for f in fields(HypothesisTestConfig)},
+                    {k: v for k, v in ht_data.items() if k != "n_permutations"},
+                    {f.name for f in fields(HypothesisTestConfig)} - {"n_permutations"},
                     "HypothesisTestConfig",
                 )
                 data_dict["hypothesis_test_config"] = (

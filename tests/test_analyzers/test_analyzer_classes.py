@@ -420,7 +420,7 @@ def _ht_analyzer(name: str, request):
     )
 
     parametric = HypothesisTestConfig(method="parametric_null")
-    permutation = HypothesisTestConfig(method="permutation", n_permutations=200)
+    permutation = HypothesisTestConfig(method="permutation", n_resamples=200)
     cases = {
         "fleiss_parametric":    (FleissKappaAnalyzer, FleissKappaConfig, parametric, "fleiss_1971_ratings"),
         "scott_parametric":     (ScottsAnalyzer, ScottsConfig, parametric, "two_rater_ratings"),
@@ -491,7 +491,7 @@ class TestHypothesisTestUndefinedCoefficient:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method="permutation", n_permutations=20)
+        ht = HypothesisTestConfig(method="permutation", n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         a = getattr(A, f"{name}Analyzer")(_all_same_ratings(n_raters), config)
         with pytest.raises(ValueError, match="undefined"):
@@ -503,7 +503,7 @@ class TestHypothesisTestUndefinedCoefficient:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method="permutation", n_permutations=20)
+        ht = HypothesisTestConfig(method="permutation", n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(_all_same_ratings(3), config).hypothesis_test()
         assert result.point_estimate == 1.0
@@ -788,7 +788,7 @@ class TestPValueAgreesAcrossCoefficients:
             category_index=rng.integers(0, 3, (30, 3)).astype(np.int8),
             semantics=RatingsSemantics(raters=3, categories=cats),
         )
-        ht = HypothesisTestConfig(n_permutations=200, alternative="two-sided")
+        ht = HypothesisTestConfig(n_resamples=200, alternative="two-sided")
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(ratings, config).hypothesis_test()
         assert result.alternative == "two-sided"
@@ -805,7 +805,7 @@ class TestPValueAgreesAcrossCoefficients:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(n_permutations=20)
+        ht = HypothesisTestConfig(n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(_make_ratings(3), config).hypothesis_test()
         assert result.coefficient_name == key
@@ -819,7 +819,7 @@ class TestPValueAgreesAcrossCoefficients:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method=method, n_permutations=20)
+        ht = HypothesisTestConfig(method=method, n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # parametric_null warns; not the subject
@@ -1653,7 +1653,7 @@ class TestPermutationTestRecordsHowItRan:
 
         analyzer_cls, config_cls = _analyzer_and_config(name)
         ht = HypothesisTestConfig(
-            method="permutation", scheme=scheme, n_permutations=20, random_state=7,
+            method="permutation", scheme=scheme, n_resamples=20, random_state=7,
         )
         result = analyzer_cls(
             _three_cat_ratings(n_raters), config_cls(hypothesis_test_config=ht),
@@ -1670,10 +1670,10 @@ class TestPermutationTestRecordsHowItRan:
         analyzer_cls, config_cls = _analyzer_and_config("FleissKappa")
         ratings = _three_cat_ratings(3)
         first = analyzer_cls(ratings, config_cls(hypothesis_test_config=HypothesisTestConfig(
-            method="permutation", scheme="pool_and_redistribute", n_permutations=30, random_state=3,
+            method="permutation", scheme="pool_and_redistribute", n_resamples=30, random_state=3,
         ))).hypothesis_test()
         again = analyzer_cls(ratings, config_cls(hypothesis_test_config=HypothesisTestConfig(
-            method=first.method, scheme=first.scheme, n_permutations=first.n_permutations,
+            method=first.method, scheme=first.scheme, n_resamples=first.n_resamples,
             random_state=first.random_state, alternative=first.alternative,
         ))).hypothesis_test()
         np.testing.assert_array_equal(first.null_distribution, again.null_distribution)

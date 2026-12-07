@@ -48,7 +48,7 @@ def _ratings(agreement: float) -> Ratings:
 
 def _test(ratings, alternative="two-sided", analyzer=FleissKappaAnalyzer,
           config=FleissKappaConfig):
-    ht = HypothesisTestConfig(n_permutations=500, alternative=alternative)
+    ht = HypothesisTestConfig(n_resamples=500, alternative=alternative)
     return analyzer(ratings, config(hypothesis_test_config=ht)).hypothesis_test()
 
 
@@ -108,7 +108,7 @@ def test_cap_at_one_is_stated():
         point_estimate=0.0, method="permutation", alternative="two-sided",
         p_value=1.0, alpha=0.05, reject_null=False,
         z_statistic=None, null_variance=None, null_variance_reference=None,
-        null_distribution=null, n_permutations=9,
+        null_distribution=null, n_resamples=9,
         scheme="within_rater_shuffle", random_state=42,
         n_usable=9, n_at_or_above=7, n_at_or_below=7,
     )
@@ -134,7 +134,7 @@ def test_caption_counts_usable_shuffles():
         point_estimate=0.1, method="permutation", alternative="two-sided",
         p_value=1.0, alpha=0.05, reject_null=False,
         z_statistic=None, null_variance=None, null_variance_reference=None,
-        null_distribution=null, n_permutations=10,
+        null_distribution=null, n_resamples=10,
         scheme="within_rater_shuffle", random_state=42,
         n_usable=8, n_at_or_above=6, n_at_or_below=5,
     )

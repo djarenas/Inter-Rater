@@ -1084,7 +1084,7 @@ def _permutation_test(**overrides) -> HypothesisTestResult:
         null_distribution=np.array(
             [-0.3, -0.2, -0.1, 0.0, 0.05, 0.1, 0.15, 0.25, 0.3, np.nan]
         ),
-        n_permutations=10, scheme="within_rater_shuffle", random_state=42,
+        n_resamples=10, scheme="within_rater_shuffle", random_state=42,
         n_usable=9, n_at_or_above=2, n_at_or_below=7,
     )
     kwargs.update(overrides)
@@ -1098,7 +1098,7 @@ def _parametric_test(**overrides) -> HypothesisTestResult:
         point_estimate=0.65, method="parametric_null", alternative="two-sided",
         p_value=0.0006, alpha=0.05, reject_null=True,
         z_statistic=3.42, null_variance=0.036, null_variance_reference=_NULL_REFERENCE,
-        null_distribution=None, n_permutations=None, scheme=None, random_state=None,
+        null_distribution=None, n_resamples=None, scheme=None, random_state=None,
         n_usable=None, n_at_or_above=None, n_at_or_below=None,
     )
     kwargs.update(overrides)
@@ -1107,7 +1107,7 @@ def _parametric_test(**overrides) -> HypothesisTestResult:
 
 _PARAMETRIC_ONLY = ("z_statistic", "null_variance", "null_variance_reference")
 _PERMUTATION_ONLY = (
-    "null_distribution", "n_permutations", "scheme", "random_state",
+    "null_distribution", "n_resamples", "scheme", "random_state",
     "n_usable", "n_at_or_above", "n_at_or_below",
 )
 
@@ -1122,7 +1122,7 @@ class TestHypothesisTestResultConstruction:
 
     def test_permutation(self):
         r = _permutation_test()
-        assert (r.method, r.n_permutations, r.n_usable) == ("permutation", 10, 9)
+        assert (r.method, r.n_resamples, r.n_usable) == ("permutation", 10, 9)
         assert all(getattr(r, name) is None for name in _PARAMETRIC_ONLY)
 
     def test_is_frozen(self):
@@ -1263,7 +1263,7 @@ class TestHypothesisTestResultValidation:
             _permutation_test(**{name: value})
 
     @pytest.mark.parametrize("name, value", [
-        ("scheme", "within_rater_shuffle"), ("random_state", 42), ("n_permutations", 10),
+        ("scheme", "within_rater_shuffle"), ("random_state", 42), ("n_resamples", 10),
     ])
     def test_parametric_refuses_permutation_fields(self, name, value):
         with pytest.raises(ValueError, match=f"{name} must be None for method='parametric_null'"):
@@ -1289,8 +1289,8 @@ class TestHypothesisTestResultValidation:
 
     @pytest.mark.parametrize("value", [10.0, True])
     def test_n_permutations_not_int(self, value):
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            _permutation_test(n_permutations=value)
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            _permutation_test(n_resamples=value)
 
     @pytest.mark.parametrize("name", ["p_value", "alpha", "point_estimate", "z_statistic", "null_variance"])
     def test_bool_refused_as_number(self, name):
@@ -1299,8 +1299,8 @@ class TestHypothesisTestResultValidation:
             _parametric_test(**{name: True})
 
     def test_n_permutations_zero(self):
-        with pytest.raises(ValueError, match="n_permutations must be >= 1"):
-            _permutation_test(n_permutations=0)
+        with pytest.raises(ValueError, match="n_resamples must be >= 1"):
+            _permutation_test(n_resamples=0)
 
     # --- Error prefix ------------------------------------------------------- #
 
@@ -1368,7 +1368,7 @@ class TestHypothesisTestResultStr:
     def test_all_permutations_usable(self):
         """No undefined permutation: just the count."""
         r = _permutation_test(
-            null_distribution=np.zeros(9), n_permutations=9, alternative="greater", p_value=0.3,
+            null_distribution=np.zeros(9), n_resamples=9, alternative="greater", p_value=0.3,
         )
         assert "(method: permutation, 9 permutations, within_rater_shuffle, seed 42)" in str(r)
 
@@ -1389,7 +1389,7 @@ class TestHypothesisTestResultSummary:
         "coefficient_name", "weights_type", "weight_matrix", "point_estimate", "method",
         "alternative", "p_value", "alpha", "reject_null",
         "z_statistic", "null_variance", "null_variance_reference",
-        "n_permutations", "scheme", "random_state",
+        "n_resamples", "scheme", "random_state",
         "n_usable", "n_at_or_above", "n_at_or_below",
     }
 
@@ -1405,7 +1405,7 @@ class TestHypothesisTestResultSummary:
 
     def test_permutation_values(self):
         d = _permutation_test().summary()
-        assert (d["n_permutations"], d["scheme"], d["random_state"]) == (10, "within_rater_shuffle", 42)
+        assert (d["n_resamples"], d["scheme"], d["random_state"]) == (10, "within_rater_shuffle", 42)
         assert (d["n_usable"], d["n_at_or_above"], d["n_at_or_below"]) == (9, 2, 7)
         assert all(d[name] is None for name in _PARAMETRIC_ONLY)
 
@@ -1435,7 +1435,7 @@ class TestHypothesisTestResultCounts:
             _permutation_test(p_value=0.3)
 
     @pytest.mark.parametrize("overrides, match", [
-        (dict(n_usable=11), "cannot exceed n_permutations"),
+        (dict(n_usable=11), "cannot exceed n_resamples"),
         (dict(n_usable=0), "n_usable must be >= 1"),
         (dict(n_at_or_above=10), r"n_at_or_above must be in \[0"),
         (dict(n_at_or_below=-1), r"n_at_or_below must be in \[0"),

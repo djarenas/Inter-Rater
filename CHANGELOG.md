@@ -10,6 +10,13 @@ breaking changes; they are listed under "Breaking".
 
 ### Breaking
 
+- `n_permutations` is renamed `n_resamples`: in `HypothesisTestConfig`
+  (and so under `hypothesis_test:` in an analyzer YAML), on
+  `HypothesisTestResult` and in its `summary()`, and as the argument of the
+  permutation resampling functions. Every draw count in the package now has
+  one name, as in scipy; the bootstrap's and the permutation test's are set
+  separately. The old key is refused with the new name. Printed results are
+  unchanged ("5000 permutations").
 - `point` is renamed `point_estimate` everywhere: the attribute on every
   coefficient's result, `HypothesisTestResult` and `BCABootstrapCIResult`;
   the key in their `summary()`; and `bca_ci`'s argument. A permutation

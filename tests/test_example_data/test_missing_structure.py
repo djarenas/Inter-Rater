@@ -59,7 +59,7 @@ class TestShufflesKeepTheDesign:
         k = int(sr1_main_codes.max()) + 1
         expected = _per_rater_counts(sr1_main_codes, k)
         moved = False
-        for draw in within_rater_shuffle(sr1_main_codes, n_permutations=N_DRAWS):
+        for draw in within_rater_shuffle(sr1_main_codes, n_resamples=N_DRAWS):
             np.testing.assert_array_equal(draw < 0, empty)
             for got, want in zip(_per_rater_counts(draw, k), expected):
                 np.testing.assert_array_equal(got, want)
@@ -71,7 +71,7 @@ class TestShufflesKeepTheDesign:
         empty = sr1_main_codes < 0
         expected = np.sort(sr1_main_codes, axis=1)
         moved = False
-        for draw in within_subject_shuffle(sr1_main_codes, n_permutations=N_DRAWS):
+        for draw in within_subject_shuffle(sr1_main_codes, n_resamples=N_DRAWS):
             np.testing.assert_array_equal(draw < 0, empty)
             np.testing.assert_array_equal(np.sort(draw, axis=1), expected)
             moved |= not np.array_equal(draw, sr1_main_codes)
@@ -83,7 +83,7 @@ class TestShufflesKeepTheDesign:
         k = int(sr1_main_codes.max()) + 1
         expected = np.bincount(sr1_main_codes[~empty], minlength=k)
         moved = False
-        for draw in pool_and_redistribute(sr1_main_codes, n_permutations=N_DRAWS):
+        for draw in pool_and_redistribute(sr1_main_codes, n_resamples=N_DRAWS):
             np.testing.assert_array_equal(draw < 0, empty)
             np.testing.assert_array_equal(np.bincount(draw[~empty], minlength=k), expected)
             moved |= not np.array_equal(draw, sr1_main_codes)

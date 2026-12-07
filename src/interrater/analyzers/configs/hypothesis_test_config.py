@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 _ERROR_PREFIX = "[HypothesisTestConfig] Error"
 
@@ -55,23 +55,38 @@ class HypothesisTestConfig:
         The permutation scheme (only used when method="permutation").
     alternative : str
         "two-sided", "greater" or "less".
-    n_permutations : int
+    n_resamples : int
         Number of permutations to generate (only used when method="permutation").
+        The same name as the analyzer config's bootstrap draw count; the two
+        are set separately.
     alpha : float
         The significance level for the test.
     random_state : int
         Random seed for reproducibility of permutation tests.
+    n_permutations : None
+        Renamed n_resamples in 2.2.0. Kept as a field only so that a call or a
+        config that still sets it is told the new name, instead of failing on
+        an unknown argument. Any value is refused.
     """
 
     method: str = "permutation"
     scheme: str = "within_rater_shuffle"
     alternative: str = "greater"
-    n_permutations: int = 5000
+    n_resamples: int = 5000
     alpha: float = 0.05
     random_state: int = 42
 
+    # Renamed n_resamples in 2.2.0; any value is refused with the new name
+    n_permutations: None = field(default=None, repr=False, compare=False)
+
     def __post_init__(self) -> None:
         """Validate hypothesis test configuration."""
+        if self.n_permutations is not None:
+            raise TypeError(
+                f"{_ERROR_PREFIX}: n_permutations was renamed n_resamples in "
+                f"2.2.0, the name every draw count in the package uses. Write "
+                f"n_resamples: {self.n_permutations} under hypothesis_test."
+            )
         for name in ("method", "scheme", "alternative"):
             if not isinstance(getattr(self, name), str):
                 raise TypeError(
@@ -107,7 +122,7 @@ class HypothesisTestConfig:
 
         # bool is a subclass of int (PEP 285, Python 2.3), so True would pass
         # as 1. Refuse it explicitly.
-        for name in ("n_permutations", "random_state", "alpha"):
+        for name in ("n_resamples", "random_state", "alpha"):
             if isinstance(getattr(self, name), bool):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: {name} cannot be bool, "
@@ -115,15 +130,15 @@ class HypothesisTestConfig:
                 )
 
         # Validate number of permutations
-        if not isinstance(self.n_permutations, int):
+        if not isinstance(self.n_resamples, int):
             raise TypeError(
-                f"{_ERROR_PREFIX}: n_permutations must be int, "
-                f"got {type(self.n_permutations).__name__}"
+                f"{_ERROR_PREFIX}: n_resamples must be int, "
+                f"got {type(self.n_resamples).__name__}"
             )
-        if self.n_permutations < 1:
+        if self.n_resamples < 1:
             raise ValueError(
-                f"{_ERROR_PREFIX}: n_permutations must be >= 1, "
-                f"got {self.n_permutations}"
+                f"{_ERROR_PREFIX}: n_resamples must be >= 1, "
+                f"got {self.n_resamples}"
             )
 
         # Validate alpha
@@ -153,7 +168,7 @@ class HypothesisTestConfig:
             "method": self.method,
             "scheme": self.scheme,
             "alternative": self.alternative,
-            "n_permutations": self.n_permutations,
+            "n_resamples": self.n_resamples,
             "alpha": self.alpha,
             "random_state": self.random_state,
         }

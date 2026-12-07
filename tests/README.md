@@ -1,11 +1,11 @@
 # Tests
 
-2497 tests across nine packages and three top-level files, run with `pytest tests/`.
+2501 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2008 functions expand to 2497 collected tests.
+each run separately; right now 2012 functions expand to 2501 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -130,7 +130,7 @@ during cleaning and analysis.
 | conftest.py | Shared fixtures: DropPass instances, MatchingReport instances | -- |
 
 
-## test_analyzers/ (875 tests)
+## test_analyzers/ (879 tests)
 
 Tests for the analyzer layer: the classes that wire agreement functions,
 CI methods, bootstrap loops, and hypothesis tests into a single `estimate()`
@@ -150,7 +150,7 @@ call. Built bottom-up along the inheritance tree:
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_configs.py | AnalyzerConfig (defaults, custom, CI methods, random_state (None refused), frozen, validation, error prefix, summary, build_from_dict), HypothesisTestConfig (defaults, custom, methods/schemes, frozen, validation, error prefix), GroupCoefficientConfig (defaults, type guards, error prefix), FleissKappaConfig / ScottsConfig / GwetAC1Config / BrennanPredigerConfig / KrippendorffAlphaConfig (defaults, parametric_null accepted or rejected per coefficient, parametric_null warning, error prefix), IndividualMarginalConfig (defaults, validation, error prefix), CohenKappaConfig / CongerKappaConfig / LightKappaConfig (defaults, parametric_null, auto-correction, error prefix), PermutationBootstrapMeanConfig (methods, validation, error prefix), PermutationConfig / PairwisePermutationConfig / SubsetPermutationConfig (construction, validation, build_from_dict, cross-validation, error prefix) | 201 |
+| test_configs.py | AnalyzerConfig (defaults, custom, CI methods, random_state (None refused), frozen, validation, error prefix, summary, build_from_dict), HypothesisTestConfig (defaults, custom, methods/schemes, frozen, validation, error prefix), GroupCoefficientConfig (defaults, type guards, error prefix), FleissKappaConfig / ScottsConfig / GwetAC1Config / BrennanPredigerConfig / KrippendorffAlphaConfig (defaults, parametric_null accepted or rejected per coefficient, parametric_null warning, error prefix), IndividualMarginalConfig (defaults, validation, error prefix), CohenKappaConfig / CongerKappaConfig / LightKappaConfig (defaults, parametric_null, auto-correction, error prefix), PermutationBootstrapMeanConfig (methods, validation, error prefix), PermutationConfig / PairwisePermutationConfig / SubsetPermutationConfig (construction, validation, build_from_dict, cross-validation, error prefix), HypothesisTestConfig's renamed n_permutations key (refused with the new name, not offered as valid) | 205 |
 | test_agreement_functions.py | Fleiss' kappa (observed agreement, category proportions, chance, kappa value, unweighted/linear/quadratic weights, NijMatrix/EstimatorInput paths), Krippendorff's alpha, Cohen's kappa, Brennan-Prediger, Scott's pi, Gwet's AC1, Conger's kappa, Light's kappa (point estimates against hand-computed expected values from Fleiss 1971, Light 1971 Figure 6 and 2-rater datasets) | 127 |
 | test_analyzer_classes.py | Error prefixes (all 8 leaf analyzers), permutation tests record scheme and seed (all 8), parametric results name their variance, Scott refuses an injected third rater, class hierarchy (parent class and `_ACCEPTS_WEIGHTS`), config type validation (wrong config rejected for each analyzer), no counts constructor on any analyzer, rater constraints (2-rater enforcement for Scott's/Cohen), hypothesis test guards, smoke estimates (point estimate + CI for all 8), balance profile propagation, CI method in result, seed in result and printout, ParametricCIResult disclosure (config warning, construction warning, validation-before-warning, bootstrap path stays silent) and its method fields (CIResult's method checks) | 243 |
 | test_ci_methods.py | Error prefixes, percentile_ci (normal, edge alpha, sorted, empty, scalar), compute_acceleration (formula, sign, degenerate input, noise gate), bca_ci (normal, edge cases, jackknife required, fallback to percentile and its disclosure), the bootstrap intervals check themselves (counts, percentile and BCa bounds, z0, acceleration, empty, abstract parent), TestEfronLawSchool (reproduces the published acceleration, z0, and central 90% interval from Efron & Tibshirani 1986 Example 3), cross-method consistency | 68 |

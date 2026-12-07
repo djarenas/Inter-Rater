@@ -217,16 +217,16 @@ class TestWithinRaterShuffleValidation:
 
     def test_category_index_not_ndarray(self):
         with pytest.raises(TypeError, match="category_index must be np.ndarray"):
-            list(within_rater_shuffle([[0, 1]], n_permutations=1))
+            list(within_rater_shuffle([[0, 1]], n_resamples=1))
 
     def test_n_permutations_not_int(self, ratings_3x2):
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            list(within_rater_shuffle(ratings_3x2, n_permutations=5.0))
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(within_rater_shuffle(ratings_3x2, n_resamples=5.0))
 
     def test_n_permutations_bool_refused(self, ratings_3x2):
         """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            list(within_rater_shuffle(ratings_3x2, n_permutations=True))
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(within_rater_shuffle(ratings_3x2, n_resamples=True))
 
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, ratings_3x2, seed):
@@ -236,27 +236,27 @@ class TestWithinRaterShuffleValidation:
 
     def test_category_index_not_2d(self):
         with pytest.raises(ValueError, match="category_index must be 2D"):
-            list(within_rater_shuffle(np.array([0, 1, 2]), n_permutations=1))
+            list(within_rater_shuffle(np.array([0, 1, 2]), n_resamples=1))
 
     def test_n_permutations_zero(self, ratings_3x2):
-        with pytest.raises(ValueError, match="n_permutations must be >= 1"):
-            list(within_rater_shuffle(ratings_3x2, n_permutations=0))
+        with pytest.raises(ValueError, match="n_resamples must be >= 1"):
+            list(within_rater_shuffle(ratings_3x2, n_resamples=0))
 
 
 class TestWithinRaterShuffleBehavior:
     """Functional tests for within_rater_shuffle."""
 
     def test_yields_correct_count(self, ratings_3x2):
-        draws = list(within_rater_shuffle(ratings_3x2, n_permutations=7))
+        draws = list(within_rater_shuffle(ratings_3x2, n_resamples=7))
         assert len(draws) == 7
 
     def test_each_draw_has_correct_shape(self, ratings_3x2):
-        for draw in within_rater_shuffle(ratings_3x2, n_permutations=5):
+        for draw in within_rater_shuffle(ratings_3x2, n_resamples=5):
             assert draw.shape == (3, 2)
 
     def test_preserves_per_column_values(self, ratings_4x3):
         """Each column must contain the same multiset of values."""
-        for draw in within_rater_shuffle(ratings_4x3, n_permutations=10):
+        for draw in within_rater_shuffle(ratings_4x3, n_resamples=10):
             for col in range(ratings_4x3.shape[1]):
                 np.testing.assert_array_equal(
                     np.sort(draw[:, col]),
@@ -271,7 +271,7 @@ class TestWithinRaterShuffleBehavior:
         function that returned its input unchanged would fail here.
         """
         moved = False
-        for draw in within_rater_shuffle(ratings_with_missing, n_permutations=50):
+        for draw in within_rater_shuffle(ratings_with_missing, n_resamples=50):
             for col in range(ratings_with_missing.shape[1]):
                 given = ratings_with_missing[:, col]
                 np.testing.assert_array_equal(
@@ -287,21 +287,21 @@ class TestWithinRaterShuffleBehavior:
         each column, so -1 cells keep their positions."""
         missing_mask = ratings_with_missing < 0
         for draw in within_rater_shuffle(
-            ratings_with_missing, n_permutations=10
+            ratings_with_missing, n_resamples=10
         ):
             draw_missing = draw < 0
             np.testing.assert_array_equal(draw_missing, missing_mask)
 
     def test_reproducibility_same_seed(self, ratings_3x2):
-        draws_a = list(within_rater_shuffle(ratings_3x2, n_permutations=5, random_state=42))
-        draws_b = list(within_rater_shuffle(ratings_3x2, n_permutations=5, random_state=42))
+        draws_a = list(within_rater_shuffle(ratings_3x2, n_resamples=5, random_state=42))
+        draws_b = list(within_rater_shuffle(ratings_3x2, n_resamples=5, random_state=42))
         for a, b in zip(draws_a, draws_b):
             np.testing.assert_array_equal(a, b)
 
     def test_default_random_state_is_42(self, ratings_3x2):
-        draws_default = list(within_rater_shuffle(ratings_3x2, n_permutations=5))
+        draws_default = list(within_rater_shuffle(ratings_3x2, n_resamples=5))
         draws_42 = list(within_rater_shuffle(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         for a, b in zip(draws_default, draws_42):
             np.testing.assert_array_equal(a, b)
@@ -319,16 +319,16 @@ class TestWithinSubjectShuffleValidation:
 
     def test_category_index_not_ndarray(self):
         with pytest.raises(TypeError, match="category_index must be np.ndarray"):
-            list(within_subject_shuffle([[0, 1]], n_permutations=1))
+            list(within_subject_shuffle([[0, 1]], n_resamples=1))
 
     def test_n_permutations_not_int(self, ratings_3x2):
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            list(within_subject_shuffle(ratings_3x2, n_permutations=5.0))
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(within_subject_shuffle(ratings_3x2, n_resamples=5.0))
 
     def test_n_permutations_bool_refused(self, ratings_3x2):
         """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            list(within_subject_shuffle(ratings_3x2, n_permutations=True))
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(within_subject_shuffle(ratings_3x2, n_resamples=True))
 
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, ratings_3x2, seed):
@@ -338,27 +338,27 @@ class TestWithinSubjectShuffleValidation:
 
     def test_category_index_not_2d(self):
         with pytest.raises(ValueError, match="category_index must be 2D"):
-            list(within_subject_shuffle(np.array([0, 1, 2]), n_permutations=1))
+            list(within_subject_shuffle(np.array([0, 1, 2]), n_resamples=1))
 
     def test_n_permutations_zero(self, ratings_3x2):
-        with pytest.raises(ValueError, match="n_permutations must be >= 1"):
-            list(within_subject_shuffle(ratings_3x2, n_permutations=0))
+        with pytest.raises(ValueError, match="n_resamples must be >= 1"):
+            list(within_subject_shuffle(ratings_3x2, n_resamples=0))
 
 
 class TestWithinSubjectShuffleBehavior:
     """Functional tests for within_subject_shuffle."""
 
     def test_yields_correct_count(self, ratings_3x2):
-        draws = list(within_subject_shuffle(ratings_3x2, n_permutations=7))
+        draws = list(within_subject_shuffle(ratings_3x2, n_resamples=7))
         assert len(draws) == 7
 
     def test_each_draw_has_correct_shape(self, ratings_3x2):
-        for draw in within_subject_shuffle(ratings_3x2, n_permutations=5):
+        for draw in within_subject_shuffle(ratings_3x2, n_resamples=5):
             assert draw.shape == (3, 2)
 
     def test_preserves_per_row_values(self, ratings_4x3):
         """Each row must contain the same multiset of values."""
-        for draw in within_subject_shuffle(ratings_4x3, n_permutations=10):
+        for draw in within_subject_shuffle(ratings_4x3, n_resamples=10):
             for row in range(ratings_4x3.shape[0]):
                 np.testing.assert_array_equal(
                     np.sort(draw[row, :]),
@@ -373,7 +373,7 @@ class TestWithinSubjectShuffleBehavior:
         do move: a function that returned its input unchanged would fail here.
         """
         moved = False
-        for draw in within_subject_shuffle(ratings_with_missing, n_permutations=50):
+        for draw in within_subject_shuffle(ratings_with_missing, n_resamples=50):
             for row in range(ratings_with_missing.shape[0]):
                 given = ratings_with_missing[row, :]
                 np.testing.assert_array_equal(
@@ -387,27 +387,27 @@ class TestWithinSubjectShuffleBehavior:
         """Missing values (-1) should stay in their positions."""
         missing_mask = ratings_with_missing < 0
         for draw in within_subject_shuffle(
-            ratings_with_missing, n_permutations=10
+            ratings_with_missing, n_resamples=10
         ):
             draw_missing = draw < 0
             np.testing.assert_array_equal(draw_missing, missing_mask)
 
     def test_reproducibility_same_seed(self, ratings_3x2):
         draws_a = list(within_subject_shuffle(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         draws_b = list(within_subject_shuffle(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         for a, b in zip(draws_a, draws_b):
             np.testing.assert_array_equal(a, b)
 
     def test_default_random_state_is_42(self, ratings_3x2):
         draws_default = list(within_subject_shuffle(
-            ratings_3x2, n_permutations=5
+            ratings_3x2, n_resamples=5
         ))
         draws_42 = list(within_subject_shuffle(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         for a, b in zip(draws_default, draws_42):
             np.testing.assert_array_equal(a, b)
@@ -425,16 +425,16 @@ class TestPoolAndRedistributeValidation:
 
     def test_category_index_not_ndarray(self):
         with pytest.raises(TypeError, match="category_index must be np.ndarray"):
-            list(pool_and_redistribute([[0, 1]], n_permutations=1))
+            list(pool_and_redistribute([[0, 1]], n_resamples=1))
 
     def test_n_permutations_not_int(self, ratings_3x2):
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            list(pool_and_redistribute(ratings_3x2, n_permutations=5.0))
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(pool_and_redistribute(ratings_3x2, n_resamples=5.0))
 
     def test_n_permutations_bool_refused(self, ratings_3x2):
         """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            list(pool_and_redistribute(ratings_3x2, n_permutations=True))
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            list(pool_and_redistribute(ratings_3x2, n_resamples=True))
 
     @pytest.mark.parametrize("seed", ["bad", None, True])
     def test_random_state_not_int(self, ratings_3x2, seed):
@@ -444,28 +444,28 @@ class TestPoolAndRedistributeValidation:
 
     def test_category_index_not_2d(self):
         with pytest.raises(ValueError, match="category_index must be 2D"):
-            list(pool_and_redistribute(np.array([0, 1, 2]), n_permutations=1))
+            list(pool_and_redistribute(np.array([0, 1, 2]), n_resamples=1))
 
     def test_n_permutations_zero(self, ratings_3x2):
-        with pytest.raises(ValueError, match="n_permutations must be >= 1"):
-            list(pool_and_redistribute(ratings_3x2, n_permutations=0))
+        with pytest.raises(ValueError, match="n_resamples must be >= 1"):
+            list(pool_and_redistribute(ratings_3x2, n_resamples=0))
 
 
 class TestPoolAndRedistributeBehavior:
     """Functional tests for pool_and_redistribute."""
 
     def test_yields_correct_count(self, ratings_3x2):
-        draws = list(pool_and_redistribute(ratings_3x2, n_permutations=7))
+        draws = list(pool_and_redistribute(ratings_3x2, n_resamples=7))
         assert len(draws) == 7
 
     def test_each_draw_has_correct_shape(self, ratings_3x2):
-        for draw in pool_and_redistribute(ratings_3x2, n_permutations=5):
+        for draw in pool_and_redistribute(ratings_3x2, n_resamples=5):
             assert draw.shape == (3, 2)
 
     def test_preserves_global_value_counts(self, ratings_4x3):
         """The multiset of all non-missing values must be preserved."""
         original_vals = np.sort(ratings_4x3[ratings_4x3 >= 0])
-        for draw in pool_and_redistribute(ratings_4x3, n_permutations=10):
+        for draw in pool_and_redistribute(ratings_4x3, n_resamples=10):
             draw_vals = np.sort(draw[draw >= 0])
             np.testing.assert_array_equal(draw_vals, original_vals)
 
@@ -473,7 +473,7 @@ class TestPoolAndRedistributeBehavior:
         """Missing values (-1) should stay in their positions."""
         missing_mask = ratings_with_missing < 0
         for draw in pool_and_redistribute(
-            ratings_with_missing, n_permutations=10
+            ratings_with_missing, n_resamples=10
         ):
             draw_missing = draw < 0
             np.testing.assert_array_equal(draw_missing, missing_mask)
@@ -485,27 +485,27 @@ class TestPoolAndRedistributeBehavior:
         valid_mask = ratings_with_missing >= 0
         original_vals = np.sort(ratings_with_missing[valid_mask])
         for draw in pool_and_redistribute(
-            ratings_with_missing, n_permutations=10
+            ratings_with_missing, n_resamples=10
         ):
             draw_vals = np.sort(draw[valid_mask])
             np.testing.assert_array_equal(draw_vals, original_vals)
 
     def test_reproducibility_same_seed(self, ratings_3x2):
         draws_a = list(pool_and_redistribute(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         draws_b = list(pool_and_redistribute(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         for a, b in zip(draws_a, draws_b):
             np.testing.assert_array_equal(a, b)
 
     def test_default_random_state_is_42(self, ratings_3x2):
         draws_default = list(pool_and_redistribute(
-            ratings_3x2, n_permutations=5
+            ratings_3x2, n_resamples=5
         ))
         draws_42 = list(pool_and_redistribute(
-            ratings_3x2, n_permutations=5, random_state=42
+            ratings_3x2, n_resamples=5, random_state=42
         ))
         for a, b in zip(draws_default, draws_42):
             np.testing.assert_array_equal(a, b)

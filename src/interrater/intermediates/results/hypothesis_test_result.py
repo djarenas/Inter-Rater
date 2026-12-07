@@ -13,7 +13,7 @@ _ERROR_PREFIX = "[HypothesisTestResult] Error"
 # The fields only one method fills; the other method must leave them None
 _PARAMETRIC_FIELDS = ("z_statistic", "null_variance", "null_variance_reference")
 _PERMUTATION_FIELDS = (
-    "null_distribution", "n_permutations", "scheme", "random_state",
+    "null_distribution", "n_resamples", "scheme", "random_state",
     "n_usable", "n_at_or_above", "n_at_or_below",
 )
 
@@ -73,12 +73,12 @@ class HypothesisTestResult:
         Landis (1979), Eq. 12" (parametric_null only).
     null_distribution : np.ndarray | None
         The permutation distribution (permutation only, None for parametric).
-    n_permutations : int | None
+    n_resamples : int | None
         Number of permutations performed (permutation only). Must be >= 1.
     n_usable : int | None
         Permutations whose coefficient was defined (permutation only).
         Draws that came out NaN are skipped, and this says how many were
-        left. At most n_permutations.
+        left. At most n_resamples.
     n_at_or_above : int | None
         Usable permutations at or above the observed point (permutation
         only).
@@ -128,7 +128,7 @@ class HypothesisTestResult:
     # give many True/False values, not one, and thousands of permutations
     # would flood the print.
     null_distribution: np.ndarray | None = field(compare=False, repr=False)
-    n_permutations: int | None
+    n_resamples: int | None
     scheme: str | None
     random_state: int | None
     n_usable: int | None
@@ -314,19 +314,19 @@ class HypothesisTestResult:
                     f"{_ERROR_PREFIX}: null_distribution must be np.ndarray, "
                     f"got {type(self.null_distribution).__name__}"
                 )
-        if self.n_permutations is not None:
+        if self.n_resamples is not None:
             # bool is a subclass of int in Python (PEP 285), so True would pass as 1
-            if isinstance(self.n_permutations, bool) or not isinstance(
-                self.n_permutations, (int, np.integer)
+            if isinstance(self.n_resamples, bool) or not isinstance(
+                self.n_resamples, (int, np.integer)
             ):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}: n_permutations must be int, "
-                    f"got {type(self.n_permutations).__name__}"
+                    f"{_ERROR_PREFIX}: n_resamples must be int, "
+                    f"got {type(self.n_resamples).__name__}"
                 )
-            if self.n_permutations < 1:
+            if self.n_resamples < 1:
                 raise ValueError(
-                    f"{_ERROR_PREFIX}: n_permutations must be >= 1, "
-                    f"got {self.n_permutations}"
+                    f"{_ERROR_PREFIX}: n_resamples must be >= 1, "
+                    f"got {self.n_resamples}"
                 )
 
         if self.method == "permutation":
@@ -367,10 +367,10 @@ class HypothesisTestResult:
             raise ValueError(
                 f"{_ERROR_PREFIX}: n_usable must be >= 1, got {self.n_usable}"
             )
-        if self.n_usable > self.n_permutations:
+        if self.n_usable > self.n_resamples:
             raise ValueError(
                 f"{_ERROR_PREFIX}: n_usable ({self.n_usable}) cannot exceed "
-                f"n_permutations ({self.n_permutations})"
+                f"n_resamples ({self.n_resamples})"
             )
         for name in ("n_at_or_above", "n_at_or_below"):
             if not 0 <= counts[name] <= self.n_usable:
@@ -493,10 +493,10 @@ class HypothesisTestResult:
                 f"{decision} at α = {self.alpha}"
             )
 
-        if self.n_usable < self.n_permutations:
-            draws = f"{self.n_usable} of {self.n_permutations} permutations usable"
+        if self.n_usable < self.n_resamples:
+            draws = f"{self.n_usable} of {self.n_resamples} permutations usable"
         else:
-            draws = f"{self.n_permutations} permutations"
+            draws = f"{self.n_resamples} permutations"
         note = (
             ". Two-sided p is twice the smaller one-sided p (Fisher's "
             "rule; Kulinskaya 2008)"
@@ -538,7 +538,7 @@ class HypothesisTestResult:
             "z_statistic": as_float(self.z_statistic),
             "null_variance": as_float(self.null_variance),
             "null_variance_reference": self.null_variance_reference,
-            "n_permutations": as_int(self.n_permutations),
+            "n_resamples": as_int(self.n_resamples),
             "scheme": self.scheme,
             "random_state": as_int(self.random_state),
             "n_usable": as_int(self.n_usable),

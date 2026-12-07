@@ -403,7 +403,7 @@ class Analyzer(ABC):
         """
         Test H0: coefficient = 0 by permutation. Any coefficient can use it.
 
-        The ratings are shuffled ``n_permutations`` times by the scheme in my
+        The ratings are shuffled ``n_resamples`` times by the scheme in my
         hypothesis test config, my coefficient is computed on each shuffle,
         and the p-value counts the shuffles at or beyond the observed value
         (``_permutation_p_value``).
@@ -440,7 +440,7 @@ class Analyzer(ABC):
             self._estimate_from_input(self._with_category_index(permuted_array))
             for permuted_array in scheme_fn(
                 self.estimator_input.category_index,
-                n_permutations=ht_config.n_permutations,
+                n_resamples=ht_config.n_resamples,
                 random_state=ht_config.random_state,
             )
         ])
@@ -463,7 +463,7 @@ class Analyzer(ABC):
             null_variance=None,
             null_variance_reference=None,
             null_distribution=null_distribution,
-            n_permutations=ht_config.n_permutations,
+            n_resamples=ht_config.n_resamples,
             scheme=ht_config.scheme,
             random_state=ht_config.random_state,
             n_usable=counts["n_usable"],

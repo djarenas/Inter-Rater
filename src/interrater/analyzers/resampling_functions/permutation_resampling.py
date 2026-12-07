@@ -42,7 +42,7 @@ _ERROR_PREFIX = "[permutation_resampling] Error"
 
 def within_rater_shuffle(
     category_index: np.ndarray,
-    n_permutations: int = 5000,
+    n_resamples: int = 5000,
     random_state: int = 42,
 ) -> Iterator[np.ndarray]:
     """
@@ -65,7 +65,7 @@ def within_rater_shuffle(
     category_index : np.ndarray
         Shape (n_subjects, n_raters), dtype int. The raw ratings array
         where -1 indicates missing. Validated already by Ratings.
-    n_permutations : int, default 5000
+    n_resamples : int, default 5000
         Number of permuted arrays to yield.
     random_state : int, default 42
         Random seed for reproducibility.
@@ -79,10 +79,10 @@ def within_rater_shuffle(
     Raises
     ------
     TypeError
-        If category_index is not np.ndarray, n_permutations is not int,
+        If category_index is not np.ndarray, n_resamples is not int,
         or random_state is not an int.
     ValueError
-        If category_index is not 2D or n_permutations < 1.
+        If category_index is not 2D or n_resamples < 1.
     """
     # Type checks
     if not isinstance(category_index, np.ndarray):
@@ -91,10 +91,10 @@ def within_rater_shuffle(
             f"got {type(category_index).__name__}"
         )
     # bool is a subclass of int in Python (PEP 285), so True would pass as 1
-    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, (int, np.integer)):
         raise TypeError(
-            f"{_ERROR_PREFIX}: n_permutations must be int, "
-            f"got {type(n_permutations).__name__}"
+            f"{_ERROR_PREFIX}: n_resamples must be int, "
+            f"got {type(n_resamples).__name__}"
         )
     if isinstance(random_state, bool) or not isinstance(random_state, int):
         raise TypeError(
@@ -109,16 +109,16 @@ def within_rater_shuffle(
             f"{_ERROR_PREFIX}: category_index must be 2D, "
             f"got {category_index.ndim}D"
         )
-    if n_permutations < 1:
+    if n_resamples < 1:
         raise ValueError(
-            f"{_ERROR_PREFIX}: n_permutations must be >= 1, "
-            f"got {n_permutations}"
+            f"{_ERROR_PREFIX}: n_resamples must be >= 1, "
+            f"got {n_resamples}"
         )
 
     rng = np.random.default_rng(random_state)
     n_subjects, n_raters = category_index.shape
 
-    for _ in range(n_permutations):
+    for _ in range(n_resamples):
         permuted = category_index.copy()
         for col in range(n_raters):
             # Find non-missing entries for this rater
@@ -132,7 +132,7 @@ def within_rater_shuffle(
 
 def within_subject_shuffle(
     category_index: np.ndarray,
-    n_permutations: int = 5000,
+    n_resamples: int = 5000,
     random_state: int = 42,
 ) -> Iterator[np.ndarray]:
     """
@@ -163,7 +163,7 @@ def within_subject_shuffle(
     category_index : np.ndarray
         Shape (n_subjects, n_raters), dtype int. The raw ratings array
         where -1 indicates missing. Validated already by Ratings.
-    n_permutations : int, default 5000
+    n_resamples : int, default 5000
         Number of permuted arrays to yield.
     random_state : int, default 42
         Random seed for reproducibility.
@@ -177,10 +177,10 @@ def within_subject_shuffle(
     Raises
     ------
     TypeError
-        If category_index is not np.ndarray, n_permutations is not int,
+        If category_index is not np.ndarray, n_resamples is not int,
         or random_state is not an int.
     ValueError
-        If category_index is not 2D or n_permutations < 1.
+        If category_index is not 2D or n_resamples < 1.
     """
     # Type checks
     if not isinstance(category_index, np.ndarray):
@@ -189,10 +189,10 @@ def within_subject_shuffle(
             f"got {type(category_index).__name__}"
         )
     # bool is a subclass of int in Python (PEP 285), so True would pass as 1
-    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, (int, np.integer)):
         raise TypeError(
-            f"{_ERROR_PREFIX}: n_permutations must be int, "
-            f"got {type(n_permutations).__name__}"
+            f"{_ERROR_PREFIX}: n_resamples must be int, "
+            f"got {type(n_resamples).__name__}"
         )
     if isinstance(random_state, bool) or not isinstance(random_state, int):
         raise TypeError(
@@ -207,16 +207,16 @@ def within_subject_shuffle(
             f"{_ERROR_PREFIX}: category_index must be 2D, "
             f"got {category_index.ndim}D"
         )
-    if n_permutations < 1:
+    if n_resamples < 1:
         raise ValueError(
-            f"{_ERROR_PREFIX}: n_permutations must be >= 1, "
-            f"got {n_permutations}"
+            f"{_ERROR_PREFIX}: n_resamples must be >= 1, "
+            f"got {n_resamples}"
         )
 
     rng = np.random.default_rng(random_state)
     n_subjects, n_raters = category_index.shape
 
-    for _ in range(n_permutations):
+    for _ in range(n_resamples):
         permuted = category_index.copy()
         for row in range(n_subjects):
             # Find non-missing entries for this subject
@@ -230,7 +230,7 @@ def within_subject_shuffle(
 
 def pool_and_redistribute(
     category_index: np.ndarray,
-    n_permutations: int = 5000,
+    n_resamples: int = 5000,
     random_state: int = 42,
 ) -> Iterator[np.ndarray]:
     """
@@ -251,7 +251,7 @@ def pool_and_redistribute(
     category_index : np.ndarray
         Shape (n_subjects, n_raters), dtype int. The raw ratings array
         where -1 indicates missing. Validated already by Ratings.
-    n_permutations : int, default 5000
+    n_resamples : int, default 5000
         Number of permuted arrays to yield.
     random_state : int, default 42
         Random seed for reproducibility.
@@ -265,10 +265,10 @@ def pool_and_redistribute(
     Raises
     ------
     TypeError
-        If category_index is not np.ndarray, n_permutations is not int,
+        If category_index is not np.ndarray, n_resamples is not int,
         or random_state is not an int.
     ValueError
-        If category_index is not 2D or n_permutations < 1.
+        If category_index is not 2D or n_resamples < 1.
     """
     # Type checks
     if not isinstance(category_index, np.ndarray):
@@ -277,10 +277,10 @@ def pool_and_redistribute(
             f"got {type(category_index).__name__}"
         )
     # bool is a subclass of int in Python (PEP 285), so True would pass as 1
-    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, (int, np.integer)):
         raise TypeError(
-            f"{_ERROR_PREFIX}: n_permutations must be int, "
-            f"got {type(n_permutations).__name__}"
+            f"{_ERROR_PREFIX}: n_resamples must be int, "
+            f"got {type(n_resamples).__name__}"
         )
     if isinstance(random_state, bool) or not isinstance(random_state, int):
         raise TypeError(
@@ -295,10 +295,10 @@ def pool_and_redistribute(
             f"{_ERROR_PREFIX}: category_index must be 2D, "
             f"got {category_index.ndim}D"
         )
-    if n_permutations < 1:
+    if n_resamples < 1:
         raise ValueError(
-            f"{_ERROR_PREFIX}: n_permutations must be >= 1, "
-            f"got {n_permutations}"
+            f"{_ERROR_PREFIX}: n_resamples must be >= 1, "
+            f"got {n_resamples}"
         )
 
     rng = np.random.default_rng(random_state)
@@ -307,7 +307,7 @@ def pool_and_redistribute(
     valid_mask = category_index >= 0
     valid_values = category_index[valid_mask].copy()
 
-    for _ in range(n_permutations):
+    for _ in range(n_resamples):
         # Shuffle all valid values
         rng.shuffle(valid_values)
         # Place back into original positions

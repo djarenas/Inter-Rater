@@ -140,7 +140,7 @@ def plot_null_distribution(
     # Labels
     # ------------------------------------------------------------------ #
 
-    caption = f"{n:,} of {result.n_permutations:,} shuffles usable"
+    caption = f"{n:,} of {result.n_resamples:,} shuffles usable"
     ax.set_title(f"{label}: permutation test", fontsize=12)
     ax.set_xlabel(f"{label}\n{caption}", fontsize=10)
     ax.set_ylabel("Shuffles", fontsize=10)

@@ -62,7 +62,7 @@ All three keep the missing-data structure exactly: they move only answers that w
 
 `within_rater_shuffle` and `pool_and_redistribute` are the schemes for testing H₀: coefficient = 0 (`HypothesisTestConfig.scheme`). `within_subject_shuffle` is not: it keeps the agreement, so it cannot test that.
 
-#### `within_rater_shuffle(category_index, n_permutations=5000, random_state=42)`
+#### `within_rater_shuffle(category_index, n_resamples=5000, random_state=42)`
 
 Shuffle each rater's answers across the subjects that rater rated, independently for each rater. Preserves each rater's marginal distribution (how often they use each category) but breaks the subject-rater pairing.
 
@@ -70,7 +70,7 @@ Shuffle each rater's answers across the subjects that rater rated, independently
 
 **Use for:** The strongest permutation test that respects rater-level marginals.
 
-#### `within_subject_shuffle(category_index, n_permutations=5000, random_state=42)`
+#### `within_subject_shuffle(category_index, n_resamples=5000, random_state=42)`
 
 Shuffle category assignments within each subject's row. Preserves per-subject category counts but breaks the association between rater identity and category choice.
 
@@ -78,7 +78,7 @@ Shuffle category assignments within each subject's row. Preserves per-subject ca
 
 **Note:** This shuffle keeps each subject's set of answers, and with it the agreement, so it cannot test H₀: coefficient = 0. For group coefficients that discard rater identity (Fleiss, Scott, AC1) the coefficient does not change at all; for Cohen, Conger and Light the null distribution sits at the observed value. It was removed as a `HypothesisTestConfig` scheme in 2.1.0. Its null is about the raters: it suits statistics the shuffle can move, such as the spread of coefficients across rater pairs or subsets, or the gap between an individual-marginal and a pooled coefficient (Cohen − Scott).
 
-#### `pool_and_redistribute(category_index, n_permutations=5000, random_state=42)`
+#### `pool_and_redistribute(category_index, n_resamples=5000, random_state=42)`
 
 Pool all non-missing ratings and redistribute them randomly into the cells that were rated, preserving only global category proportions.
 
