@@ -258,6 +258,10 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- `build_from_dict` on `DistributionInjectorConfig`,
+  `PooledInjectorConfig` and `RaterBootstrapInjectorConfig` turned the
+  list in the caller's dict into a tuple. It now leaves the dict as it
+  was.
 - The coefficient results' docstrings still said they inherit `point`
   after its rename to `point_estimate`.
 - A number from numpy is accepted wherever a Python number is, in every
@@ -306,6 +310,10 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
+- The injectors' and injector configs' errors name the class that was
+  built, once: a base check on a `PooledInjector` says
+  `[PooledInjector] Error: step_position ...`, not
+  `[PooledInjector] Error: [RaterInjector] Error: ...`.
 - The cleaner configs' errors start with their own class, once, followed by
   a colon: `[FrameLayout] Error: use_column_names must be a boolean`.
   `CleanerConfig` printed `[CleanerConfig] Error.case_sensitive ...`, and

@@ -28,9 +28,8 @@ class ExtremalInjectorConfig(InjectorConfig):
       the categories that appeared at this subject. Works for nominal
       (unordered) data -- it ranks by count, not by category index.
     - ``"contrarian"``: a category that no real rater used at this
-      subject. The true contrarian -- picks where nobody went. When
-      all categories were used (no unused category available), falls
-      back to minority behavior.
+      subject. When all categories were used, falls back to minority
+      behavior.
 
     Ties are broken randomly using ``random_state``.
 
@@ -43,9 +42,12 @@ class ExtremalInjectorConfig(InjectorConfig):
         One of ``"majority"``, ``"minority"``, ``"median"``, or
         ``"contrarian"``. Default is ``"majority"``.
     n_new_raters : int
-        Inherited from InjectorConfig.
+        How many synthetic raters to inject; each draws independently
+        (from InjectorConfig).
     random_state : int, default 42
-        Inherited from InjectorConfig. Used for tie-breaking.
+        Seed for reproducibility, mixed with the step's position in the
+        pipeline (from InjectorConfig). For me: used to break
+        ties.
     """
 
     strategy: str = "majority"
@@ -54,10 +56,7 @@ class ExtremalInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate extremal-specific fields."""
-        try:
-            super().__post_init__()
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+        super().__post_init__()
 
         # strategy: must be one of the valid strings
         if not isinstance(self.strategy, str):

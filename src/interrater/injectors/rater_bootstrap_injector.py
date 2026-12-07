@@ -18,9 +18,8 @@ class RaterBootstrapInjector(RaterInjector):
 
     I pool the non-EMPTY ratings from the specified source raters and
     resample with replacement across all subjects. The injected rater
-    has the same marginal distribution as the source subset -- their
-    habits are cloned -- but no subject-specific information. Their
-    judgments are scrambled.
+    has the same category shares as the source raters but no
+    subject-specific information.
 
     With a single source rater, this clones one person's biases. With
     all raters as sources, this collapses into a PooledInjector
@@ -37,9 +36,12 @@ class RaterBootstrapInjector(RaterInjector):
     Attributes
     ----------
     ratings : Ratings
-        The original ratings data (from RaterInjector).
+        The original ratings data. Never modified (from RaterInjector).
     config : RaterBootstrapInjectorConfig
         Injection configuration including source_raters.
+    step_position : int
+        Where this step stands in an injection pipeline (from
+        RaterInjector).
     """
 
     # Attribute declarations
@@ -69,10 +71,7 @@ class RaterBootstrapInjector(RaterInjector):
             If source_raters indices are out of bounds or the source
             pool contains no valid ratings.
         """
-        try:
-            super().__init__(ratings, config, step_position=step_position)
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+        super().__init__(ratings, config, step_position=step_position)
 
         self._validate_rater_bootstrap_config()
         self._validate_source_raters_in_bounds()
@@ -84,9 +83,8 @@ class RaterBootstrapInjector(RaterInjector):
         """
         Generate rater columns by bootstrapping the source raters.
 
-        I pool the non-EMPTY ratings from all source raters and
-        resample with replacement to fill ``(n_subjects, n_new_raters)``
-        positions.
+        Pools the non-EMPTY ratings of the source raters and resamples
+        them with replacement to fill ``(n_subjects, n_new_raters)``.
 
         Returns
         -------

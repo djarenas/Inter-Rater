@@ -18,7 +18,7 @@ class DistributionInjector(RaterInjector):
 
     Each injected rater's ratings are independent draws from the
     prevalence vector. The rater has no relationship to the real
-    data -- they rate based on base rates alone.
+    data: they rate on base rates alone.
 
     This is the null model injector. "What does agreement look like
     if we add someone who is just guessing at these base rates?"
@@ -35,9 +35,12 @@ class DistributionInjector(RaterInjector):
     Attributes
     ----------
     ratings : Ratings
-        The original ratings data (from RaterInjector).
+        The original ratings data. Never modified (from RaterInjector).
     config : DistributionInjectorConfig
         Injection configuration including prevalences.
+    step_position : int
+        Where this step stands in an injection pipeline (from
+        RaterInjector).
     """
 
     # Attribute declarations
@@ -67,10 +70,7 @@ class DistributionInjector(RaterInjector):
         ValueError
             If prevalences length does not match n_categories.
         """
-        try:
-            super().__init__(ratings, config, step_position=step_position)
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+        super().__init__(ratings, config, step_position=step_position)
 
         self._validate_distribution_config()
         self._validate_prevalences_length()
@@ -81,9 +81,9 @@ class DistributionInjector(RaterInjector):
         """
         Generate rater columns from the prevalence distribution.
 
-        When prevalences is None, I draw uniformly. Otherwise I draw
-        from the specified categorical distribution. All draws are
-        independent -- no subject-level structure.
+        Uniform when prevalences is None; otherwise from the given
+        categorical distribution. All draws are independent, with no
+        subject-level structure.
 
         Returns
         -------

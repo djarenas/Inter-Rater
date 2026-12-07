@@ -10,8 +10,6 @@ from ..data_objects.ratings import Ratings
 from ..semantics.ratings_semantics import RatingsSemantics
 from .configs import InjectorConfig
 
-_ERROR_PREFIX = "[RaterInjector] Error"
-
 
 class RaterInjector(ABC):
     """
@@ -19,7 +17,7 @@ class RaterInjector(ABC):
 
     I take a Ratings object and an InjectorConfig, generate one or more
     synthetic rater columns, and return a new Ratings with those columns
-    appended. The original Ratings is never modified -- I build a new one.
+    appended. The original Ratings is never modified; I build a new one.
 
     My subclasses implement ``generate()``, which produces the raw columns.
     I handle the mechanical work of appending them to the Ratings and
@@ -35,13 +33,23 @@ class RaterInjector(ABC):
         The original ratings data. Never modified.
     config : InjectorConfig
         The injection configuration.
+    step_position : int
+        Where this step stands in an injection pipeline, counting from 0.
+        Mixed into the seed, so chained steps with the same
+        ``random_state`` do not produce the same raters.
     """
 
     # Attribute declarations
     ratings: Ratings
     config: InjectorConfig
+    step_position: int
 
     # Constructor ------------------------------------------------------------ #
+
+    @property
+    def _error_prefix(self) -> str:
+        """The start of every error, naming the concrete injector class."""
+        return f"[{type(self).__name__}] Error"
 
     def __init__(
         self, ratings: Ratings, config: InjectorConfig, *, step_position: int = 0
@@ -71,12 +79,12 @@ class RaterInjector(ABC):
         self._validate_base_inputs(ratings, config)
         if isinstance(step_position, bool) or not isinstance(step_position, int):
             raise TypeError(
-                f"{_ERROR_PREFIX}: step_position must be int, "
+                f"{self._error_prefix}: step_position must be int, "
                 f"got {type(step_position).__name__}"
             )
         if step_position < 0:
             raise ValueError(
-                f"{_ERROR_PREFIX}: step_position must be >= 0, got {step_position}"
+                f"{self._error_prefix}: step_position must be >= 0, got {step_position}"
             )
         self.ratings = ratings
         self.config = config
@@ -114,7 +122,7 @@ class RaterInjector(ABC):
         construction.
         """
         raise NotImplementedError(
-            f"{_ERROR_PREFIX}: {type(self).__name__} must implement "
+            f"{self._error_prefix}: {type(self).__name__} must implement "
             f"generate(). This abstract method should not be called "
             f"directly."
         )
@@ -159,24 +167,24 @@ class RaterInjector(ABC):
         """
         if ratings is None:
             raise ValueError(
-                f"{_ERROR_PREFIX}: ratings cannot be None. "
+                f"{self._error_prefix}: ratings cannot be None. "
                 f"Injection requires data to inject into."
             )
 
         if not isinstance(ratings, Ratings):
             raise TypeError(
-                f"{_ERROR_PREFIX}: ratings must be Ratings, "
+                f"{self._error_prefix}: ratings must be Ratings, "
                 f"got {type(ratings).__name__}"
             )
 
         if config is None:
             raise ValueError(
-                f"{_ERROR_PREFIX}: config cannot be None."
+                f"{self._error_prefix}: config cannot be None."
             )
 
         if not isinstance(config, InjectorConfig):
             raise TypeError(
-                f"{_ERROR_PREFIX}: config must be InjectorConfig "
+                f"{self._error_prefix}: config must be InjectorConfig "
                 f"(or a subclass), got {type(config).__name__}"
             )
 
@@ -199,7 +207,7 @@ class RaterInjector(ABC):
 
         if columns.shape[0] != n_subjects:
             raise ValueError(
-                f"{_ERROR_PREFIX}: generated columns have "
+                f"{self._error_prefix}: generated columns have "
                 f"{columns.shape[0]} rows, expected {n_subjects} "
                 f"(one per subject)."
             )
@@ -210,14 +218,14 @@ class RaterInjector(ABC):
 
         if min_val < 0:
             raise ValueError(
-                f"{_ERROR_PREFIX}: generated columns contain negative "
+                f"{self._error_prefix}: generated columns contain negative "
                 f"values (min={min_val}). Values must be category "
                 f"indices in [0, {n_categories - 1}]."
             )
 
         if max_val >= n_categories:
             raise ValueError(
-                f"{_ERROR_PREFIX}: generated columns contain values "
+                f"{self._error_prefix}: generated columns contain values "
                 f">= n_categories={n_categories} (max={max_val}). "
                 f"Values must be category indices in "
                 f"[0, {n_categories - 1}]."
@@ -228,9 +236,8 @@ class RaterInjector(ABC):
         Build the full rater name tuple: original names + injected names.
 
         Injected raters are named ``injected_rater0``, ``injected_rater1``,
-        etc. When chaining injections, I scan the existing rater names
-        for the highest ``injected_raterN`` index and start numbering
-        from N+1, so names never collide.
+        etc. When injections are chained, numbering starts after the
+        highest existing ``injected_raterN``, so names never collide.
 
         Parameters
         ----------

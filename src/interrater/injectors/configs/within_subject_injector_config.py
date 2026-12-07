@@ -38,10 +38,11 @@ class WithinSubjectInjectorConfig(InjectorConfig):
         real answer. 0.0 means pure copying (default). 1.0 means always
         pick an unused category when possible.
     n_new_raters : int
-        Inherited from InjectorConfig. How many synthetic raters to
-        inject.
+        How many synthetic raters to inject; each draws independently
+        (from InjectorConfig).
     random_state : int, default 42
-        Inherited from InjectorConfig. Seed for reproducibility.
+        Seed for reproducibility, mixed with the step's position in the
+        pipeline (from InjectorConfig).
     """
 
     noise_rate: float = 0.0
@@ -50,10 +51,7 @@ class WithinSubjectInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate within-subject-specific fields."""
-        try:
-            super().__post_init__()
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+        super().__post_init__()
 
         # noise_rate: float in [0.0, 1.0], no bools
         if isinstance(self.noise_rate, bool):

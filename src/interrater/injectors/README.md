@@ -19,11 +19,11 @@ Injectors are ordered by how much real structure they preserve:
 | **Chance**     | `DistributionInjector`   | Draws from a fixed categorical distribution. Pure null model.                      |
 | **Conformist** | `ExtremalInjector`       | Always picks the majority category at each subject. Goes with the crowd.           |
 | **Dissenter**  | `ExtremalInjector`       | Picks the least common used category. Unpopular option someone did choose.         |
-| **Contrarian** | `ExtremalInjector`       | Picks a category no one used. True contrarian. Falls back to dissenter if none.    |
+| **Contrarian** | `ExtremalInjector`       | Picks a category no one used. Falls back to dissenter if none.                    |
 | **Median**     | `ExtremalInjector`       | Picks the middle-prevalence category. Useful with many raters.                     |
 
 The further down the table, the less the injected rater "knows" about
-the real subjects -- until the extremal strategies, which know everything
+the real subjects, until the extremal strategies, which see every rating
 and follow a fixed rule. Only their ties are broken at random (seeded), so
 several injected raters can differ at a tied subject.
 
@@ -36,17 +36,11 @@ gaps.
 ## Contrarian vs Dissenter
 
 The `"minority"` strategy picks the **least common category that was
-actually used** at each subject -- the unpopular choice someone did
-make. This is a dissenter who picks a side, just the least popular one.
+actually used** at each subject: the unpopular choice someone did make.
 
 The `"contrarian"` strategy picks a category that **no one** used at
-that subject -- the zero-prevalence option. The true lowest prevalence
-is zero, and only the contrarian goes there. When all categories were
-used (no unused category available), the contrarian falls back to
-minority behavior.
-
-In short: the dissenter picks the road less traveled; the contrarian
-picks the road no one took.
+that subject: the zero-prevalence option. When all categories were used,
+the contrarian falls back to minority behavior.
 
 ## Config and Injector
 

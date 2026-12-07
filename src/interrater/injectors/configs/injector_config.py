@@ -6,7 +6,6 @@ from dataclasses import dataclass, fields
 
 from ...yaml_utils import refuse_unknown_keys
 
-_ERROR_PREFIX = "[InjectorConfig] Error"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -14,15 +13,12 @@ class InjectorConfig:
     """
     I am the base configuration for rater injection strategies.
 
-    I hold parameters that every injector needs. Leaf configs inherit me
-    and add strategy-specific fields (prevalences, source rater index,
-    noise rate, etc.).
+    I hold the fields every injector needs. Leaf configs inherit me and add
+    their own (prevalences, source raters, noise rate, and so on).
 
-    I am frozen -- once built, nothing changes. The injector reads me
-    but never writes me.
-
-    Every analysis includes package version in its audit trail for
-    reproducibility.
+    I am frozen: once built, nothing changes. The injector reads me but
+    never writes me. My ``summary()`` includes the package version, for the
+    audit trail.
 
     Attributes
     ----------
@@ -39,6 +35,11 @@ class InjectorConfig:
 
     # Constructor ------------------------------------------------------------ #
 
+    @property
+    def _error_prefix(self) -> str:
+        """The start of every error, naming the concrete config class."""
+        return f"[{type(self).__name__}] Error"
+
     def __post_init__(self) -> None:
         """Validate base fields."""
         # n_new_raters: positive int, no bools
@@ -46,12 +47,12 @@ class InjectorConfig:
             self.n_new_raters, int
         ):
             raise TypeError(
-                f"{_ERROR_PREFIX}: n_new_raters must be int, "
+                f"{self._error_prefix}: n_new_raters must be int, "
                 f"got {type(self.n_new_raters).__name__}"
             )
         if self.n_new_raters < 1:
             raise ValueError(
-                f"{_ERROR_PREFIX}: n_new_raters must be >= 1, "
+                f"{self._error_prefix}: n_new_raters must be >= 1, "
                 f"got {self.n_new_raters}"
             )
 
@@ -60,13 +61,13 @@ class InjectorConfig:
             self.random_state, int
         ):
             raise TypeError(
-                f"{_ERROR_PREFIX}: random_state must be an int (default 42) "
+                f"{self._error_prefix}: random_state must be an int (default 42) "
                 f"so the run can be reproduced, "
                 f"got {type(self.random_state).__name__}"
             )
         if self.random_state < 0:
             raise ValueError(
-                f"{_ERROR_PREFIX}: random_state must be non-negative, "
+                f"{self._error_prefix}: random_state must be non-negative, "
                 f"got {self.random_state}"
             )
 
@@ -77,10 +78,10 @@ class InjectorConfig:
         """
         Build a config from a plain dictionary.
 
-        I validate the dict, and delegate to ``cls(**data_dict)`` so
-        subclass constructors handle their own fields. Child classes
-        override me to hydrate nested sub-dicts, calling
-        ``super().build_from_dict(data_dict)`` after their hydration.
+        Refuses unknown keys, then calls ``cls(**data_dict)`` so each
+        config validates its own fields. Child classes that need YAML
+        lists turned into tuples override this and then call
+        ``super().build_from_dict``.
 
         Parameters
         ----------
@@ -106,14 +107,15 @@ class InjectorConfig:
         ...     {"prevalences": [0.5, 0.3, 0.2], "n_new_raters": 2}
         ... )
         """
+        prefix = f"[{cls.__name__}] Error"
         if data_dict is None:
             raise ValueError(
-                f"{_ERROR_PREFIX}: build_from_dict: data_dict must be "
+                f"{prefix}: build_from_dict: data_dict must be "
                 f"a dictionary. Got None type"
             )
         if not isinstance(data_dict, dict):
             raise TypeError(
-                f"{_ERROR_PREFIX}: build_from_dict: data_dict must be "
+                f"{prefix}: build_from_dict: data_dict must be "
                 f"a dictionary. Got {type(data_dict).__name__}"
             )
 
@@ -128,8 +130,8 @@ class InjectorConfig:
         """
         Load configuration from a YAML file.
 
-        I read the file and delegate to ``build_from_dict``, which
-        refuses unknown keys and hydrates the rest.
+        Reads the file and passes it to ``build_from_dict``, which refuses
+        unknown keys.
 
         Parameters
         ----------
@@ -166,8 +168,8 @@ class InjectorConfig:
         """
         Return configuration as a dictionary for documentation and audit.
 
-        Child classes override me, calling ``super().summary()`` to get
-        the base dict and extending it with their own fields.
+        Child classes extend it with their own fields, starting from
+        ``super().summary()``.
 
         Returns
         -------

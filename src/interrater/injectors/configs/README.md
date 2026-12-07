@@ -16,7 +16,7 @@ inherit it and add strategy-specific fields.
 
 | Config                         | Injector                  | Added field(s)                     |
 |--------------------------------|---------------------------|------------------------------------|
-| `InjectorConfig`               | (base -- not used alone)  | `n_new_raters`, `random_state`     |
+| `InjectorConfig`               | (base, not used alone)    | `n_new_raters`, `random_state`     |
 | `DistributionInjectorConfig`   | `DistributionInjector`    | `prevalences`                      |
 | `WithinSubjectInjectorConfig`  | `WithinSubjectInjector`   | `noise_rate`                       |
 | `PooledInjectorConfig`         | `PooledInjector`          | `smoothing`, `exclude_raters`      |
@@ -38,20 +38,20 @@ injection:
 
 Every config inherits three class/instance methods from `InjectorConfig`:
 
-- **`build_from_dict(data_dict)`** -- class method. Builds a config from
+- **`build_from_dict(data_dict)`**: class method. Builds a config from
   a plain dictionary. Unknown keys are refused, with the valid keys and
-  the nearest match. Leaf configs override to hydrate YAML types
-  (list -> tuple) before delegating to `super()`.
-- **`build_from_yaml(path)`** -- class method. Loads a YAML file and
-  delegates to `build_from_dict`.
-- **`summary()`** -- instance method. Returns the config as a plain
+  the nearest match. Leaf configs with tuple fields turn YAML lists into
+  tuples first, without changing the caller's dict, then call `super()`.
+- **`build_from_yaml(path)`**: class method. Loads a YAML file and
+  passes it to `build_from_dict`.
+- **`summary()`**: instance method. Returns the config as a plain
   dictionary for audit trails. Leaf configs call `super().summary()`
   and extend with their own fields. Includes `_package_version` for
   reproducibility.
 
 ## Validation split
 
-Configs validate what they can validate alone -- no data needed:
+Configs validate what they can validate alone, with no data:
 
 - Probabilities are non-negative and sum to 1.0
 - Indices are non-negative integers, no duplicates
@@ -70,8 +70,9 @@ This split keeps configs self-contained and testable without real data.
 
 ## Dependencies
 
-- None outside the package. Configs import only from each other
-  (leaf -> base) and the standard library.
+- `yaml_utils` (`refuse_unknown_keys`), in the base config. Otherwise
+  configs import only from each other (leaf -> base) and the standard
+  library.
 - `build_from_yaml` imports `yaml` inside the method body to keep the
   top-level import clean.
 - `summary` imports `__version__` from the package root inside the

@@ -529,3 +529,40 @@ class TestRepr:
         r = repr(extremal_config_majority)
         assert "ExtremalInjectorConfig" in r
         assert "majority" in r
+
+
+# ============================================================================ #
+#  Every config names itself once; build_from_dict leaves the caller's dict  #
+# ============================================================================ #
+
+class TestErrorPrefix:
+    """A leaf config's errors, its base checks included, name the leaf once."""
+
+    @pytest.mark.parametrize("build, cls_name", [
+        (lambda: InjectorConfig(n_new_raters=0),                       "InjectorConfig"),
+        (lambda: DistributionInjectorConfig(n_new_raters=0),           "DistributionInjectorConfig"),
+        (lambda: WithinSubjectInjectorConfig(random_state=-1),         "WithinSubjectInjectorConfig"),
+        (lambda: PooledInjectorConfig(random_state=None),              "PooledInjectorConfig"),
+        (lambda: RaterBootstrapInjectorConfig(n_new_raters=True),      "RaterBootstrapInjectorConfig"),
+        (lambda: ExtremalInjectorConfig(strategy="loud"),              "ExtremalInjectorConfig"),
+        (lambda: ExtremalInjectorConfig.build_from_dict(None),         "ExtremalInjectorConfig"),
+    ])
+    def test_errors(self, build, cls_name):
+        with pytest.raises((TypeError, ValueError)) as error:
+            build()
+        message = str(error.value)
+        assert message.startswith(f"[{cls_name}] Error: ")
+        assert message.count("Error:") == 1
+
+
+class TestBuildFromDictLeavesCallerDict:
+    @pytest.mark.parametrize("cls, field, value", [
+        (DistributionInjectorConfig,   "prevalences",    [0.5, 0.5]),
+        (PooledInjectorConfig,         "exclude_raters", [0]),
+        (RaterBootstrapInjectorConfig, "source_raters",  [0, 1]),
+    ])
+    def test_list_stays_a_list(self, cls, field, value):
+        spec = {field: list(value)}
+        config = cls.build_from_dict(spec)
+        assert spec == {field: value}
+        assert getattr(config, field) == tuple(value)

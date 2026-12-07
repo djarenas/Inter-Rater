@@ -40,9 +40,11 @@ class PooledInjectorConfig(InjectorConfig):
         use all raters. Bounds checking happens at generate time
         in the injector, not here.
     n_new_raters : int
-        Inherited from InjectorConfig.
+        How many synthetic raters to inject; each draws independently
+        (from InjectorConfig).
     random_state : int, default 42
-        Inherited from InjectorConfig.
+        Seed for reproducibility, mixed with the step's position in the
+        pipeline (from InjectorConfig).
     """
 
     smoothing: float = 0.0
@@ -52,10 +54,7 @@ class PooledInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate pooled-specific fields."""
-        try:
-            super().__post_init__()
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+        super().__post_init__()
 
         # smoothing: float in [0.0, 1.0], no bools
         if isinstance(self.smoothing, bool):
@@ -103,8 +102,8 @@ class PooledInjectorConfig(InjectorConfig):
         """
         Build a config from a plain dictionary.
 
-        I convert exclude_raters from a list (as YAML provides) to a
-        tuple, then delegate to the base class.
+        Turns exclude_raters from a list (as YAML gives it) into a tuple,
+        then calls the base class. The caller's dict is not changed.
 
         Parameters
         ----------
@@ -116,11 +115,8 @@ class PooledInjectorConfig(InjectorConfig):
         PooledInjectorConfig
             Instantiated config object with validation applied.
         """
-        # Hydrate: list -> tuple for exclude_raters
-        if "exclude_raters" in data_dict:
-            val = data_dict["exclude_raters"]
-            if isinstance(val, list):
-                data_dict["exclude_raters"] = tuple(val)
+        if isinstance(data_dict, dict) and isinstance(data_dict.get("exclude_raters"), list):
+            data_dict = {**data_dict, "exclude_raters": tuple(data_dict["exclude_raters"])}
 
         return super().build_from_dict(data_dict)
 

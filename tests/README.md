@@ -1,11 +1,11 @@
 # Tests
 
-2532 tests across nine packages and three top-level files, run with `pytest tests/`.
+2547 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2015 functions expand to 2532 collected tests.
+each run separately; right now 2018 functions expand to 2547 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -99,7 +99,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
-## test_injectors/ (151 tests)
+## test_injectors/ (166 tests)
 
 Tests for the injection pipeline: configs and injectors that add synthetic
 raters to a Ratings object for sensitivity analysis.
@@ -109,8 +109,8 @@ classes that use them.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_injector_configs.py | InjectorConfig (defaults, validation, build_from_dict, build_from_yaml, summary), DistributionInjectorConfig (prevalences validation, uniform/custom modes), WithinSubjectInjectorConfig (noise_rate validation) | 82 |
-| test_injectors.py | RaterInjector (input validation, name building, inject output shape/columns/subject IDs), DistributionInjector (config type, prevalences mismatch, uniform/custom generation, reproducibility), WithinSubjectInjector (config type, pure copy, unanimous rows, noise fallback, reproducibility) | 69 |
+| test_injector_configs.py | InjectorConfig (defaults, validation, build_from_dict, build_from_yaml, summary), DistributionInjectorConfig (prevalences validation, uniform/custom modes), WithinSubjectInjectorConfig (noise_rate validation), error prefix (base checks name the leaf once), build_from_dict leaves the caller's dict | 92 |
+| test_injectors.py | RaterInjector (input validation, name building, inject output shape/columns/subject IDs), DistributionInjector (config type, prevalences mismatch, uniform/custom generation, reproducibility), WithinSubjectInjector (config type, pure copy, unanimous rows, noise fallback, reproducibility), error prefix (base checks name the leaf once) | 74 |
 | conftest.py | Shared fixtures: simple Ratings, category objects, injector configs | -- |
 
 

@@ -16,9 +16,8 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
 
     The injected rater is built by pooling the selected source raters'
     non-EMPTY ratings and resampling with replacement. The new rater has
-    the same marginal distribution as the source subset but no
-    subject-specific information -- their habits are cloned, their
-    judgments are scrambled.
+    the same category shares as the source raters but no
+    subject-specific information.
 
     With a single source rater, this clones one person's biases. With
     all raters as sources, this collapses into the PooledInjector
@@ -35,9 +34,11 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         Bounds checking happens at generate time in the injector,
         not here.
     n_new_raters : int
-        Inherited from InjectorConfig.
+        How many synthetic raters to inject; each draws independently
+        (from InjectorConfig).
     random_state : int, default 42
-        Inherited from InjectorConfig.
+        Seed for reproducibility, mixed with the step's position in the
+        pipeline (from InjectorConfig).
     """
 
     source_raters: tuple[int, ...] = (0,)
@@ -46,10 +47,7 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate rater-bootstrap-specific fields."""
-        try:
-            super().__post_init__()
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+        super().__post_init__()
 
         # source_raters: non-empty tuple of non-negative ints, no duplicates
         if not isinstance(self.source_raters, tuple):
@@ -85,8 +83,8 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         """
         Build a config from a plain dictionary.
 
-        I convert source_raters from a list (as YAML provides) to a
-        tuple, then delegate to the base class.
+        Turns source_raters from a list (as YAML gives it) into a tuple,
+        then calls the base class. The caller's dict is not changed.
 
         Parameters
         ----------
@@ -98,11 +96,8 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         RaterBootstrapInjectorConfig
             Instantiated config object with validation applied.
         """
-        # Hydrate: list -> tuple for source_raters
-        if "source_raters" in data_dict:
-            val = data_dict["source_raters"]
-            if isinstance(val, list):
-                data_dict["source_raters"] = tuple(val)
+        if isinstance(data_dict, dict) and isinstance(data_dict.get("source_raters"), list):
+            data_dict = {**data_dict, "source_raters": tuple(data_dict["source_raters"])}
 
         return super().build_from_dict(data_dict)
 
