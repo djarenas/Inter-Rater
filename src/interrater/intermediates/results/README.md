@@ -45,7 +45,7 @@ acceleration. See `ci_results/README.md`.
 |------------------------|------------------------------------------------------------------|---------------------------------------------------------------------|
 | `PanelResult`       | ABC with `summary() -> dict`; the profiles, ci_method, weighting and seed, checked once | Every result can describe itself in plain types.                    |
 | `AgreementParts`       | observed, chance, kind ('agreement' for Po/Pe, 'disagreement' for Do/De), weighted | Rebuilds the coefficient, so a result can check its point against them. |
-| `HypothesisTestResult` | coefficient_name, weighting, point, method, alternative, p_value, alpha, reject_null; z, null variance and its reference (parametric) or null distribution, counts, scheme and seed (permutation) | Test against H0: coefficient = 0.                                   |
+| `HypothesisTestResult` | coefficient_name, weighting, point_estimate, method, alternative, p_value, alpha, reject_null; z, null variance and its reference (parametric) or null distribution, counts, scheme and seed (permutation) | Test against H0: coefficient = 0.                                   |
 
 **`HypothesisTestResult` is standalone.** It has no point estimate or
 interval of its own, so it does not descend from `PanelResult`. It follows

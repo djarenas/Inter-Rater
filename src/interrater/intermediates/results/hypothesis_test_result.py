@@ -61,7 +61,7 @@ class HypothesisTestResult:
         with p_value and alpha.
     method : str
         The method used: "permutation" or "parametric_null".
-    point : float
+    point_estimate : float
         The observed point estimate being tested. Must not be NaN: an
         undefined coefficient has no agreement to test.
     z_statistic : float | None
@@ -106,7 +106,7 @@ class HypothesisTestResult:
     coefficient_name: str
     weights_type: str
     weight_matrix: list[list[float]] | None
-    point: float
+    point_estimate: float
 
     # The test and its outcome
     method: str
@@ -145,9 +145,9 @@ class HypothesisTestResult:
         # extreme and reports p = 0 -- a rejection about a number that
         # does not exist.
         if (
-            isinstance(self.point, (int, float, np.integer, np.floating))
-            and not isinstance(self.point, bool)
-            and np.isnan(self.point)
+            isinstance(self.point_estimate, (int, float, np.integer, np.floating))
+            and not isinstance(self.point_estimate, bool)
+            and np.isnan(self.point_estimate)
         ):
             raise ValueError(
                 f"{_ERROR_PREFIX}: the coefficient is undefined (NaN) on "
@@ -220,12 +220,12 @@ class HypothesisTestResult:
 
         # Validate point
         # bool is a subclass of int in Python (PEP 285), so True would pass as 1
-        if isinstance(self.point, bool) or not isinstance(
-            self.point, (int, float, np.integer, np.floating)
+        if isinstance(self.point_estimate, bool) or not isinstance(
+            self.point_estimate, (int, float, np.integer, np.floating)
         ):
             raise TypeError(
-                f"{_ERROR_PREFIX}: point must be float, "
-                f"got {type(self.point).__name__}"
+                f"{_ERROR_PREFIX}: point_estimate must be float, "
+                f"got {type(self.point_estimate).__name__}"
             )
 
         # Validate coefficient_name, from the same registry every result's
@@ -529,7 +529,7 @@ class HypothesisTestResult:
             "coefficient_name": self.coefficient_name,
             "weights_type": self.weights_type,
             "weight_matrix": self.weight_matrix,
-            "point": float(self.point),
+            "point_estimate": float(self.point_estimate),
             "method": self.method,
             "alternative": self.alternative,
             "p_value": float(self.p_value),

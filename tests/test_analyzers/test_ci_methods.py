@@ -496,7 +496,7 @@ class TestBootstrapIntervalsCheckThemselves:
     def test_bca_bias_correction_must_follow_from_the_draws(self):
         ci = bca_ci(self._draws(), 0.5, 0.05, jackknife_estimates=_JACKKNIFE)
         with pytest.raises(ValueError, match="is not the one my draws and point give"):
-            dataclasses.replace(ci, point=0.6)
+            dataclasses.replace(ci, point_estimate=0.6)
 
     def test_bca_bounds_must_be_the_adjusted_quantiles(self):
         ci = bca_ci(self._draws(), 0.5, 0.05, jackknife_estimates=_JACKKNIFE)

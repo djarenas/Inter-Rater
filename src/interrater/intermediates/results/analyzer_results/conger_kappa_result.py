@@ -63,7 +63,7 @@ class CongerKappaResult(IndividualMarginalResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
         The interval and an account of how it was produced: its bounds
@@ -123,7 +123,7 @@ class CongerKappaResult(IndividualMarginalResult):
     random_state: int | None
 
     # Inherited from PointEstimateResult
-    point: float
+    point_estimate: float
     confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: float | NotComputed
@@ -186,7 +186,7 @@ class CongerKappaResult(IndividualMarginalResult):
                     f"agreement profile is {pe:.6f}; the parts and the "
                     f"profile describe different data"
                 )
-        if pair and not math.isnan(self.point):
+        if pair and not math.isnan(self.point_estimate):
             ceiling = _unweighted_pair_kappa_max(marginals[0], marginals[1])
             if not _same(ceiling, self.kappa_max):
                 raise ValueError(

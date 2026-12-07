@@ -42,7 +42,7 @@ class PanelResult(ABC):
     requiring new visualizers (as long as it holds the right data).
 
     My attributes, and my subclasses', are passed by name (keyword-only):
-    ``FleissKappaResult(point=..., confidence_interval=..., ...,
+    ``FleissKappaResult(point_estimate=..., confidence_interval=..., ...,
     balance_profile=..., rater_profile=..., ci_method="bca",
     weights_type="identity", weight_matrix=None, random_state=42)``.
 

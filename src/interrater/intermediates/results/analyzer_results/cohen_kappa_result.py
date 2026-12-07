@@ -63,7 +63,7 @@ class CohenKappaResult(IndividualMarginalResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
         The interval and an account of how it was produced: its bounds
@@ -125,7 +125,7 @@ class CohenKappaResult(IndividualMarginalResult):
     random_state: int | None
 
     # Inherited from PointEstimateResult
-    point: float
+    point_estimate: float
     confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: float
@@ -168,7 +168,7 @@ class CohenKappaResult(IndividualMarginalResult):
                 f"{_ERROR_PREFIX}: kappa_max must be computed for Cohen's "
                 f"kappa: two raters' marginals always cap it (Cohen 1960)"
             )
-        if math.isnan(self.point):
+        if math.isnan(self.point_estimate):
             return
 
         p_a, p_b = self._marginal_rows()

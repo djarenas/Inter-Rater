@@ -192,7 +192,7 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
         from ..intermediates.results import KrippendorffAlphaResult
 
         return KrippendorffAlphaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,

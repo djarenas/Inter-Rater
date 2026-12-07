@@ -144,7 +144,7 @@ class TestSR1MainSubsetsK3:
 
         for subset, unit in per_k.subset_results.items():
             assert not isinstance(unit, NotComputed), f"subset {subset}: {unit}"
-            ci, point = unit.confidence_interval, unit.point
+            ci, point = unit.confidence_interval, unit.point_estimate
             assert ci.is_defined, f"subset {subset} produced no interval: {ci}"
             assert ci.lower <= point <= ci.upper, (
                 f"subset {subset}: point {point:.4f} outside its own "

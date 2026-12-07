@@ -218,7 +218,7 @@ def three_rater_ratings():
 
 # -- Fixtures: minimal configs (deterministic, for point-estimate tests) --- #
 # These use the smallest viable bootstrap or parametric_null CI so that
-# estimate() runs fast and deterministically. We only check .point in
+# estimate() runs fast and deterministically. We only check .point_estimate in
 # analyzer tests -- CI bounds belong to test_ci_methods.py.
 
 @pytest.fixture

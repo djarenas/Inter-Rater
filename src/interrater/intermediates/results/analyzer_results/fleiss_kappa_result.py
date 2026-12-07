@@ -65,7 +65,7 @@ class FleissKappaResult(PointEstimateResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
         The interval and an account of how it was produced: its bounds
@@ -127,7 +127,7 @@ class FleissKappaResult(PointEstimateResult):
     random_state: int | None
 
     # Inherited from parent class PointEstimateResult
-    point: float
+    point_estimate: float
     confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: NotComputed

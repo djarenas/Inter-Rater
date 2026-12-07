@@ -178,7 +178,7 @@ class GwetAC1Analyzer(GroupAnalyzer):
         from ..intermediates.results import GwetsAC1Result
 
         return GwetsAC1Result(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,

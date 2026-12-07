@@ -117,7 +117,7 @@ print(cleaner.report.render())     # what cleaning did, before any statistics
 
 config = FleissKappaConfig.build_from_yaml(data / "SR1_prelim_analyzer_config.yaml")
 result = FleissKappaAnalyzer(ratings, config).estimate()
-print(f"Fleiss' kappa = {result.point:.3f}  95% CI "
+print(f"Fleiss' kappa = {result.point_estimate:.3f}  95% CI "
       f"[{result.confidence_interval.lower:.3f}, {result.confidence_interval.upper:.3f}]")
 ```
 
@@ -188,7 +188,7 @@ injector_config = ExtremalInjectorConfig.build_from_yaml(
     data / "SR1_prelim_extremal_injector_config.yaml")
 augmented = ExtremalInjector(ratings, injector_config).inject()
 
-FleissKappaAnalyzer(augmented, config).estimate().point   # 0.563, up from 0.493
+FleissKappaAnalyzer(augmented, config).estimate().point_estimate   # 0.563, up from 0.493
 ```
 
 A reviewer who contributes no independent judgment, who simply agrees with

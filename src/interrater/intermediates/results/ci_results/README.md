@@ -10,7 +10,7 @@ in what can go wrong on the way to them.
 CIResult (ABC)                      lower, upper, alpha, methods
 ├── BootstrapCIResult (ABC)         from resampling: draws and counts
 │   ├── PercentileBootstrapCIResult bounds = quantiles of the draws
-│   ├── BCABootstrapCIResult        point, jackknife, z0, acceleration
+│   ├── BCABootstrapCIResult        point_estimate, jackknife, z0, acceleration
 │   └── EmptyBootstrapCIResult      every draw failed: no bounds
 └── ParametricCIResult              from a variance formula: no counts, no fallback
 ```
@@ -20,7 +20,7 @@ CIResult (ABC)                      lower, upper, alpha, methods
 | `CIResult`           | lower, upper, alpha, method_intended, method_used; properties `is_defined`, `degraded`, `confidence_level`; method `as_tuple()` | What every interval has, whatever produced it.                            |
 | `BootstrapCIResult`  | n_resamples, n_failed, draws; properties `n_usable`, `recommended_resamples`, `below_recommended_resamples`; methods `compute_draw_moments()`, `notes()` | A resampled interval, with its draws, what failed, and how many draws it ran on. Checks the draws against its counts. |
 | `PercentileBootstrapCIResult` | method `compute_bounds()` | Percentile ran (asked for, or BCa fell back). Checks its bounds are the quantiles of its draws. |
-| `BCABootstrapCIResult` | point, jackknife_estimates, acceleration, bias_correction; methods `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point and draws. |
+| `BCABootstrapCIResult` | point_estimate, jackknife_estimates, acceleration, bias_correction; methods `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point and draws. |
 | `EmptyBootstrapCIResult` | -- | Every draw failed, so no method ran and there are no bounds. |
 | `ParametricCIResult` | variance_source, variance_reference                                           | A closed-form interval. Nothing to fall back to.                          |
 

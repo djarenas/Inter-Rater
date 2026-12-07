@@ -79,7 +79,7 @@ class LightKappaResult(IndividualMarginalResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient value (from PointEstimateResult).
     confidence_interval : CIResult
         The interval and an account of how it was produced: its bounds
@@ -148,7 +148,7 @@ class LightKappaResult(IndividualMarginalResult):
 
     # Inherited from parent class PointEstimateResult (through
     # IndividualMarginalResult)
-    point: float
+    point_estimate: float
     confidence_interval: CIResult
     parts: NotComputed
     kappa_max: NotComputed
@@ -245,14 +245,14 @@ class LightKappaResult(IndividualMarginalResult):
             kappas.append(kappa)
 
         mean = float(np.mean(kappas)) if kappas else float("nan")
-        if math.isnan(mean) or math.isnan(self.point):
-            same = math.isnan(mean) and math.isnan(self.point)
+        if math.isnan(mean) or math.isnan(self.point_estimate):
+            same = math.isnan(mean) and math.isnan(self.point_estimate)
         else:
-            same = abs(mean - self.point) <= _TOL
+            same = abs(mean - self.point_estimate) <= _TOL
         if not same:
             raise ValueError(
                 f"{_ERROR_PREFIX}: the mean of the pair kappas is "
-                f"{mean:.6f}, but the point estimate is {self.point:.6f}"
+                f"{mean:.6f}, but the point estimate is {self.point_estimate:.6f}"
             )
 
     # Public API ------------------------------------------------------------- #

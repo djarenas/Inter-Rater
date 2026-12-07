@@ -165,7 +165,7 @@ def percentile_ci(
 
 def bca_ci(
     bootstrap_distribution: np.ndarray,
-    point: float,
+    point_estimate: float,
     alpha: float,
     jackknife_estimates: np.ndarray,
 ) -> BootstrapCIResult:
@@ -188,7 +188,7 @@ def bca_ci(
     bootstrap_distribution : np.ndarray
         Shape (n_resamples,). NaN marks a resample whose coefficient was
         undefined; those draws are excluded and counted.
-    point : float
+    point_estimate : float
         The coefficient on the full data, used for the bias correction.
     alpha : float
         Significance level, e.g. 0.05 for a 95% interval.
@@ -255,7 +255,7 @@ def bca_ci(
     if acceleration is None:
         return _fall_back_to_percentile()
 
-    z0 = BCABootstrapCIResult.compute_bias_correction(draws, point)
+    z0 = BCABootstrapCIResult.compute_bias_correction(draws, point_estimate)
 
     # The correction needs 1 - a*(z0 + z) > 0 at both ends; when it does not
     # hold, compute_bounds returns None. With z0 = a = 0, BCa reduces to the
@@ -274,7 +274,7 @@ def bca_ci(
         n_resamples=draws.size,
         n_failed=n_failed,
         draws=draws,
-        point=point,
+        point_estimate=point_estimate,
         jackknife_estimates=jackknife,
         acceleration=acceleration,
         bias_correction=z0,

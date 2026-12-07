@@ -177,7 +177,7 @@ def _subset_config(
 def _points(results: dict) -> dict:
     """Each pair's or subset's point; NaN where it was not computed."""
     return {
-        key: float("nan") if isinstance(unit, NotComputed) else unit.point
+        key: float("nan") if isinstance(unit, NotComputed) else unit.point_estimate
         for key, unit in results.items()
     }
 
@@ -658,7 +658,7 @@ class TestPairwiseComputationB:
         r1 = PairwisePermutationAnalysis(ratings, config).run()
         r2 = PairwisePermutationAnalysis(ratings, config).run()
         for pair in r1.pair_results:
-            assert r1.pair_results[pair].point == r2.pair_results[pair].point
+            assert r1.pair_results[pair].point_estimate == r2.pair_results[pair].point_estimate
             np.testing.assert_array_equal(
                 r1.pair_results[pair].confidence_interval.draws,
                 r2.pair_results[pair].confidence_interval.draws,
@@ -676,7 +676,7 @@ class TestPairwiseComputationB:
         # Observed values should be identical (same data)
         for pair in r1.pair_results:
             assert abs(
-                r1.pair_results[pair].point - r2.pair_results[pair].point
+                r1.pair_results[pair].point_estimate - r2.pair_results[pair].point_estimate
             ) < TOL
         # Bootstrap distributions should differ
         pair = sorted(r1.pair_results.keys())[0]
@@ -734,7 +734,7 @@ class TestPairwiseSparseData:
         unit = result.pair_results[(0, 1)]
         assert isinstance(unit, NotComputed)
         assert unit.reason == "raters r0, r1 share 0 subjects"
-        others = [result.pair_results[p].point for p in [(0, 2), (1, 2)]]
+        others = [result.pair_results[p].point_estimate for p in [(0, 2), (1, 2)]]
         assert result.mean_over_pairs == pytest.approx(np.mean(others), abs=TOL)
 
 
@@ -1009,7 +1009,7 @@ class TestPairwiseDifferentCoefficients:
 
         # For the pair (0,1) with very different marginals, values should differ
         assert abs(
-            r_cohen.pair_results[(0, 1)].point - r_scotts.pair_results[(0, 1)].point
+            r_cohen.pair_results[(0, 1)].point_estimate - r_scotts.pair_results[(0, 1)].point_estimate
         ) > 0.01
 
 
@@ -1213,7 +1213,7 @@ class TestSubsetComputationB:
         r = result.per_k_results[3]
 
         for subset, unit in _computed(r.subset_results).items():
-            ci, point = unit.confidence_interval, unit.point
+            ci, point = unit.confidence_interval, unit.point_estimate
             if ci.is_defined and not math.isnan(point):
                 assert ci.lower - TOL <= point <= ci.upper + TOL, (
                     f"subset {subset}: point {point:.4f} outside its own "
@@ -1262,8 +1262,8 @@ class TestSubsetComputationB:
         r2 = SubsetPermutationAnalysis(ratings, config).run()
         for subset in r1.per_k_results[3].subset_results:
             assert (
-                r1.per_k_results[3].subset_results[subset].point
-                == r2.per_k_results[3].subset_results[subset].point
+                r1.per_k_results[3].subset_results[subset].point_estimate
+                == r2.per_k_results[3].subset_results[subset].point_estimate
             )
 
 
@@ -1509,7 +1509,7 @@ class TestKeepDrawsChangesNoNumber:
             if isinstance(ua, NotComputed):
                 assert ub.reason == ua.reason, key
                 continue
-            assert ua.point == ub.point or (np.isnan(ua.point) and np.isnan(ub.point)), key
+            assert ua.point_estimate == ub.point_estimate or (np.isnan(ua.point_estimate) and np.isnan(ub.point_estimate)), key
             assert ua.confidence_interval.summary() == ub.confidence_interval.summary(), key
         np.testing.assert_array_equal(
             a.bootstrap_ci_of_mean.draws, b.bootstrap_ci_of_mean.draws,
@@ -1761,7 +1761,7 @@ class TestSubsetsNotComputed:
 
     def test_mean_leaves_them_out(self):
         result = self._run()
-        points = [unit.point for unit in _computed(result.subset_results).values()]
+        points = [unit.point_estimate for unit in _computed(result.subset_results).values()]
         assert 0 < len(points) < len(result.subset_results)
         assert result.mean_over_subsets == pytest.approx(np.nanmean(points), abs=TOL)
 

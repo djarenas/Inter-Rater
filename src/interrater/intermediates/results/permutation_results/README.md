@@ -23,7 +23,7 @@ PermutationResult               coefficient_name, ci_method, balance_profile,
 
 ## No single point estimate
 
-`PermutationResult` has no `point` field, since a permutation analysis produces a *collection*
+`PermutationResult` has no `point_estimate` attribute, since a permutation analysis produces a *collection*
 of coefficients (i.e. one per pair, one per subset). The mean over them is
 reported as its own field (`mean_over_pairs`, `mean_over_subsets`) rather than
 promoted to "the" estimate.

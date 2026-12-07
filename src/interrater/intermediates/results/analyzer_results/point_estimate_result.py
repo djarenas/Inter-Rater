@@ -75,7 +75,7 @@ class PointEstimateResult(PanelResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient value.
     confidence_interval : CIResult
         The interval and an account of how it was produced: its bounds and
@@ -117,7 +117,7 @@ class PointEstimateResult(PanelResult):
     random_state: int | None
 
     # Populated at this level
-    point: float
+    point_estimate: float
     confidence_interval: CIResult
     parts: AgreementParts | NotComputed
     kappa_max: float | NotComputed
@@ -136,9 +136,9 @@ class PointEstimateResult(PanelResult):
 
         # point must be a number
         # bool is a subclass of int in Python (PEP 285), so True would pass as 1
-        if isinstance(self.point, bool) or not isinstance(self.point, (int, float, np.integer, np.floating)):
+        if isinstance(self.point_estimate, bool) or not isinstance(self.point_estimate, (int, float, np.integer, np.floating)):
             raise TypeError(
-                f"{_ERROR_PREFIX}: point must be float, got {type(self.point).__name__}"
+                f"{_ERROR_PREFIX}: point_estimate must be float, got {type(self.point_estimate).__name__}"
             )
 
         # confidence_interval must be a CIResult.
@@ -172,13 +172,13 @@ class PointEstimateResult(PanelResult):
         # A BCa interval measured its bias correction against my point
         from ..ci_results.bca_bootstrap_ci_result import BCABootstrapCIResult
         if isinstance(self.confidence_interval, BCABootstrapCIResult) and not (
-            self.confidence_interval.point == self.point
-            or (math.isnan(self.confidence_interval.point) and math.isnan(self.point))
+            self.confidence_interval.point_estimate == self.point_estimate
+            or (math.isnan(self.confidence_interval.point_estimate) and math.isnan(self.point_estimate))
         ):
             raise ValueError(
                 f"{_ERROR_PREFIX}: the BCa interval was computed at point "
-                f"{self.confidence_interval.point}, but my point is "
-                f"{self.point}"
+                f"{self.confidence_interval.point_estimate}, but my point is "
+                f"{self.point_estimate}"
             )
 
         # A bootstrap interval was drawn with a seed; a parametric one used
@@ -249,11 +249,11 @@ class PointEstimateResult(PanelResult):
                 f"{_ERROR_PREFIX}: parts must be AgreementParts or NotComputed, "
                 f"got {type(self.parts).__name__}"
             )
-        if not self.parts.reproduces(float(self.point)):
+        if not self.parts.reproduces(float(self.point_estimate)):
             raise ValueError(
                 f"{_ERROR_PREFIX}: parts ({self.parts}) make "
                 f"{self.parts.compute_coefficient():.6f}, but the point "
-                f"estimate is {self.point:.6f}"
+                f"estimate is {self.point_estimate:.6f}"
             )
 
     def _check_kappa_max(self) -> None:
@@ -277,9 +277,9 @@ class PointEstimateResult(PanelResult):
                 f"{_ERROR_PREFIX}: kappa_max must be in [0, 1], "
                 f"got {self.kappa_max}"
             )
-        if not math.isnan(self.point) and self.point > self.kappa_max + _TOL:
+        if not math.isnan(self.point_estimate) and self.point_estimate > self.kappa_max + _TOL:
             raise ValueError(
-                f"{_ERROR_PREFIX}: the point estimate {self.point:.6f} exceeds "
+                f"{_ERROR_PREFIX}: the point estimate {self.point_estimate:.6f} exceeds "
                 f"kappa_max {self.kappa_max:.6f}, the most these marginals "
                 f"allow"
             )
@@ -298,7 +298,7 @@ class PointEstimateResult(PanelResult):
         ci = self.confidence_interval
         if not ci.is_defined:
             return False
-        return not (ci.lower <= self.point <= ci.upper)
+        return not (ci.lower <= self.point_estimate <= ci.upper)
 
     def __str__(self) -> str:
         """
@@ -339,7 +339,7 @@ class PointEstimateResult(PanelResult):
 
     def _headline(self) -> str:
         """= point [interval] (interval's own description), and where the point sits."""
-        parts = [f"= {self.point:.3f}"]
+        parts = [f"= {self.point_estimate:.3f}"]
 
         parts.append(str(self.confidence_interval))
         if self.point_outside_interval:
@@ -387,7 +387,7 @@ class PointEstimateResult(PanelResult):
         Returns
         -------
         dict
-            Keys: 'point' (float); 'ci' (the interval's own summary dict)
+            Keys: 'point_estimate' (float); 'ci' (the interval's own summary dict)
             plus 'ci_lower', 'ci_upper' and 'point_outside_interval' hoisted
             to the top level, since those are
             what a reader scans for; for a bootstrap interval,
@@ -400,7 +400,7 @@ class PointEstimateResult(PanelResult):
             'parts', 'kappa_max' and 'agreement_profile', each a plain value
             or ``{"not_computed": reason}``.
         """
-        result = {"point": float(self.point)}
+        result = {"point_estimate": float(self.point_estimate)}
         result["ci"] = self.confidence_interval.summary()
         result["ci_lower"] = self.confidence_interval.lower
         result["ci_upper"] = self.confidence_interval.upper

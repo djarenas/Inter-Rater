@@ -147,7 +147,7 @@ def plot_subset_strip(
         per_k = result[k]
         # A subset with too few usable subjects holds NotComputed: no value
         values = [
-            np.nan if isinstance(unit, NotComputed) else unit.point
+            np.nan if isinstance(unit, NotComputed) else unit.point_estimate
             for unit in per_k.subset_results.values()
         ]
         subsets = list(per_k.subset_results.keys())

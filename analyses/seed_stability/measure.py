@@ -314,7 +314,7 @@ def main() -> int:
                     ).estimate()
 
                     ci = result.confidence_interval
-                    points.add(round(float(result.point), 12))
+                    points.add(round(float(result.point_estimate), 12))
                     lowers.append(ci.lower)
 
                     if ci.method_used != method:
@@ -329,7 +329,7 @@ def main() -> int:
                         "ci_method":   method,
                         "B":           B,
                         "seed":        seed,
-                        "point":       result.point,
+                        "point":       result.point_estimate,
                         "lower":       ci.lower,
                         "upper":       ci.upper,
                         "width":       ci.upper - ci.lower,

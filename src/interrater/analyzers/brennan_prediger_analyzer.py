@@ -188,7 +188,7 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
         from ..intermediates.results import BrennanPredigerResult
 
         return BrennanPredigerResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,

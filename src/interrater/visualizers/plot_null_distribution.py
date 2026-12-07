@@ -93,9 +93,9 @@ def plot_null_distribution(
 
     # Ties within the same tolerance Analyzer._permutation_p_value counts
     # with, so the coloured bars add up to the count in the box.
-    tol = 100 * np.finfo(float).eps * max(abs(result.point), 1.0)
-    at_or_above = usable >= result.point - tol
-    at_or_below = usable <= result.point + tol
+    tol = 100 * np.finfo(float).eps * max(abs(result.point_estimate), 1.0)
+    at_or_above = usable >= result.point_estimate - tol
+    at_or_below = usable <= result.point_estimate + tol
     if result.alternative == "greater" or (
         result.alternative == "two-sided" and greater <= less
     ):
@@ -115,8 +115,8 @@ def plot_null_distribution(
         label=["shuffles", f"shuffles at or {side} the observed value"],
         zorder=1,
     )
-    ax.axvline(result.point, color="black", linewidth=1.5, zorder=3,
-               label=f"observed {result.point:.3f}")
+    ax.axvline(result.point_estimate, color="black", linewidth=1.5, zorder=3,
+               label=f"observed {result.point_estimate:.3f}")
 
     # ------------------------------------------------------------------ #
     # The p-value and its arithmetic

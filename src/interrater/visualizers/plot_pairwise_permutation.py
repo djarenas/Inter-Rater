@@ -177,9 +177,9 @@ def plot_pairwise_permutation(
             x_pos = x_center + offsets[j]
 
             # Skip pairs not computed, and NaN values
-            if isinstance(unit, NotComputed) or np.isnan(unit.point):
+            if isinstance(unit, NotComputed) or np.isnan(unit.point_estimate):
                 continue
-            value = unit.point
+            value = unit.point_estimate
 
             # Style from partner rater
             style = rater_style[partner_idx]
@@ -259,7 +259,7 @@ def plot_pairwise_permutation(
         unit for unit in result.pair_results.values()
         if not isinstance(unit, NotComputed)
     ]
-    all_values = [unit.point for unit in computed if not np.isnan(unit.point)]
+    all_values = [unit.point_estimate for unit in computed if not np.isnan(unit.point_estimate)]
     y_min = 0.0
     y_max = 1.0
     if all_values:

@@ -36,7 +36,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient on the full data, which z0 is measured against.
     jackknife_estimates : np.ndarray | NotComputed
         One leave-one-subject-out value of the coefficient per subject.
@@ -62,7 +62,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
     draws: np.ndarray | NotComputed = field(compare=False, repr=False)
 
     # Populated at this level
-    point: float
+    point_estimate: float
     # As with draws: not a default value; left out of == and repr
     jackknife_estimates: np.ndarray | NotComputed = field(compare=False, repr=False)
     acceleration: float
@@ -93,7 +93,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
         # point, acceleration and bias_correction must be numbers; the two
         # corrections must also be finite, or BCa could not have run
         for name, value in (
-            ("point", self.point),
+            ("point_estimate", self.point_estimate),
             ("acceleration", self.acceleration),
             ("bias_correction", self.bias_correction),
         ):
@@ -110,7 +110,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
         ):
             if not np.isfinite(value):
                 raise ValueError(f"{name} must be finite, got {value}")
-        object.__setattr__(self, "point", float(self.point))
+        object.__setattr__(self, "point_estimate", float(self.point_estimate))
         object.__setattr__(self, "acceleration", float(self.acceleration))
         object.__setattr__(self, "bias_correction", float(self.bias_correction))
 
@@ -133,7 +133,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
         # z0 and the bounds are the ones my draws give
         if isinstance(self.draws, NotComputed):
             return
-        bias_correction = self.compute_bias_correction(self.draws, self.point)
+        bias_correction = self.compute_bias_correction(self.draws, self.point_estimate)
         if not np.isclose(self.bias_correction, bias_correction, rtol=0, atol=_TOL):
             raise ValueError(
                 f"bias_correction {self.bias_correction} is not the one my "

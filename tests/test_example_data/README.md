@@ -287,7 +287,7 @@ gives 0.89216 for Gwet cont3x3 weighted Cohen.*
 ### Structural assertions (all weighted tests)
 
 Each weighted test in the dataset sections above also checks:
-- `result.point != unweighted_point` (weights changed the estimate)
+- `result.point_estimate != unweighted_point` (weights changed the estimate)
 - CI structure (lower < point < upper)
 - `result.weights_type` matches the requested type
 

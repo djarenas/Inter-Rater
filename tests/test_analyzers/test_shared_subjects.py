@@ -99,7 +99,7 @@ def _config(name: str):
 def _points(results: dict) -> dict:
     """Each pair's or subset's point; NaN where it was not computed."""
     return {
-        key: float("nan") if isinstance(unit, NotComputed) else unit.point
+        key: float("nan") if isinstance(unit, NotComputed) else unit.point_estimate
         for key, unit in results.items()
     }
 

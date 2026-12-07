@@ -506,7 +506,7 @@ class TestHypothesisTestUndefinedCoefficient:
         ht = HypothesisTestConfig(method="permutation", n_permutations=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(_all_same_ratings(3), config).hypothesis_test()
-        assert result.point == 1.0
+        assert result.point_estimate == 1.0
         assert not result.reject_null
 
 
@@ -707,7 +707,7 @@ class TestParametricNullNeedsItsAssumptions:
 
         analyzer = CohenKappaAnalyzer(_three_cat_ratings(2, ordered=True), self._configs(CohenKappaConfig)[which])
         result = analyzer.estimate() if which == 0 else analyzer.hypothesis_test()
-        assert np.isfinite(result.point)
+        assert np.isfinite(result.point_estimate)
 
     def test_other_methods_on_unbalanced_data_unaffected(self):
         from interrater.analyzers import FleissKappaAnalyzer
@@ -849,7 +849,7 @@ class TestSmokeEstimates:
         a = FleissKappaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
         assert len(result.confidence_interval.draws) == 10
@@ -862,7 +862,7 @@ class TestSmokeEstimates:
         a = GwetAC1Analyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
         assert len(result.confidence_interval.draws) == 10
@@ -877,7 +877,7 @@ class TestSmokeEstimates:
         a = BrennanPredigerAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
 
@@ -891,7 +891,7 @@ class TestSmokeEstimates:
         a = KrippendorffAlphaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
 
@@ -903,7 +903,7 @@ class TestSmokeEstimates:
         a = ScottsAnalyzer(_make_ratings(2), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
 
@@ -915,7 +915,7 @@ class TestSmokeEstimates:
         a = CohenKappaAnalyzer(_make_ratings(2), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
         assert len(result.confidence_interval.draws) == 10
@@ -928,7 +928,7 @@ class TestSmokeEstimates:
         a = CongerKappaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
 
@@ -940,7 +940,7 @@ class TestSmokeEstimates:
         a = LightKappaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
         assert result.confidence_interval.draws is not None
         assert hasattr(result, "n_pairs")
@@ -958,7 +958,7 @@ class TestSmokeEstimates:
             a = CohenKappaAnalyzer(_make_ratings(2), config)
             result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_parametric_interval(result)
         assert not isinstance(result.confidence_interval, BootstrapCIResult)
 
@@ -975,7 +975,7 @@ class TestSmokeEstimates:
             a = FleissKappaAnalyzer(_make_ratings(3), config)
             result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_parametric_interval(result)
         assert not isinstance(result.confidence_interval, BootstrapCIResult)
 
@@ -992,7 +992,7 @@ class TestSmokeEstimates:
             a = ScottsAnalyzer(_make_ratings(2), config)
             result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_parametric_interval(result)
         assert not isinstance(result.confidence_interval, BootstrapCIResult)
 
@@ -1375,7 +1375,7 @@ class TestResultsCarryTheirParts:
         result = FleissKappaAnalyzer(_three_cat_ratings(3, ordered=True), config).estimate()
         assert result.weights_type == "linear"
         assert result.parts.weighted
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_scott_parts(self, two_rater_ratings):
         from interrater import NotComputed
@@ -1418,7 +1418,7 @@ class TestResultsCarryTheirParts:
         result = BrennanPredigerAnalyzer(_three_cat_ratings(3, ordered=True), config).estimate()
         assert result.parts.weighted
         assert result.parts.chance == pytest.approx(np.sum(result.weight_matrix) / 9)
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_krippendorff_parts(self, fleiss_1971_ratings):
         from interrater import NotComputed
@@ -1438,7 +1438,7 @@ class TestResultsCarryTheirParts:
         config = KrippendorffAlphaConfig(n_resamples=10, random_state=42, ci_method="percentile")
         result = KrippendorffAlphaAnalyzer(_three_cat_ratings(3, ordered=True), config).estimate()
         assert result.parts.weighted
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_krippendorff_parts_on_unbalanced_data(self):
         """Where De and the profile's shares part ways; the parts still rebuild alpha."""
@@ -1448,7 +1448,7 @@ class TestResultsCarryTheirParts:
         config = KrippendorffAlphaConfig(n_resamples=10, random_state=42, ci_method="percentile")
         result = KrippendorffAlphaAnalyzer(_three_cat_ratings(3, unbalanced=True), config).estimate()
         assert not result.balance_profile.is_balanced
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_cohen_parts_and_ceiling(self, two_rater_ratings):
         from interrater.analyzers import CohenKappaAnalyzer
@@ -1463,7 +1463,7 @@ class TestResultsCarryTheirParts:
         assert result.parts.chance == pytest.approx(float((p_a * p_b).sum()))
         pe = result.parts.chance
         assert result.kappa_max == pytest.approx((np.minimum(p_a, p_b).sum() - pe) / (1 - pe))
-        assert result.point <= result.kappa_max
+        assert result.point_estimate <= result.kappa_max
 
     def test_weighted_cohen_ceiling_from_the_linear_program(self):
         from interrater.analyzers import CohenKappaAnalyzer
@@ -1476,7 +1476,7 @@ class TestResultsCarryTheirParts:
         p_a, p_b = analyzer._compute_marginals()
         assert result.parts.weighted
         assert result.kappa_max == pytest.approx(cohen_kappa_max(p_a, p_b, analyzer.weights))
-        assert result.point <= result.kappa_max
+        assert result.point_estimate <= result.kappa_max
 
     def test_conger_pair_gets_cohens_ceiling(self, two_rater_ratings):
         from interrater.analyzers import CohenKappaAnalyzer, CongerKappaAnalyzer
@@ -1488,7 +1488,7 @@ class TestResultsCarryTheirParts:
         conger = CongerKappaAnalyzer(
             two_rater_ratings, CongerKappaConfig(n_resamples=10, random_state=42, ci_method="percentile"),
         ).estimate()
-        assert conger.point == pytest.approx(cohen.point)
+        assert conger.point_estimate == pytest.approx(cohen.point_estimate)
         assert conger.parts.chance == pytest.approx(cohen.parts.chance)
         assert conger.kappa_max == pytest.approx(cohen.kappa_max)
 
@@ -1501,7 +1501,7 @@ class TestResultsCarryTheirParts:
         result = CongerKappaAnalyzer(three_rater_ratings, config).estimate()
         assert isinstance(result.kappa_max, NotComputed)
         assert "3 or more raters" in result.kappa_max.reason
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_light_pairs(self, three_rater_ratings):
         """Each pair's kappa is Cohen's on that pair; their mean is Light's."""
@@ -1524,7 +1524,7 @@ class TestResultsCarryTheirParts:
             assert parts.compute_coefficient() == pytest.approx(cohen_kappa(pair_data))
             assert parts.compute_coefficient() <= result.pair_kappa_max[pair] + 1e-12
             kappas.append(parts.compute_coefficient())
-        assert result.point == pytest.approx(np.mean(kappas))
+        assert result.point_estimate == pytest.approx(np.mean(kappas))
 
 
 class TestCongerNeedsCompleteData:
@@ -1768,7 +1768,7 @@ class TestOneEstimate:
             config_cls(n_resamples=50, random_state=42, ci_method="percentile"),
         )
         result = analyzer.estimate()
-        again = analyzer._result(result.point, result.confidence_interval)
+        again = analyzer._result(result.point_estimate, result.confidence_interval)
         assert type(again) is type(result)
         assert str(again) == str(result)
         assert again.summary() == result.summary()

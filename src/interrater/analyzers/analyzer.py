@@ -452,7 +452,7 @@ class Analyzer(ABC):
             coefficient_name=self._COEFFICIENT_KEY,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
-            point=point,
+            point_estimate=point,
             method="permutation",
             alternative=counts["alternative"],
             p_value=counts["p_value"],

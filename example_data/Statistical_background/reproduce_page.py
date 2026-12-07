@@ -173,11 +173,11 @@ def check_professors(checks: PageChecks) -> None:
     cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
     checks.check_rounded("professors: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("professors: p_e", cohen.parts.chance, page["p_e"])
-    checks.check_rounded("professors: Cohen's kappa", cohen.point, page["kappa"])
+    checks.check_rounded("professors: Cohen's kappa", cohen.point_estimate, page["kappa"])
     bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
-    checks.check_rounded("professors: Bennett's S", bp.point, page["S"])
+    checks.check_rounded("professors: Bennett's S", bp.point_estimate, page["S"])
     ac1 = estimate(GwetAC1Analyzer, GwetAC1Config, ratings, settings)
-    checks.check_rounded("professors: Gwet's AC1", ac1.point, page["AC1"])
+    checks.check_rounded("professors: Gwet's AC1", ac1.point_estimate, page["AC1"])
 
 
 def check_strict_grader(checks: PageChecks) -> None:
@@ -191,10 +191,10 @@ def check_strict_grader(checks: PageChecks) -> None:
     checks.check_rounded("strict grader: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("strict grader: p_e individual", cohen.parts.chance,
                          page["p_e_individual"])
-    checks.check_rounded("strict grader: Cohen's kappa", cohen.point, page["kappa"])
+    checks.check_rounded("strict grader: Cohen's kappa", cohen.point_estimate, page["kappa"])
     checks.check_rounded("strict grader: p_e pooled", scott.parts.chance,
                          page["p_e_pooled"])
-    checks.check_rounded("strict grader: Scott's pi", scott.point, page["pi"])
+    checks.check_rounded("strict grader: Scott's pi", scott.point_estimate, page["pi"])
     checks.check_rounded("strict grader: pooled - individual",
                          scott.parts.chance - cohen.parts.chance, page["gap"])
 
@@ -205,8 +205,8 @@ def check_strict_grader(checks: PageChecks) -> None:
                                 "strict_grader/strict_grader_4categories_semantics.yaml",
                                 "strict_grader/strict_grader_4categories_cleaner_config.yaml")
     s_4 = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings_4, settings)
-    checks.check_rounded("Scott's quote: S with 2 categories", s_2.point, quote["S_2"])
-    checks.check_rounded("Scott's quote: S with 4 categories", s_4.point, quote["S_4"])
+    checks.check_rounded("Scott's quote: S with 2 categories", s_2.point_estimate, quote["S_2"])
+    checks.check_rounded("Scott's quote: S with 4 categories", s_4.point_estimate, quote["S_4"])
 
 
 def check_pathologists(checks: PageChecks) -> None:
@@ -220,13 +220,13 @@ def check_pathologists(checks: PageChecks) -> None:
     checks.check_rounded("pathologists: p_e", cohen.parts.chance, page["p_e"])
     checks.check_rounded("pathologists: headroom 1 - p_e", 1 - cohen.parts.chance,
                          page["headroom"])
-    checks.check_rounded("pathologists: Cohen's kappa", cohen.point, page["kappa"])
+    checks.check_rounded("pathologists: Cohen's kappa", cohen.point_estimate, page["kappa"])
     bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
     checks.check_rounded("pathologists: Bennett's S p_e", bp.parts.chance, page["S_p_e"])
-    checks.check_rounded("pathologists: Bennett's S", bp.point, page["S"])
+    checks.check_rounded("pathologists: Bennett's S", bp.point_estimate, page["S"])
     ac1 = estimate(GwetAC1Analyzer, GwetAC1Config, ratings, settings)
     checks.check_rounded("pathologists: AC1 p_e", ac1.parts.chance, page["AC1_p_e"])
-    checks.check_rounded("pathologists: Gwet's AC1", ac1.point, page["AC1"])
+    checks.check_rounded("pathologists: Gwet's AC1", ac1.point_estimate, page["AC1"])
 
     table = crosstab(ratings)                 # rows A, columns B; 0 = cancer
     checks.check_equal("pathologists: A's cancers B confirmed", int(table[0, 0]),
@@ -247,9 +247,9 @@ def check_sweep(checks: PageChecks) -> None:
         bp = estimate(BrennanPredigerAnalyzer, BrennanPredigerConfig, ratings, settings)
         gwet = estimate(GwetAC1Analyzer, GwetAC1Config, ratings, settings)
         checks.check_rounded(f"sweep {percent}%: p_o", cohen.parts.observed, p_o)
-        checks.check_rounded(f"sweep {percent}%: kappa", cohen.point, kappa)
-        checks.check_rounded(f"sweep {percent}%: S", bp.point, s)
-        checks.check_rounded(f"sweep {percent}%: AC1", gwet.point, ac1)
+        checks.check_rounded(f"sweep {percent}%: kappa", cohen.point_estimate, kappa)
+        checks.check_rounded(f"sweep {percent}%: S", bp.point_estimate, s)
+        checks.check_rounded(f"sweep {percent}%: AC1", gwet.point_estimate, ac1)
         if percent == 2:
             calls = crosstab(ratings)[0].sum() / ratings.n_subjects
             checks.check_rounded("sweep 2%: A's cancer call rate", calls,
@@ -266,8 +266,8 @@ def check_biopsies(checks: PageChecks) -> None:
     scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
     checks.check_rounded("biopsies, 2 raters: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("biopsies, 2 raters: p_e", cohen.parts.chance, page["p_e"])
-    checks.check_rounded("biopsies, 2 raters: Cohen's kappa", cohen.point, page["kappa"])
-    checks.check_rounded("biopsies, 2 raters: Scott's pi", scott.point, page["kappa"])
+    checks.check_rounded("biopsies, 2 raters: Cohen's kappa", cohen.point_estimate, page["kappa"])
+    checks.check_rounded("biopsies, 2 raters: Scott's pi", scott.point_estimate, page["kappa"])
 
 
 def load_generator():
@@ -317,21 +317,21 @@ def check_panel(checks: PageChecks) -> None:
         counts = ratings.to_nij_matrix().matrix
         agree_all = float(np.mean(counts.max(axis=1) == k))
         kappa, lower, upper, unanimity = PAGE["panel_observed"][k]
-        checks.check_rounded(f"panel k={k}: observed kappa_F", fleiss.point, kappa)
+        checks.check_rounded(f"panel k={k}: observed kappa_F", fleiss.point_estimate, kappa)
         checks.check_rounded(f"panel k={k}: observed CI lower", interval.lower, lower)
         checks.check_rounded(f"panel k={k}: observed CI upper", interval.upper, upper)
         checks.check_rounded(f"panel k={k}: observed all agree %", 100 * agree_all,
                              unanimity)
         checks.check_inside(f"panel k={k}: theoretical kappa in observed CI",
                             theory[2], interval.lower, interval.upper)
-        observed["kappa"].append(fleiss.point)
+        observed["kappa"].append(fleiss.point_estimate)
         observed["p_o"].append(fleiss.parts.observed)
         observed["p_e"].append(fleiss.parts.chance)
         if k == 2:
             # The page: Fleiss' kappa is Scott's pi for two raters
             scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
             checks.check_equal("panel k=2: Fleiss equals Scott's pi",
-                               bool(np.isclose(fleiss.point, scott.point,
+                               bool(np.isclose(fleiss.point_estimate, scott.point_estimate,
                                                rtol=0, atol=1e-12)), True)
 
     for name, (low, high) in PAGE["panel_ranges"].items():

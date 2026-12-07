@@ -167,7 +167,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
             coefficient_name=self._COEFFICIENT_KEY,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
-            point=point,
+            point_estimate=point,
             method="parametric_null",
             alternative=ht_config.alternative,
             p_value=p_value,
@@ -277,7 +277,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
         return FleissKappaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,

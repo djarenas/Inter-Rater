@@ -63,8 +63,8 @@ def _assert_brackets_point(result) -> None:
     ci = result.confidence_interval
     assert ci is not None, "no interval was computed"
     assert ci.is_defined, f"interval has no bounds: {ci}"
-    assert ci.lower < result.point < ci.upper, (
-        f"point {result.point:.4f} outside its own interval {ci}"
+    assert ci.lower < result.point_estimate < ci.upper, (
+        f"point {result.point_estimate:.4f} outside its own interval {ci}"
     )
 
 
@@ -93,14 +93,14 @@ class TestSR1PrelimWeighted:
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.593, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.593, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = FleissKappaAnalyzer(sr1_prelim_ratings, fast_fleiss_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "quadratic"
@@ -117,14 +117,14 @@ class TestSR1PrelimWeighted:
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.555, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.555, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = KrippendorffAlphaAnalyzer(sr1_prelim_ratings, fast_krippendorff_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "linear"
@@ -168,7 +168,7 @@ class TestSR1PrelimWeightsFromSemantics:
         config = request.getfixturevalue(config_name)
         a = analyzer_cls(from_file, config).estimate()
         b = analyzer_cls(inline, config).estimate()
-        assert a.point == b.point
+        assert a.point_estimate == b.point_estimate
         assert a.confidence_interval.as_tuple() == b.confidence_interval.as_tuple()
         assert a.weights_type == b.weights_type == "custom"
         assert a.weight_matrix == b.weight_matrix == SR1_MATRIX
@@ -200,8 +200,8 @@ class TestSR1PrelimWeightsFromSemantics:
         config = request.getfixturevalue(config_name)
         declared = analyzer_cls(sr1_prelim_with_semantics(semantics), config).estimate()
         ordered = analyzer_cls(ordered_ratings("sr1_prelim", "quadratic"), config).estimate()
-        assert declared.point == pytest.approx(ordered.point, abs=1e-12)
-        assert declared.point == pytest.approx(expected, abs=5e-5)
+        assert declared.point_estimate == pytest.approx(ordered.point_estimate, abs=1e-12)
+        assert declared.point_estimate == pytest.approx(expected, abs=5e-5)
         assert declared.weight_matrix == ordered.weight_matrix
 
     def test_loads_from_any_working_directory(self, tmp_path, monkeypatch):
@@ -246,14 +246,14 @@ class TestGwetCont3x3Weighted:
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.892, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.892, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = CohenKappaAnalyzer(gwet_ratings, fast_cohen_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "quadratic"
@@ -280,11 +280,11 @@ class TestGwetAC2:
         self, ordered_ratings, fast_gwet_config, dataset, weighting, irrcac, request,
     ):
         result = GwetAC1Analyzer(ordered_ratings(dataset, weighting), fast_gwet_config).estimate()
-        assert result.point == pytest.approx(irrcac, abs=5e-6)
+        assert result.point_estimate == pytest.approx(irrcac, abs=5e-6)
         _assert_brackets_point(result)
         unweighted = request.getfixturevalue(f"{dataset}_ratings")
-        assert result.point != pytest.approx(
-            GwetAC1Analyzer(unweighted, fast_gwet_config).estimate().point, abs=1e-6
+        assert result.point_estimate != pytest.approx(
+            GwetAC1Analyzer(unweighted, fast_gwet_config).estimate().point_estimate, abs=1e-6
         )
         assert result.weights_type == weighting
         assert f"{weighting} weights (AC2)" in str(result)
@@ -292,7 +292,7 @@ class TestGwetAC2:
     def test_unweighted_is_ac1(self, gwet_ratings, fast_gwet_config):
         """Unordered categories: no weights, AC1, and the data line says unweighted."""
         result = GwetAC1Analyzer(gwet_ratings, fast_gwet_config).estimate()
-        assert result.point == pytest.approx(0.84933, abs=5e-6)
+        assert result.point_estimate == pytest.approx(0.84933, abs=5e-6)
         assert result.weights_type == "identity"
         assert "AC2" not in str(result)
 
@@ -320,14 +320,14 @@ class TestSynthetic2RaterWeighted:
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.651, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.651, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = BrennanPredigerAnalyzer(synthetic_ratings, fast_bp_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "linear"

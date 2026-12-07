@@ -129,8 +129,8 @@ def plot_bootstrap_distribution(
                   f"[{ci.lower:.3f}, {ci.upper:.3f}]",
         )
 
-    ax.axvline(result.point, color="black", linewidth=1.5, zorder=3,
-               label=f"point estimate {result.point:.3f}")
+    ax.axvline(result.point_estimate, color="black", linewidth=1.5, zorder=3,
+               label=f"point estimate {result.point_estimate:.3f}")
 
     if ci.method_used == "bca":
         _draw_bca_view(ax, usable, ci)
@@ -149,7 +149,7 @@ def plot_bootstrap_distribution(
             f"for {_METHOD_NAMES[ci.method_used]}"
         )
     if discrete:
-        at_point = float(np.mean(np.round(usable, 10) == round(result.point, 10)))
+        at_point = float(np.mean(np.round(usable, 10) == round(result.point_estimate, 10)))
         caption += (
             f"\n{distinct.size} distinct values; {at_point:.1%} of draws "
             f"equal the point estimate"

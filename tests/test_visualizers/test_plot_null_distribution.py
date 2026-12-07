@@ -105,7 +105,7 @@ def test_cap_at_one_is_stated():
     null = np.array([-0.2, -0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2])
     result = HypothesisTestResult(
         coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
-        point=0.0, method="permutation", alternative="two-sided",
+        point_estimate=0.0, method="permutation", alternative="two-sided",
         p_value=1.0, alpha=0.05, reject_null=False,
         z_statistic=None, null_variance=None, null_variance_reference=None,
         null_distribution=null, n_permutations=9,
@@ -131,7 +131,7 @@ def test_caption_counts_usable_shuffles():
     null = np.array([0.1, np.nan, 0.2, 0.3, np.nan, 0.0, 0.1, 0.2, 0.1, 0.0])
     result = HypothesisTestResult(
         coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
-        point=0.1, method="permutation", alternative="two-sided",
+        point_estimate=0.1, method="permutation", alternative="two-sided",
         p_value=1.0, alpha=0.05, reject_null=False,
         z_statistic=None, null_variance=None, null_variance_reference=None,
         null_distribution=null, n_permutations=10,

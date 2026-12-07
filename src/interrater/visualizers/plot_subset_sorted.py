@@ -90,7 +90,7 @@ def plot_subset_sorted(
     # holds NotComputed: no value, no interval.
     units = [
         (subset, np.nan, None) if isinstance(unit, NotComputed)
-        else (subset, unit.point, unit.confidence_interval)
+        else (subset, unit.point_estimate, unit.confidence_interval)
         for subset, unit in result.subset_results.items()
     ]
     sorted_subsets = sorted(

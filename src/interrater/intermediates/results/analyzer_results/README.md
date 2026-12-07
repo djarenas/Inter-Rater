@@ -4,10 +4,10 @@ These classes are organized so that each coefficient gets its own result.
 Every class descends from `PointEstimateResult`, which is the shape an
 analyzer returns when it has estimated a single coefficient. It holds:
 
-- `point`: the estimate.
+- `point_estimate`: the estimate.
 - `confidence_interval`: required; a bootstrap interval holds its draws.
 - `parts`: the observed and chance terms the point was built from. They must
-  rebuild it: `(Po - Pe) / (1 - Pe)` must equal `point`, and a result whose
+  rebuild it: `(Po - Pe) / (1 - Pe)` must equal `point_estimate`, and a result whose
   parts give a different number is refused at construction.
 - `kappa_max`: the ceiling the raters' marginals allow, where that applies.
 - `balance_profile`: ratings per subject.
@@ -38,7 +38,7 @@ bootstrap one.
 
 | Class                      | What It Holds                                   | Why It Exists                                                                 |
 |----------------------------|--------------------------------------------------|-------------------------------------------------------------------------------|
-| `PointEstimateResult`      | point, CI, bootstrap distribution, parts, kappa_max, balance, rater and agreement profiles | Shared base for all single-coefficient results.                              |
+| `PointEstimateResult`      | point_estimate, CI, bootstrap distribution, parts, kappa_max, balance, rater and agreement profiles | Shared base for all single-coefficient results.                              |
 | `IndividualMarginalResult` | (inherits `PointEstimateResult`)                  | Internal base for coefficients built from each rater's own marginals. Not exported. |
 | `FleissKappaResult`        | is_exact                                         | Fleiss' kappa for multiple raters. Exact when balanced.                       |
 | `ScottsPiResult`           | is_exact                                         | Scott's pi. No weights. Exact when balanced.                                  |

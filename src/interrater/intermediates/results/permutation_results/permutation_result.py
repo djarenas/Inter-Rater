@@ -165,7 +165,7 @@ class PermutationResult(PanelResult):
         -------
         pd.DataFrame
             Columns: raters (by name, "ann, cat"), positions (the key in
-            pair_results or subset_results, "0, 2"), estimate, ci_lower,
+            pair_results or subset_results, "0, 2"), point_estimate, ci_lower,
             ci_upper, point_outside_interval, method_used, n_failed,
             subjects, not_computed.
             Undefined or empty values are NaN, in text columns too, so the
@@ -181,7 +181,7 @@ class PermutationResult(PanelResult):
                 {
                     "raters": self._named(raters),
                     "positions": ", ".join(map(str, raters)),
-                    "estimate": float(value),
+                    "point_estimate": float(value),
                     "ci_lower": float(ci.lower) if ci is not None else nan,
                     "ci_upper": float(ci.upper) if ci is not None else nan,
                     "point_outside_interval": outside if outside is not None else nan,
@@ -198,7 +198,7 @@ class PermutationResult(PanelResult):
                 for raters, value, ci, outside, subjects, reason in self._units()
             ],
             columns=[
-                "raters", "positions", "estimate", "ci_lower", "ci_upper",
+                "raters", "positions", "point_estimate", "ci_lower", "ci_upper",
                 "point_outside_interval", "method_used", "n_failed",
                 "subjects", "not_computed",
             ],
@@ -243,7 +243,7 @@ class PermutationResult(PanelResult):
                 rows.append((raters, float("nan"), None, None, None, unit.reason))
             else:
                 rows.append((
-                    raters, float(unit.point), unit.confidence_interval,
+                    raters, float(unit.point_estimate), unit.confidence_interval,
                     unit.point_outside_interval,
                     unit.balance_profile.n_subjects, None,
                 ))
@@ -345,7 +345,7 @@ class PermutationResult(PanelResult):
                     f"result says '{self.weights_type}'; the mean is "
                     f"weighted as its {word}s are"
                 )
-            points.append(float(unit.point))
+            points.append(float(unit.point_estimate))
             kept.add(not isinstance(unit.confidence_interval.draws, NotComputed))
 
         # keep_draws applies to the whole analysis, so a mix is a bug

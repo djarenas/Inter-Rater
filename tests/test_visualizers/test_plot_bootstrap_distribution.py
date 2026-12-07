@@ -77,7 +77,7 @@ def test_bca_shows_both_intervals_and_corrections(ratings):
     legend = _legend(fig)
     assert any(f"BCa interval [{ci.lower:.3f}, {ci.upper:.3f}]" in s for s in legend)
     assert any("percentile interval, for comparison" in s for s in legend)
-    assert any(f"point estimate {result.point:.3f}" in s for s in legend)
+    assert any(f"point estimate {result.point_estimate:.3f}" in s for s in legend)
     box = _texts(fig)
     assert f"z0 = {ci.bias_correction:+.3f}" in box
     assert f"a  = {ci.acceleration:+.4f}" in box

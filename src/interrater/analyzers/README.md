@@ -119,7 +119,7 @@ its config has already refused `parametric_null`.
 analyzer = FleissKappaAnalyzer(ratings, config)
 result = analyzer.estimate()
 
-result.point               # 0.430
+result.point_estimate      # 0.430
 result.confidence_interval # BootstrapCIResult, not a tuple of two floats
 result.ci_method           # "percentile"
 result.balance_profile     # BalanceProfile(...)

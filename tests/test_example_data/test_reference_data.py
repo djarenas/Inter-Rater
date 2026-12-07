@@ -48,8 +48,8 @@ def _assert_brackets_point(result) -> None:
     ci = result.confidence_interval
     assert ci is not None, "no interval was computed"
     assert ci.is_defined, f"interval has no bounds: {ci}"
-    assert ci.lower < result.point < ci.upper, (
-        f"point {result.point:.4f} outside its own interval {ci}"
+    assert ci.lower < result.point_estimate < ci.upper, (
+        f"point {result.point_estimate:.4f} outside its own interval {ci}"
     )
 
 
@@ -67,7 +67,7 @@ class TestFleiss1971:
         analyzer = FleissKappaAnalyzer(fleiss1971_ratings, fast_fleiss_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.430, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.430, abs=TOL)
         _assert_brackets_point(result)
 
     def test_gwet_ac1(self, fleiss1971_ratings, fast_gwet_config):
@@ -75,7 +75,7 @@ class TestFleiss1971:
         analyzer = GwetAC1Analyzer(fleiss1971_ratings, fast_gwet_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.448, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.448, abs=TOL)
         _assert_brackets_point(result)
 
     def test_brennan_prediger(self, fleiss1971_ratings, fast_bp_config):
@@ -83,7 +83,7 @@ class TestFleiss1971:
         analyzer = BrennanPredigerAnalyzer(fleiss1971_ratings, fast_bp_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.444, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.444, abs=TOL)
         _assert_brackets_point(result)
 
 
@@ -101,7 +101,7 @@ class TestGwetCont3x3:
         analyzer = CohenKappaAnalyzer(gwet_ratings, fast_cohen_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.796, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.796, abs=TOL)
         _assert_brackets_point(result)
 
     def test_gwet_ac1_ratings(self, gwet_ratings, fast_gwet_config):
@@ -109,7 +109,7 @@ class TestGwetCont3x3:
         analyzer = GwetAC1Analyzer(gwet_ratings, fast_gwet_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.849, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.849, abs=TOL)
         _assert_brackets_point(result)
 
     def test_krippendorff_alpha_ratings(self, gwet_ratings, fast_krippendorff_config):
@@ -117,7 +117,7 @@ class TestGwetCont3x3:
         analyzer = KrippendorffAlphaAnalyzer(gwet_ratings, fast_krippendorff_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.797, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.797, abs=TOL)
         _assert_brackets_point(result)
 
 
@@ -136,7 +136,7 @@ class TestSynthetic2Rater:
         analyzer = CohenKappaAnalyzer(synthetic_ratings, fast_cohen_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.641, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.641, abs=TOL)
         _assert_brackets_point(result)
 
     def test_scotts_pi(self, synthetic_ratings, fast_scotts_config):
@@ -144,7 +144,7 @@ class TestSynthetic2Rater:
         analyzer = ScottsAnalyzer(synthetic_ratings, fast_scotts_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.641, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.641, abs=TOL)
         _assert_brackets_point(result)
 
 
@@ -170,7 +170,7 @@ class TestBcaEndToEnd:
         result = analyzer.estimate()
         ci = result.confidence_interval
 
-        assert result.point == pytest.approx(0.430, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.430, abs=TOL)
         assert ci.method_intended == "bca"
         assert ci.method_used == "bca"
         assert ci.degraded is False

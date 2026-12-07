@@ -72,7 +72,7 @@ class IndividualMarginalResult(PointEstimateResult):
     random_state: int | None
 
     # Inherited from parent class PointEstimateResult
-    point: float
+    point_estimate: float
     confidence_interval: CIResult
 
     # Constructor ------------------------------------------------------------ #
