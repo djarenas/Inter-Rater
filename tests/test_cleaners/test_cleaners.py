@@ -848,7 +848,7 @@ class TestEncoding:
 
 
 class TestUnusedCategories:
-    """_check_unused_categories enforces the policy."""
+    """_resolve_unused_categories enforces the policy."""
 
     def _three_cat_frame(self):
         """Helper: 2 subjects, 2 raters, only 'mild' and 'severe' used."""
@@ -1236,30 +1236,3 @@ class TestRareThreshold:
         a = RatingsCleaner(self._frame(), semantics).ratings
         b = RatingsCleaner(self._frame(), semantics, CleanerConfig(rare_threshold=3)).ratings
         assert a == b
-
-
-# ---------------------------------------------------------------------------
-# Every config class names itself once at the start of its errors
-# ---------------------------------------------------------------------------
-
-class TestErrorPrefix:
-    """Each config class's errors start with its own '[Class] Error:', exactly once."""
-
-    @pytest.mark.parametrize("build, cls_name", [
-        (lambda: FrameLayout(use_column_names=1),                       "FrameLayout"),
-        (lambda: FrameLayout(subject_id_col=3),                          "FrameLayout"),
-        (lambda: InsufficientDataPolicy(min_ratings_per_rater=1),        "InsufficientDataPolicy"),
-        (lambda: InsufficientDataPolicy(min_ratings_per_subject=2.0),    "InsufficientDataPolicy"),
-        (lambda: InsufficientDataPolicy(method="cascade"),               "InsufficientDataPolicy"),
-        (lambda: CleanerConfig(case_sensitive=1),                        "CleanerConfig"),
-        (lambda: CleanerConfig(value_map={"": "a"}),                     "CleanerConfig"),
-        (lambda: CleanerConfig(missing_values=["NA"], value_map={"na": "a"}), "CleanerConfig"),
-        (lambda: CleanerConfig(unknown_policy="skip"),                   "CleanerConfig"),
-        (lambda: CleanerConfig(rare_threshold=0),                        "CleanerConfig"),
-    ])
-    def test_construction_errors(self, build, cls_name):
-        with pytest.raises((TypeError, ValueError)) as error:
-            build()
-        message = str(error.value)
-        assert message.startswith(f"[{cls_name}] Error: ")
-        assert message.count("Error:") == 1

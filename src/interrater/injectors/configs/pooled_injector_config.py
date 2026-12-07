@@ -40,11 +40,9 @@ class PooledInjectorConfig(InjectorConfig):
         use all raters. Bounds checking happens at generate time
         in the injector, not here.
     n_new_raters : int
-        How many synthetic raters to inject; each draws independently
-        (from InjectorConfig).
+        Inherited from InjectorConfig.
     random_state : int, default 42
-        Seed for reproducibility, mixed with the step's position in the
-        pipeline (from InjectorConfig).
+        Inherited from InjectorConfig.
     """
 
     smoothing: float = 0.0
@@ -105,8 +103,8 @@ class PooledInjectorConfig(InjectorConfig):
         """
         Build a config from a plain dictionary.
 
-        Turns exclude_raters from a list (as YAML gives it) into a tuple,
-        then calls the base class. The caller's dict is not changed.
+        I convert exclude_raters from a list (as YAML provides) to a
+        tuple, then delegate to the base class.
 
         Parameters
         ----------
@@ -118,8 +116,11 @@ class PooledInjectorConfig(InjectorConfig):
         PooledInjectorConfig
             Instantiated config object with validation applied.
         """
-        if isinstance(data_dict, dict) and isinstance(data_dict.get("exclude_raters"), list):
-            data_dict = {**data_dict, "exclude_raters": tuple(data_dict["exclude_raters"])}
+        # Hydrate: list -> tuple for exclude_raters
+        if "exclude_raters" in data_dict:
+            val = data_dict["exclude_raters"]
+            if isinstance(val, list):
+                data_dict["exclude_raters"] = tuple(val)
 
         return super().build_from_dict(data_dict)
 

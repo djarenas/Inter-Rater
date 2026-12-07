@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-_ERROR_PREFIX = "[Weights] Error"
+_WEIGHTS_ERROR = "[Weights] Error"
 
 _KINDS = ("identity", "linear", "quadratic", "custom")
 
@@ -21,9 +21,9 @@ def check_weights(
     Check that a weighting is stated, matches its matrix, and is allowed.
 
     A result records its weighting as weights_type and weight_matrix, in
-    plain types. This checks such a record against the kinds ``Weights``
-    defines, so PanelResult and HypothesisTestResult, which both record one,
-    use the same rule without depending on each other.
+    plain types. This checks such a record against the kinds I define, so
+    PanelResult and HypothesisTestResult, which both record one, use the
+    same rule without depending on each other.
 
     Parameters
     ----------
@@ -99,16 +99,19 @@ class Weights:
     weights saying the first two are closer. Another example would be
     'invasive carcinoma', 'carcinoma in situ', and 'healthy'.
 
-    There are different ways to express the distance idea, saved as my
-    ``kind``: identity, linear, quadratic or custom. I keep it so that a
-    report can say how a coefficient was weighted, not just that it was.
+    There are different ways to express the distance idea, here saved as
+    'kinds': identity, linear, quadratic, and custom. I remember what I am. A
+    report that says a coefficient was weighted should be able to say *how*,
+    and 'quadratic' is a great deal more useful to a reader than a printed
+    matrix.
 
     Attributes
     ----------
-    matrix : np.ndarray
-        K x K floats in [0, 1], symmetric, with 1.0 on the diagonal.
-    kind : str
-        How the matrix was made: identity, linear, quadratic or custom.
+    matrix:
+        A numpy array of size K by K, holding floats in [0, 1], symmetric, with
+        1.0 on the diagonal.
+    kind:
+        How the matrix was made: identity, linear, quadratic, or custom.
 
     Examples
     --------
@@ -135,33 +138,33 @@ class Weights:
 
         if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
             raise ValueError(
-                f"{_ERROR_PREFIX}: matrix must be square, one row and one "
-                f"column per category, got shape {matrix.shape}."
+                f"{_WEIGHTS_ERROR}: matrix must be square -- one row and one "
+                f"column per category -- got shape {matrix.shape}."
             )
 
         if matrix.shape[0] < 2:
             raise ValueError(
-                f"{_ERROR_PREFIX}: needs at least 2 categories, got "
+                f"{_WEIGHTS_ERROR}: needs at least 2 categories, got "
                 f"{matrix.shape[0]}."
             )
 
         if not np.allclose(matrix, matrix.T):
             raise ValueError(
-                f"{_ERROR_PREFIX}: matrix must be symmetric. How much a "
+                f"{_WEIGHTS_ERROR}: matrix must be symmetric. How much a "
                 f"disagreement costs cannot depend on which rater is named "
                 f"first."
             )
 
         if not np.allclose(np.diag(matrix), 1.0):
             raise ValueError(
-                f"{_ERROR_PREFIX}: matrix must have 1.0 on the diagonal: a "
+                f"{_WEIGHTS_ERROR}: matrix must have 1.0 on the diagonal -- a "
                 f"category agrees perfectly with itself. Got "
                 f"{np.diag(matrix).round(3).tolist()}."
             )
 
         if matrix.min() < 0.0 or matrix.max() > 1.0:
             raise ValueError(
-                f"{_ERROR_PREFIX}: matrix must lie in [0, 1], where 1.0 is "
+                f"{_WEIGHTS_ERROR}: matrix must lie in [0, 1], where 1.0 is "
                 f"full credit and 0.0 is none. Got range "
                 f"[{matrix.min():.3f}, {matrix.max():.3f}]. If you have "
                 f"distances rather than credits, subtract them from 1 after "
@@ -170,7 +173,7 @@ class Weights:
 
         if self.kind not in _KINDS:
             raise ValueError(
-                f"{_ERROR_PREFIX}: kind must be one of {list(_KINDS)}, got "
+                f"{_WEIGHTS_ERROR}: kind must be one of {list(_KINDS)}, got "
                 f"{self.kind!r}."
             )
 
@@ -190,9 +193,8 @@ class Weights:
 
         For an ordered scale only: position is taken to be rank, so categories
         one step apart are treated as more alike than categories three steps
-        apart. Penalises distance evenly; quadratic penalises small distances
-        less and large ones more. Neither is more correct, and the choice
-        changes the coefficient.
+        apart. Penalises distance evenly, where quadratic forgives near misses.
+        Neither is more correct, and the choice changes the coefficient.
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64)
@@ -203,8 +205,9 @@ class Weights:
         """
         Credit falls with the square of the distance between categories.
 
-        Gives adjacent categories more credit than linear weighting does: on
-        a four-point scale, neighbours keep 0.89 of their credit against 0.67.
+        Forgives adjacent disagreements much more readily than linear
+        weighting does -- on a four-point scale, neighbours keep 0.89 of their
+        credit against 0.67.
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64) ** 2
@@ -216,7 +219,7 @@ class Weights:
         The weights a rating task declares, read from its categories.
 
         The semantics is the one place weights are declared. Unordered
-        categories declare none, so this returns None, the package's way of
+        categories declare none, so I return None, the package's way of
         saying unweighted. Ordered categories give linear or quadratic weights
         by rank; weighted categories give their own matrix.
 
@@ -243,22 +246,16 @@ class Weights:
 
     @property
     def n_categories(self) -> int:
-        """K: one row and one column per category."""
         return int(self.matrix.shape[0])
 
     @property
     def is_identity(self) -> bool:
-        """Whether these weights leave a coefficient unweighted."""
+        """Whether I would leave a coefficient unweighted."""
         return bool(np.allclose(self.matrix, np.eye(self.n_categories)))
 
     # Comparison and display ---------------------------------------------  #
 
     def __eq__(self, other: object) -> bool:
-        """
-        Equal when the matrices are equal. ``kind`` is not compared: equal
-        matrices give equal coefficients, and for two categories the linear
-        and quadratic matrices are the same.
-        """
         if not isinstance(other, Weights):
             return NotImplemented
         return np.array_equal(self.matrix, other.matrix)

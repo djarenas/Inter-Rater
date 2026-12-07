@@ -4,33 +4,43 @@ from __future__ import annotations
 
 from ..yaml_utils import refuse_unknown_keys
 
-_ERROR_PREFIX = "[FrameLayout] Error"
 
 class FrameLayout:
     """
     I describe the file, not the rating task.
 
-    The rest of the cleaner's config (which strings mean nothing, what to do
-    with an undeclared response, how thin the data may get) is about the
-    research and carries over to a second export of the same rating task. I
-    am the part that may not: which column holds the subject ids, and whether
-    the column labels can be trusted.
+    Everything else a cleaner is configured with -- which strings mean nothing,
+    what to do with an undeclared response, how thin the data may get -- is a
+    decision about the research and travels unchanged to a second export. I am
+    the part that does not: which column holds the subject ids, whether the
+    header row can be trusted. A different spreadsheet of the same rating task needs
+    a different me.
 
-    Whether the file had a header is decided when it is read, before the
-    cleaner sees the frame; pandas gives integer labels when it had none. I
-    decide only whether to trust the labels the frame has.
+    I take a frame, never a path. Reading the file is the caller's job, and by
+    the time a frame reaches a cleaner the question of whether the file had a
+    header has already been answered -- pandas assigns integer labels when it
+    did not, so nothing downstream could tell the difference anyway. What I
+    decide is narrower: whether to trust the labels that are there.
 
     Attributes
     ----------
-    use_column_names : bool
-        True: the frame's rater column labels must equal the declared raters,
-        in order, or the cleaner refuses the frame. False: the labels are
-        ignored and rater names come from the semantics by position.
-    subject_id_col : str | None
-        Which column holds subject ids, or None to generate them by position.
-        Independent of ``use_column_names``: a file whose rater columns are
-        R1 and R2 while the raters are ann and bob can ignore the labels and
-        still keep its id column. The cleaner checks that the column exists.
+    use_column_names:
+        True means the frame's column labels must equal the declared raters, in
+        order, and anything else is an error. A column nobody declared is a
+        mistake to look into, not a rater to invent. False ignores the labels
+        entirely and takes rater names from the semantics by position.
+    subject_id_col:
+        Which column holds subject ids, or None to generate them positionally.
+
+        Independent of ``use_column_names``. That flag governs whether the
+        *rater* labels have to match the declared raters; this one names a
+        single column to lift out. A frame always has column labels, so a
+        subject id column is findable either way -- and a file whose rater
+        columns are called R1..R4 while the raters are ann and bob is exactly
+        the case where you want the labels ignored and the id column kept.
+
+        The only requirement is that the column exists, which the cleaner
+        checks when it has the frame in front of it.
     """
 
     # Attributes -------------------------------------------------------------  #
@@ -50,9 +60,11 @@ class FrameLayout:
         self._validate()
 
     def _validate(self) -> None:
+        name = type(self).__name__
+
         if not isinstance(self.use_column_names, bool):
             raise TypeError(
-                f"{_ERROR_PREFIX}: use_column_names must be a boolean, got "
+                f"{name}.use_column_names must be a boolean, got "
                 f"{type(self.use_column_names).__name__}."
             )
 
@@ -61,7 +73,7 @@ class FrameLayout:
 
         if not isinstance(self.subject_id_col, str):
             raise TypeError(
-                f"{_ERROR_PREFIX}: subject_id_col must be a column name or None, got "
+                f"{name}.subject_id_col must be a column name or None, got "
                 f"{type(self.subject_id_col).__name__}."
             )
 
@@ -69,7 +81,6 @@ class FrameLayout:
 
     @classmethod
     def build_from_dict(cls, spec: dict) -> FrameLayout:
-        """Build from the ``frame_layout`` block of a cleaner config."""
         refuse_unknown_keys(spec, {"use_column_names", "subject_id_col"}, cls.__name__)
         return cls(**spec)
 

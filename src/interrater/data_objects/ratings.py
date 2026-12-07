@@ -14,47 +14,50 @@ from . import _ratings_validation as _v
 
 class Ratings:
     """
-    I am a validated array of ratings.
+    I am a validated array of ratings. If I exist, I am complete.
 
-    I hold three things: a ``(n_subjects, n_raters)`` array of category
-    positions, a label for each row, and the semantics that say what the
-    positions mean. I do not clean, analyse, transform or count.
+    I hold three things: a dense ``(n_subjects, n_raters)`` array of category
+    positions, a label for each row, and the semantics that say what all of it
+    means. That is the whole of me. I do not clean, analyse, transform, or
+    count -- a numpy array does not know what it is, and my job is to be the
+    array that does.
 
-    My constructor raises rather than repairs. Anything holding me may
-    assume my values are in range, my shape matches my semantics, every
-    declared rater rated something, and every subject was rated at least
-    twice.
+    My constructor raises rather than repair. Anything holding me may assume my
+    values are in range, my shape matches what my semantics declare, no
+    declared rater of mine sat idle, and every subject was rated at least twice.
 
-    I hold the data as it is, not how it got here: what a cleaner dropped
-    is in the cleaning report.
+    I describe my contents, not my history. Nothing about what a cleaner
+    discarded to make me survives in me; that lives in the cleaner report, alongside
+    the config that produced it.
 
-    I store nothing computed from my data, such as how skewed the
-    categories are or whether the data is balanced; those are computed when
-    asked (``check_my_balance``, ``to_nij_matrix``). This keeps me cheap to
-    build, which matters because the permutation analysis builds one of me
-    for every pair or subset.
+    I compute nothing about myself either. How skewed my categories are,
+    whether every subject was rated the same number of times, which raters
+    overlap -- those are facts *about* me, not part of me. Keeping them out
+    means I stay cheap to build; this is a deliberate choice as it matters when a bootstrapper is making
+    thousands of arrays a second.
 
-    I allow empties. Raters need not have rated the same subjects, which is
-    ordinary in, for example, systematic reviews, where each subject goes to
-    a subset of raters. An empty says only that no rating exists there.
-    'unsure' and 'abstain' are categories the rating task offered and a
+    I allow empties freely. Raters need not have rated the same subjects, which
+    is ordinary in some use cases (such as systematic review) where each subject goes to a
+    subset of raters. An empty says only that no rating exists there, never
+    why: 'unsure' and 'abstain' are categories the rating task offered and a
     rater chose, and they count like any other answer.
 
-    I cannot be changed once built. I copy what I am given, my arrays are
-    read-only, and my attributes cannot be reassigned. To change the data,
-    build a new Ratings.
+    I cannot be changed once built. I copy what I am given, so a later edit to
+    the caller's array does not reach me; my arrays are read-only; and my
+    attributes cannot be reassigned. To change the data, build a new me.
 
     Attributes
     ----------
-    category_index : np.ndarray
+    category_index:
         (n_subjects, n_raters) int8, read-only. Each cell is a position in
-        ``semantics.categories.names``, or EMPTY (-1). Column order is the
-        declared rater order, never sorted.
-    subject_ids : np.ndarray
-        (n_subjects,) object, read-only. One label per row, in input order.
-        Generated as ``subject0, subject1, ...`` when the data had none.
-        May repeat only if the semantics allow it.
-    semantics : RatingsSemantics
+        ``semantics.categories.names``, or EMPTY. Column order is rater order
+        as declared; I never sort.
+    subject_ids:
+        (n_subjects,) object. One label per row, in input order. Generated as
+        ``subject0, subject1, ...`` when the data had none, since a row must be
+        nameable even if the file did not name it. May repeat only if the
+        semantics allow it.
+    semantics:
         Who the raters are, what the categories mean, and what the data was
         expected to look like.
 
@@ -83,11 +86,11 @@ class Ratings:
 
     subject_ids:    np.ndarray
     # (n_subjects,) object, holding real Python strings so long ids survive.
-    # Row order is part of the data: the same rows in another order are not
-    # equal.
+    # Row order is meaningful -- it is what distinguishes a bootstrap draw from
+    # the sample it came from.
 
     semantics:      RatingsSemantics
-    # The declaration the contents were checked against.
+    # The declaration my contents were checked against.
 
     # Constructor ------------------------------------------------------------  #
 
@@ -97,15 +100,17 @@ class Ratings:
         semantics:      RatingsSemantics,
         subject_ids:    Sequence[object] | None = None,
     ) -> None:
+        name = type(self).__name__
+
         category_index = np.asarray(category_index)
         self.semantics = semantics
 
-        _v.validate_dtype(category_index)
-        _v.validate_shape(category_index)
+        _v.validate_dtype(category_index, name)
+        _v.validate_shape(category_index, name)
         # Values are checked before the cast to int8, which wraps: 256 would
         # become 0, a valid category, and a uint8 255 would become -1, EMPTY.
-        _v.validate_values_in_categories(category_index, semantics)
-        # A copy, so a later edit to the caller's array cannot reach it
+        _v.validate_values_in_categories(category_index, semantics, name)
+        # My own copy, so a later edit to the caller's array cannot reach me
         self.category_index = np.array(
             category_index, dtype=INDEX_DTYPE, order="C", copy=True
         )
@@ -129,99 +134,111 @@ class Ratings:
         return np.array(subject_ids, dtype=LABEL_DTYPE, copy=True)
 
     def _validate(self) -> None:
-        """Every check on the data against the semantics, in order."""
-        _v.validate_matches_raters(self.category_index, self.semantics)
-        _v.validate_matches_n_subjects(self.category_index, self.semantics)
-        _v.validate_values_in_categories(self.category_index, self.semantics)
-        _v.validate_subject_ids_match_shape(self.category_index, self.subject_ids)
-        _v.validate_subject_ids_unique(self.subject_ids, self.semantics)
-        _v.validate_no_idle_raters(self.category_index, self.semantics)
-        _v.validate_subjects_rated_twice(self.category_index, self.subject_ids)
+        """
+        Every check I make, in order.
+
+        Each is told the concrete class name, so a BalancedRatings failing one
+        of these says BalancedRatings. The check living on me is an
+        implementation detail the caller has no reason to know.
+        """
+        name = type(self).__name__
+        _v.validate_matches_raters(self.category_index, self.semantics, name)
+        _v.validate_matches_n_subjects(self.category_index, self.semantics, name)
+        _v.validate_values_in_categories(self.category_index, self.semantics, name)
+        _v.validate_subject_ids_match_shape(self.category_index, self.subject_ids, name)
+        _v.validate_subject_ids_unique(self.subject_ids, self.semantics, name)
+        _v.validate_no_idle_raters(self.category_index, self.semantics, name)
+        _v.validate_subjects_rated_twice(self.category_index, self.subject_ids, name)
 
     def _freeze(self) -> None:
-        """
-        Make the arrays read-only and block attribute changes, so nothing
-        computed from this Ratings can go stale.
-        """
+        """Read-only, so nothing computed from me can be invalidated later."""
         self.category_index = self.category_index.view()
         self.category_index.flags.writeable = False
         self.subject_ids = self.subject_ids.view()
         self.subject_ids.flags.writeable = False
-        # Last: from here on, no attribute can be set or deleted
+        # Last: from here on, no attribute of mine can be set or deleted
         object.__setattr__(self, "_frozen", True)
 
     def __setattr__(self, attr: str, value: object) -> None:
-        """Allowed during construction only; afterwards, build a new Ratings."""
+        """Set during construction only; after it, build a new me."""
         if getattr(self, "_frozen", False):
+            name = type(self).__name__
             raise AttributeError(
-                f"{_v._ERROR_PREFIX}: Ratings is read-only, so {attr} cannot be "
-                f"set. Build a new Ratings to change the data."
+                f"[{name}] Error: {name} is read-only, so {attr} cannot be "
+                f"set. Build a new {name} to change the data."
             )
         object.__setattr__(self, attr, value)
 
     def __delattr__(self, attr: str) -> None:
+        name = type(self).__name__
         raise AttributeError(
-            f"{_v._ERROR_PREFIX}: Ratings is read-only, so {attr} cannot be "
-            f"deleted. Build a new Ratings to change the data."
+            f"[{name}] Error: {name} is read-only, so {attr} cannot be "
+            f"deleted. Build a new {name} to change the data."
         )
 
     # Public API -------------------------------------------------------------  #
 
     @property
     def n_subjects(self) -> int:
-        """Rows: one per subject."""
         return int(self.category_index.shape[0])
 
     @property
     def n_raters(self) -> int:
-        """Columns: one per declared rater."""
         return int(self.category_index.shape[1])
 
     @property
     def n_categories(self) -> int:
-        """K, from the semantics. Never inferred from the values."""
+        """K, from the semantics. Never inferred from my values."""
         return self.semantics.n_categories
 
     def check_my_balance(self) -> bool:
         """
-        Whether every subject was rated the same *number* of times.
+        Was every subject rated the same *number* of times?
 
-        Not necessarily by the same raters: subject 1 may have gone to Ann
-        and Bob and subject 2 to Cara and Dev. This is what exact Fleiss'
-        kappa needs, and it is weaker than every rater rating every subject
-        (``check_my_crossing``).
+        Not by the same raters. Subject 1 may have gone to Ann and Bob while
+        subject 2 went to Cara and Dev; what matters is that both were seen
+        twice. This is what exact Fleiss' kappa asks for, and it is weaker
+        than a complete rectangle.
 
-        Computed each time it is called, not stored.
+        I compute this rather than hold it, because I hold only what I was
+        given. Ask me once if you need to know; don't ask me repeatedly.
         """
         return _a.is_balanced(self.category_index)
 
     def check_my_crossing(self) -> bool:
         """
-        Whether every rater rated every subject, with no empties.
+        Did every rater rate every subject? No empties anywhere.
 
-        Implies balance. Every pair of raters then shares all subjects, so
-        pairwise coefficients are computed on the same subjects and can be
-        compared directly.
+        Implies balance. Beyond that it makes every pair fully overlapping, so
+        pairwise coefficients rest on the same subjects and are comparable to
+        one another rather than merely each valid on its own footing.
         """
         return _a.is_crossed(self.category_index)
 
     def check_my_pairing(self) -> bool:
         """
-        Whether there are exactly two raters and no empties: the shape
-        Cohen's kappa uses.
+        Am I two raters with no gaps between them?
+
+        The shape Cohen's kappa consumes. Two raters with gaps are not paired:
+        a paired comparison is defined on the subjects both of them rated, so
+        reducing to that overlap is part of what makes a pair rather than
+        something done to one afterwards.
         """
         return self.n_raters == 2 and self.check_my_crossing()
 
     def to_nij_matrix(self):
         """
-        The counts matrix: for each subject, how many raters chose each
-        category, ignoring empties. Rater identity is lost.
+        I build the counts matrix from my ratings.
+
+        For each subject, I count how many raters chose each category,
+        ignoring empties. The result discards rater identity -- only
+        tallies remain.
 
         Returns
         -------
         NijMatrix
-            Shape (n_subjects, n_categories); entry (i, j) is how many
-            raters chose category j for subject i.
+            Shape (n_subjects, n_categories), entry (i, j) is how many
+            of my raters chose category j for subject i.
         """
         from ..intermediates.estimator_parts.nij_matrix import NijMatrix
 
@@ -233,10 +250,13 @@ class Ratings:
 
     def __eq__(self, other: object) -> bool:
         """
-        Equal when both hold the same ratings, subject ids and semantics.
+        Two of me are equal when we hold the same ratings and mean the same
+        thing.
 
-        Positional on both axes: rater order is the declared order, and the
-        same rows in another order are not equal.
+        Contents only. Where the data came from is not part of the comparison,
+        because I do not carry that. Positional on both axes: rater order is
+        declared order, and subject order distinguishes a bootstrap draw from
+        the sample it came from.
         """
         if not isinstance(other, Ratings):
             return NotImplemented

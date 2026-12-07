@@ -16,8 +16,9 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
 
     The injected rater is built by pooling the selected source raters'
     non-EMPTY ratings and resampling with replacement. The new rater has
-    the same category shares as the source raters but no
-    subject-specific information.
+    the same marginal distribution as the source subset but no
+    subject-specific information -- their habits are cloned, their
+    judgments are scrambled.
 
     With a single source rater, this clones one person's biases. With
     all raters as sources, this collapses into the PooledInjector
@@ -34,11 +35,9 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         Bounds checking happens at generate time in the injector,
         not here.
     n_new_raters : int
-        How many synthetic raters to inject; each draws independently
-        (from InjectorConfig).
+        Inherited from InjectorConfig.
     random_state : int, default 42
-        Seed for reproducibility, mixed with the step's position in the
-        pipeline (from InjectorConfig).
+        Inherited from InjectorConfig.
     """
 
     source_raters: tuple[int, ...] = (0,)
@@ -86,8 +85,8 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         """
         Build a config from a plain dictionary.
 
-        Turns source_raters from a list (as YAML gives it) into a tuple,
-        then calls the base class. The caller's dict is not changed.
+        I convert source_raters from a list (as YAML provides) to a
+        tuple, then delegate to the base class.
 
         Parameters
         ----------
@@ -99,8 +98,11 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         RaterBootstrapInjectorConfig
             Instantiated config object with validation applied.
         """
-        if isinstance(data_dict, dict) and isinstance(data_dict.get("source_raters"), list):
-            data_dict = {**data_dict, "source_raters": tuple(data_dict["source_raters"])}
+        # Hydrate: list -> tuple for source_raters
+        if "source_raters" in data_dict:
+            val = data_dict["source_raters"]
+            if isinstance(val, list):
+                data_dict["source_raters"] = tuple(val)
 
         return super().build_from_dict(data_dict)
 

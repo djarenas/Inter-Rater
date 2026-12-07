@@ -415,3 +415,4 @@ class TestWeightsFile:
     def test_missing_file_says_where_it_looked(self, tmp_path):
         with pytest.raises(FileNotFoundError, match="read from the folder of the semantics file"):
             build_categories(_weighted_spec(weights_file="nowhere.yaml"), base_dir=tmp_path)
+

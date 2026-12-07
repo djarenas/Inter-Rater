@@ -19,7 +19,7 @@ class RaterInjector(ABC):
 
     I take a Ratings object and an InjectorConfig, generate one or more
     synthetic rater columns, and return a new Ratings with those columns
-    appended. The original Ratings is never modified; I build a new one.
+    appended. The original Ratings is never modified -- I build a new one.
 
     My subclasses implement ``generate()``, which produces the raw columns.
     I handle the mechanical work of appending them to the Ratings and
@@ -35,16 +35,11 @@ class RaterInjector(ABC):
         The original ratings data. Never modified.
     config : InjectorConfig
         The injection configuration.
-    step_position : int
-        Where this step stands in an injection pipeline, counting from 0.
-        Mixed into the seed, so chained steps with the same
-        ``random_state`` do not produce the same raters.
     """
 
     # Attribute declarations
     ratings: Ratings
     config: InjectorConfig
-    step_position: int
 
     # Constructor ------------------------------------------------------------ #
 
@@ -233,8 +228,9 @@ class RaterInjector(ABC):
         Build the full rater name tuple: original names + injected names.
 
         Injected raters are named ``injected_rater0``, ``injected_rater1``,
-        etc. When injections are chained, numbering starts after the
-        highest existing ``injected_raterN``, so names never collide.
+        etc. When chaining injections, I scan the existing rater names
+        for the highest ``injected_raterN`` index and start numbering
+        from N+1, so names never collide.
 
         Parameters
         ----------

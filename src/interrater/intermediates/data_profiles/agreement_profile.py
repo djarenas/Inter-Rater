@@ -273,7 +273,7 @@ class AgreementProfile:
 
     def summary(self) -> dict:
         """
-        The profile in plain types. Anything not computed appears as
+        Return my record in plain types. Anything not computed appears as
         ``{"not_computed": reason}``.
         """
         def plain(value):

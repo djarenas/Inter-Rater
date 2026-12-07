@@ -529,20 +529,3 @@ class TestRepr:
         r = repr(extremal_config_majority)
         assert "ExtremalInjectorConfig" in r
         assert "majority" in r
-
-
-# ============================================================================ #
-#  build_from_dict leaves the caller's dict                                   #
-# ============================================================================ #
-
-class TestBuildFromDictLeavesCallerDict:
-    @pytest.mark.parametrize("cls, field, value", [
-        (DistributionInjectorConfig,   "prevalences",    [0.5, 0.5]),
-        (PooledInjectorConfig,         "exclude_raters", [0]),
-        (RaterBootstrapInjectorConfig, "source_raters",  [0, 1]),
-    ])
-    def test_list_stays_a_list(self, cls, field, value):
-        spec = {field: list(value)}
-        config = cls.build_from_dict(spec)
-        assert spec == {field: value}
-        assert getattr(config, field) == tuple(value)

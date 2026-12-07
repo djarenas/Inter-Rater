@@ -2,9 +2,10 @@
 String work for the cleaner.
 
 Free functions over plain strings. Nothing here knows what a rating task is
-or holds state. The config uses them to check its own consistency before any
-data exists, and the cleaner uses the same functions on every cell, so the
-config is checked under the same matching rule the data is matched with.
+or holds state. The config calls into it to check its own consistency before
+any data exists; the cleaner calls the same functions on every cell. One rule,
+one implementation -- a config validated under one interpretation and matched
+under another would be worse than no validation at all.
 """
 
 from __future__ import annotations
@@ -66,7 +67,7 @@ def describe_folding(*, case_sensitive: bool, strip_whitespace: bool) -> str:
     return f"Matching ignores {' and '.join(ignored)}."
 
 
-# Strings to codes -------------------------------------------------------  #
+# ------------------------------------------------------- The boundary #
 
 
 def build_lookup(
@@ -79,10 +80,10 @@ def build_lookup(
     strip_whitespace: bool,
 ) -> tuple[dict[str, int], dict[str, str]]:
     """
-    A lookup from each folded string to its category code, or to ``empty``.
+    One folded string to one code. This is where strings become integers.
 
     Returns the lookup and, alongside it, a note of where each entry came
-    from (``'category'``, ``'missing'`` or ``'repair'``), so a report can
+    from -- ``'category'``, ``'missing'`` or ``'repair'`` -- so a report can
     attribute a cell to the rule that caught it rather than only counting
     outcomes.
 

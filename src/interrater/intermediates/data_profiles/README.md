@@ -87,14 +87,12 @@ For two categories, PABAK (prevalence- and bias-adjusted kappa) equals
 
 Entry (i, j) is how many subjects raters i and j both rated. Diagonal
 is each rater's total. Built with `build_from_ratings()`; a `RaterProfile`
-holds one as `rater_overlap`. Provides `value_for(a, b)`, `sorted_pairs()`,
-`thinnest_pair()`, `below(threshold)` and `render()` for diagnostics.
+holds one as `rater_overlap`. Provides `thinnest_pair`, `below(threshold)`,
+and `render()` for diagnostics.
 
 ## Dependencies
 
-- `array_utils` (n_per_subject, n_per_rater, pairwise_overlap)
-- `contracts` (EMPTY, MIN_OVERLAP_HARD)
-- `not_computed` (NotComputed)
+- `array_utils` (is_balanced, n_per_subject, n_per_rater, subject_count_distribution, pairwise_overlap)
 
 ## References
 

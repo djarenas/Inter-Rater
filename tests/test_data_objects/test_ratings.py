@@ -115,6 +115,13 @@ class TestCannotBeChanged:
         with pytest.raises(AttributeError, match="category_index cannot be deleted"):
             del simple_ratings.category_index
 
+    def test_subclass_names_itself(self, simple_semantics):
+        from interrater.data_objects.balanced_ratings import BalancedRatings
+
+        r = BalancedRatings(SIMPLE_INDEX.copy(), simple_semantics)
+        with pytest.raises(AttributeError, match=r"\[BalancedRatings\] Error: BalancedRatings is read-only"):
+            r.category_index = None
+
 
 # -- Dtype validation -------------------------------------------------------- #
 

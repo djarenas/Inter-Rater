@@ -14,12 +14,15 @@ class InjectorConfig:
     """
     I am the base configuration for rater injection strategies.
 
-    I hold the fields every injector needs. Leaf configs inherit me and add
-    their own (prevalences, source raters, noise rate, and so on).
+    I hold parameters that every injector needs. Leaf configs inherit me
+    and add strategy-specific fields (prevalences, source rater index,
+    noise rate, etc.).
 
-    I am frozen: once built, nothing changes. The injector reads me but
-    never writes me. My ``summary()`` includes the package version, for the
-    audit trail.
+    I am frozen -- once built, nothing changes. The injector reads me
+    but never writes me.
+
+    Every analysis includes package version in its audit trail for
+    reproducibility.
 
     Attributes
     ----------
@@ -74,10 +77,10 @@ class InjectorConfig:
         """
         Build a config from a plain dictionary.
 
-        Refuses unknown keys, then calls ``cls(**data_dict)`` so each
-        config validates its own fields. Child classes that need YAML
-        lists turned into tuples override this and then call
-        ``super().build_from_dict``.
+        I validate the dict, and delegate to ``cls(**data_dict)`` so
+        subclass constructors handle their own fields. Child classes
+        override me to hydrate nested sub-dicts, calling
+        ``super().build_from_dict(data_dict)`` after their hydration.
 
         Parameters
         ----------
@@ -125,8 +128,8 @@ class InjectorConfig:
         """
         Load configuration from a YAML file.
 
-        Reads the file and passes it to ``build_from_dict``, which refuses
-        unknown keys.
+        I read the file and delegate to ``build_from_dict``, which
+        refuses unknown keys and hydrates the rest.
 
         Parameters
         ----------
@@ -163,8 +166,8 @@ class InjectorConfig:
         """
         Return configuration as a dictionary for documentation and audit.
 
-        Child classes extend it with their own fields, starting from
-        ``super().summary()``.
+        Child classes override me, calling ``super().summary()`` to get
+        the base dict and extending it with their own fields.
 
         Returns
         -------

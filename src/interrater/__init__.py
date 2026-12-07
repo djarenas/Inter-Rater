@@ -16,6 +16,7 @@ from interrater.semantics.categories import (
 )
 from interrater.semantics.ratings_semantics import RatingsSemantics
 from interrater.data_objects.ratings import Ratings
+from interrater.data_objects.balanced_ratings import BalancedRatings
 from interrater.cleaners.cleaner_config import CleanerConfig
 from interrater.cleaners.frame_layout import FrameLayout
 from interrater.cleaners.insufficient_data_policy import InsufficientDataPolicy
@@ -139,6 +140,7 @@ __all__ = [
     "build_categories",
     "RatingsSemantics",
     "Ratings",
+    "BalancedRatings",
     "RatingsCleaner",
     "CleanerConfig",
     "FrameLayout",

@@ -19,8 +19,8 @@ class ExtremalInjector(RaterInjector):
     I inject raters who pick a category based on prevalence rank.
 
     At each subject, I look at how the real raters voted and pick a
-    category by rule. Ties are broken at random, so several injected
-    raters can disagree at a tied subject.
+    category deterministically -- with ties broken randomly so that
+    multiple injected raters can disagree at tied subjects.
 
     Four strategies:
 
@@ -32,8 +32,8 @@ class ExtremalInjector(RaterInjector):
       among those that appeared. Ranks by count, not category index,
       so it works for nominal (unordered) data.
     - ``"contrarian"``: picks a category that no real rater used at
-      this subject. Falls back to minority when all categories were
-      used.
+      this subject. The true contrarian -- goes where nobody went.
+      Falls back to minority when all categories were used.
 
     I validate that:
     - Config is ExtremalInjectorConfig
@@ -41,12 +41,9 @@ class ExtremalInjector(RaterInjector):
     Attributes
     ----------
     ratings : Ratings
-        The original ratings data. Never modified (from RaterInjector).
+        The original ratings data (from RaterInjector).
     config : ExtremalInjectorConfig
         Injection configuration including strategy.
-    step_position : int
-        Where this step stands in an injection pipeline (from
-        RaterInjector).
     """
 
     # Attribute declarations
@@ -86,10 +83,10 @@ class ExtremalInjector(RaterInjector):
         """
         Generate rater columns by picking categories at prevalence extremes.
 
-        At each subject, counts how many raters chose each category,
-        finds the candidates for the strategy, and lets each injected
-        rater pick independently from them (which matters only when
-        there are ties or several valid choices).
+        At each subject, I count how many raters chose each category,
+        find the candidates for the configured strategy, and let each
+        injected rater independently pick from the candidate set
+        (relevant only when there are ties or multiple valid choices).
 
         Returns
         -------
@@ -111,6 +108,14 @@ class ExtremalInjector(RaterInjector):
         for i in range(n_subjects):
             row = category_index[i, :]
             valid = row[row != EMPTY]
+
+            # Ratings guarantees at least one non-empty per subject,
+            # but guard defensively.
+            if len(valid) == 0:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: subject {i} has no valid "
+                    f"ratings. Cannot determine extremal category."
+                )
 
             counts = np.bincount(valid, minlength=n_categories)
             candidates = candidate_fn(counts, n_categories)
@@ -202,9 +207,10 @@ class ExtremalInjector(RaterInjector):
         """
         Find categories at the median prevalence rank.
 
-        Used categories are ranked by count, and the one at the middle
-        position gives the median count; with an even number, the lower
-        middle. Every category with that count is a candidate.
+        I rank used categories by count, then pick those at the
+        middle position. With an even number of used categories, I
+        take the lower-middle (floor). Multiple categories can share
+        the median count, so all tied at that rank are candidates.
 
         Parameters
         ----------
@@ -222,7 +228,7 @@ class ExtremalInjector(RaterInjector):
         used_mask = counts > 0
         used_counts = counts[used_mask]
 
-        # One count per used category, sorted, to find the median count
+        # Sort the distinct used counts to find the median count value
         sorted_counts = np.sort(used_counts)
         median_idx = (len(sorted_counts) - 1) // 2
         median_count = sorted_counts[median_idx]
@@ -238,8 +244,8 @@ class ExtremalInjector(RaterInjector):
         """
         Find categories that no rater used at this subject.
 
-        If all categories were used, falls back to minority: the least
-        common used category.
+        If all categories were used (no unused available), I fall
+        back to minority behavior -- the least common used category.
 
         Parameters
         ----------
@@ -257,7 +263,13 @@ class ExtremalInjector(RaterInjector):
 
         if len(unused) > 0:
             return unused
-        return ExtremalInjector._candidates_minority(counts, n_categories)
+
+        # Fallback: minority behavior
+        used_mask = counts > 0
+        min_count = counts[used_mask].min()
+        return np.where(
+            used_mask & (counts == min_count)
+        )[0].astype(INDEX_DTYPE)
 
     def _validate_extremal_config(self) -> None:
         """

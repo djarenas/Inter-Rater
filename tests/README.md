@@ -1,11 +1,11 @@
 # Tests
 
-2525 tests across nine packages and three top-level files, run with `pytest tests/`.
+2521 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2014 functions expand to 2525 collected tests.
+each run separately; right now 2021 functions expand to 2521 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -34,20 +34,25 @@ Built bottom-up along the dependency chain:
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics instances | -- |
 
 
-## test_data_objects/ (45 tests)
+## test_data_objects/ (54 tests)
 
-Tests for `Ratings`, the validated data object that sits between raw data
-and the agreement functions: construction, type guards, validation rejects,
-public API, and equality. The two frozen datasets in conftest (SIMPLE and GAPPY) are
+Tests for the validated data-object chain that sits between raw data and
+the agreement functions. Built bottom-up along the dependency chain:
+
+    Ratings -> BalancedRatings
+
+Each layer is tested for construction, type guards, validation rejects, public
+API, and equality. The two frozen datasets in conftest (SIMPLE and GAPPY) are
 small enough that every property can be verified by counting on fingers.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_ratings.py | Construction (subject IDs, properties, dtype cast, frozen arrays), validation (dtype, shape, semantics mismatch, value range), subject ID validation (length, duplicates, unique flag), presence checks (idle rater, unrated subject), check methods (balance, crossing, pairing), to_nij_matrix, equality | 45 |
+| test_ratings.py | Construction (subject IDs, properties, dtype cast, frozen arrays), validation (dtype, shape, semantics mismatch, value range), subject ID validation (length, duplicates, unique flag), presence checks (idle rater, unrated subject), check methods (balance, crossing, pairing), to_nij_matrix, equality | 46 |
+| test_balanced_ratings.py | Balanced validation (accepted, rejected), public API (raters_per_subject, build_from_ratings, preserves subject IDs), error prefix propagation | 8 |
 | conftest.py | Shared fixtures: SIMPLE (3x2, fully crossed) and GAPPY (4x3, with empties) datasets, category objects, semantics, Ratings instances | -- |
 
 
-## test_cleaners/ (148 tests)
+## test_cleaners/ (138 tests)
 
 Tests for the configuration objects and the cleaning pipeline that turns a
 messy DataFrame into a validated Ratings with a CleaningReport receipt.
@@ -59,7 +64,7 @@ RatingsCleaner pipeline.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_scruffy.py | The cleaner on deliberately damaged ratings (`fixtures/scruffy_ratings_generator.py`: wrong case, stray spaces, shorthand, unknown strings), checked against the generator's own record of the damage | 11 |
-| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged), error prefix (each config class names itself) | 137 |
+| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged) | 127 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
@@ -99,7 +104,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
-## test_injectors/ (154 tests)
+## test_injectors/ (151 tests)
 
 Tests for the injection pipeline: configs and injectors that add synthetic
 raters to a Ratings object for sensitivity analysis.
@@ -109,7 +114,7 @@ classes that use them.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_injector_configs.py | InjectorConfig (defaults, validation, build_from_dict, build_from_yaml, summary), DistributionInjectorConfig (prevalences validation, uniform/custom modes), WithinSubjectInjectorConfig (noise_rate validation), build_from_dict leaves the caller's dict | 85 |
+| test_injector_configs.py | InjectorConfig (defaults, validation, build_from_dict, build_from_yaml, summary), DistributionInjectorConfig (prevalences validation, uniform/custom modes), WithinSubjectInjectorConfig (noise_rate validation) | 82 |
 | test_injectors.py | RaterInjector (input validation, name building, inject output shape/columns/subject IDs), DistributionInjector (config type, prevalences mismatch, uniform/custom generation, reproducibility), WithinSubjectInjector (config type, pure copy, unanimous rows, noise fallback, reproducibility) | 69 |
 | conftest.py | Shared fixtures: simple Ratings, category objects, injector configs | -- |
 
@@ -295,9 +300,9 @@ shapes, provenance and reference values, and are not repeated here.
   rounding drift shows up as a failure rather than hiding inside a tolerance.
 - **Frozen arrays**: module-level constants in conftest, copied into fixtures so
   no test can mutate what another test sees.
-- **Error prefix**: every validation error starts with the class that raised
-  it (`[Ratings] Error`, `[OrderedCategories] Error`), and the tests verify
-  this.
+- **Error prefix**: every validation error names the concrete class the caller
+  asked for (`[BalancedRatings] Error`, not `[Ratings] Error`), and the tests
+  verify this.
 - **One file per sub-package**: test_intermediates/ groups tests by sub-package
   (estimator_parts, data_profiles, analysis_results) rather than one file per
   class, keeping the file count manageable as the class count grows.

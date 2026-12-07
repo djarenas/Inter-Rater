@@ -35,11 +35,9 @@ class DistributionInjectorConfig(InjectorConfig):
         and have length == n_categories -- the length check happens
         at generate time in the injector.
     n_new_raters : int
-        How many synthetic raters to inject; each draws independently
-        (from InjectorConfig).
+        Inherited from InjectorConfig.
     random_state : int, default 42
-        Seed for reproducibility, mixed with the step's position in the
-        pipeline (from InjectorConfig).
+        Inherited from InjectorConfig.
     """
 
     prevalences: tuple[float, ...] | None = None
@@ -101,8 +99,8 @@ class DistributionInjectorConfig(InjectorConfig):
         """
         Build a config from a plain dictionary.
 
-        Turns prevalences from a list (as YAML gives it) into a tuple,
-        then calls the base class. The caller's dict is not changed.
+        I convert prevalences from a list (as YAML provides) to a
+        tuple, then delegate to the base class.
 
         Parameters
         ----------
@@ -114,8 +112,11 @@ class DistributionInjectorConfig(InjectorConfig):
         DistributionInjectorConfig
             Instantiated config object with validation applied.
         """
-        if isinstance(data_dict, dict) and isinstance(data_dict.get("prevalences"), list):
-            data_dict = {**data_dict, "prevalences": tuple(data_dict["prevalences"])}
+        # Hydrate: list -> tuple for prevalences
+        if "prevalences" in data_dict:
+            val = data_dict["prevalences"]
+            if isinstance(val, list):
+                data_dict["prevalences"] = tuple(val)
 
         return super().build_from_dict(data_dict)
 

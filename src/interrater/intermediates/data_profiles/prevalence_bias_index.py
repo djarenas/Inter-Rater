@@ -180,7 +180,7 @@ class PrevalenceBiasIndex:
 
     def summary(self) -> dict:
         """
-        The indices and their counts in plain types.
+        Return my record in plain types.
 
         Returns
         -------

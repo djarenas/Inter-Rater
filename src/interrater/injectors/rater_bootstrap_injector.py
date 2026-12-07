@@ -18,8 +18,9 @@ class RaterBootstrapInjector(RaterInjector):
 
     I pool the non-EMPTY ratings from the specified source raters and
     resample with replacement across all subjects. The injected rater
-    has the same category shares as the source raters but no
-    subject-specific information.
+    has the same marginal distribution as the source subset -- their
+    habits are cloned -- but no subject-specific information. Their
+    judgments are scrambled.
 
     With a single source rater, this clones one person's biases. With
     all raters as sources, this collapses into a PooledInjector
@@ -36,12 +37,9 @@ class RaterBootstrapInjector(RaterInjector):
     Attributes
     ----------
     ratings : Ratings
-        The original ratings data. Never modified (from RaterInjector).
+        The original ratings data (from RaterInjector).
     config : RaterBootstrapInjectorConfig
         Injection configuration including source_raters.
-    step_position : int
-        Where this step stands in an injection pipeline (from
-        RaterInjector).
     """
 
     # Attribute declarations
@@ -86,8 +84,9 @@ class RaterBootstrapInjector(RaterInjector):
         """
         Generate rater columns by bootstrapping the source raters.
 
-        Pools the non-EMPTY ratings of the source raters and resamples
-        them with replacement to fill ``(n_subjects, n_new_raters)``.
+        I pool the non-EMPTY ratings from all source raters and
+        resample with replacement to fill ``(n_subjects, n_new_raters)``
+        positions.
 
         Returns
         -------

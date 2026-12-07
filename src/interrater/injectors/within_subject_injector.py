@@ -36,15 +36,14 @@ class WithinSubjectInjector(RaterInjector):
     Attributes
     ----------
     ratings : Ratings
-        The original ratings data. Never modified (from RaterInjector).
+        The original ratings data (from RaterInjector).
     config : WithinSubjectInjectorConfig
         Injection configuration including noise_rate.
-    step_position : int
-        Where this step stands in an injection pipeline (from
-        RaterInjector).
     """
 
-    # Attribute declarations (inherited from RaterInjector)
+    # Attribute declarations
+    
+    # Inherited from parent RaterInjector
     ratings: Ratings
     config: WithinSubjectInjectorConfig
 
@@ -81,9 +80,10 @@ class WithinSubjectInjector(RaterInjector):
         """
         Generate rater columns by copying real ratings within each subject.
 
-        For each subject, picks one of the real answers (non-EMPTY) at
-        random for each injected rater. With noise_rate > 0, some picks
-        are replaced by an unused category.
+        For each subject, I find the raters who actually rated it
+        (non-EMPTY) and randomly select one of their answers for each
+        injected rater. With noise_rate > 0, some selections are
+        replaced by an unused category.
 
         Returns
         -------
@@ -103,6 +103,14 @@ class WithinSubjectInjector(RaterInjector):
         for i in range(n_subjects):
             row = category_index[i, :]
             valid_ratings = row[row != EMPTY]
+
+            # Ratings guarantees at least one non-empty per subject
+            # (validate_subjects_rated_twice), but guard defensively.
+            if len(valid_ratings) == 0:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: subject {i} has no valid "
+                    f"ratings. Cannot sample from an empty set."
+                )
 
             if noise_rate == 0.0:
                 # Fast path: pure copy, no noise check needed
@@ -132,8 +140,8 @@ class WithinSubjectInjector(RaterInjector):
         """
         Generate ratings for one subject with noise injection.
 
-        Decides which injected raters get noise and which copy, then
-        fills the result array in place.
+        I decide which injected raters get noise vs copy, then fill
+        the result array in place.
 
         Parameters
         ----------

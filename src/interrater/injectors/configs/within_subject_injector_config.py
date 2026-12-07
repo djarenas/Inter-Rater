@@ -38,11 +38,10 @@ class WithinSubjectInjectorConfig(InjectorConfig):
         real answer. 0.0 means pure copying (default). 1.0 means always
         pick an unused category when possible.
     n_new_raters : int
-        How many synthetic raters to inject; each draws independently
-        (from InjectorConfig).
+        Inherited from InjectorConfig. How many synthetic raters to
+        inject.
     random_state : int, default 42
-        Seed for reproducibility, mixed with the step's position in the
-        pipeline (from InjectorConfig).
+        Inherited from InjectorConfig. Seed for reproducibility.
     """
 
     noise_rate: float = 0.0

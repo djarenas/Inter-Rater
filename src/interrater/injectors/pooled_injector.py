@@ -41,12 +41,9 @@ class PooledInjector(RaterInjector):
     Attributes
     ----------
     ratings : Ratings
-        The original ratings data. Never modified (from RaterInjector).
+        The original ratings data (from RaterInjector).
     config : PooledInjectorConfig
         Injection configuration including smoothing and exclude_raters.
-    step_position : int
-        Where this step stands in an injection pipeline (from
-        RaterInjector).
     """
 
     # Attribute declarations
@@ -92,10 +89,12 @@ class PooledInjector(RaterInjector):
         """
         Generate rater columns by sampling from the global pool.
 
-        Collects every non-EMPTY rating (leaving out ``exclude_raters``)
-        and draws from that pool. With ``smoothing=0.0`` it resamples the
-        pool directly; with ``smoothing > 0`` it blends the pool's
-        category shares toward uniform and draws from the blend.
+        I collect all non-EMPTY ratings (excluding any raters in
+        ``exclude_raters``), then draw from that pool. With
+        ``smoothing=0.0`` I resample directly from the pool values.
+        With ``smoothing > 0`` I compute the empirical category
+        distribution, blend it toward uniform, and draw from the
+        blended categorical distribution.
 
         Returns
         -------

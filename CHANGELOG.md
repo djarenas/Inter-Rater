@@ -10,16 +10,6 @@ breaking changes; they are listed under "Breaking".
 
 ### Breaking
 
-- `interrater.intermediates` exports only `PanelResult`, the one name
-  imported from it. The others it listed (`PointEstimateResult`,
-  `FleissKappaResult`, `BalanceProfile`, `NijMatrix`, `Weights`,
-  `EstimatorInput`, `NotComputed`) are imported from `interrater`, as
-  before, or from their own subpackages.
-- `BalancedRatings` is removed. No analyzer used it: `balanced_data_only`
-  is checked through the panel's `BalanceProfile`, and
-  `Ratings.check_my_balance()` answers the same question. Its errors and
-  `Ratings`' are now always `[Ratings] Error`; a BalancedRatings that
-  failed a base check had named itself twice.
 - `n_permutations` is renamed `n_resamples`: in `HypothesisTestConfig`
   (and so under `hypothesis_test:` in an analyzer YAML), on
   `HypothesisTestResult` and in its `summary()`, and as the argument of the
@@ -263,10 +253,6 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
-- `build_from_dict` on `DistributionInjectorConfig`,
-  `PooledInjectorConfig` and `RaterBootstrapInjectorConfig` turned the
-  list in the caller's dict into a tuple. It now leaves the dict as it
-  was.
 - The coefficient results' docstrings still said they inherit `point`
   after its rename to `point_estimate`.
 - A number from numpy is accepted wherever a Python number is, in every
@@ -315,10 +301,6 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
-- The cleaner configs' errors start with their own class, followed by a
-  colon: `[FrameLayout] Error: use_column_names must be a boolean`.
-  `CleanerConfig` printed `[CleanerConfig] Error.case_sensitive ...`, and
-  `FrameLayout` and `InsufficientDataPolicy` had no prefix.
 - `example_data/Statistical_background/` holds one folder per dataset
   (`professors/`, `strict_grader/`, `pathologists/`, `prevalence_sweep/`,
   `biopsies_2raters/`, `biopsy_panel/`, `abstracts/`), each with its data,
