@@ -253,6 +253,10 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- `build_from_dict` on `DistributionInjectorConfig`,
+  `PooledInjectorConfig` and `RaterBootstrapInjectorConfig` turned the
+  list in the caller's dict into a tuple. It now leaves the dict as it
+  was.
 - The coefficient results' docstrings still said they inherit `point`
   after its rename to `point_estimate`.
 - A number from numpy is accepted wherever a Python number is, in every

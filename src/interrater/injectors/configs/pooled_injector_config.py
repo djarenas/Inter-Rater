@@ -120,7 +120,7 @@ class PooledInjectorConfig(InjectorConfig):
         if "exclude_raters" in data_dict:
             val = data_dict["exclude_raters"]
             if isinstance(val, list):
-                data_dict["exclude_raters"] = tuple(val)
+                data_dict = {**data_dict, "exclude_raters": tuple(val)}
 
         return super().build_from_dict(data_dict)
 

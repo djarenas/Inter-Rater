@@ -102,7 +102,7 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         if "source_raters" in data_dict:
             val = data_dict["source_raters"]
             if isinstance(val, list):
-                data_dict["source_raters"] = tuple(val)
+                data_dict = {**data_dict, "source_raters": tuple(val)}
 
         return super().build_from_dict(data_dict)
 

@@ -116,7 +116,7 @@ class DistributionInjectorConfig(InjectorConfig):
         if "prevalences" in data_dict:
             val = data_dict["prevalences"]
             if isinstance(val, list):
-                data_dict["prevalences"] = tuple(val)
+                data_dict = {**data_dict, "prevalences": tuple(val)}
 
         return super().build_from_dict(data_dict)
 
