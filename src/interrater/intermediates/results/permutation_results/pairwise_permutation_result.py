@@ -26,6 +26,10 @@ class PairwisePermutationResult(PermutationResult):
     """
     I am the result of computing a coefficient on every C(n_raters, 2) pair.
 
+    My parent is PermutationResult. I inherit coefficient_name from
+    PermutationResult, and balance_profile, rater_profile, ci_method,
+    weights_type, weight_matrix and random_state from PanelResult.
+
     I hold two kinds of statistics, and the field names make them unmistakable:
 
     **Each pair (rater heterogeneity):**
@@ -76,22 +80,30 @@ class PairwisePermutationResult(PermutationResult):
     Attributes
     ----------
     coefficient_name : str
-        Inherited. Which coefficient was computed.
-    ci_method : str
-        Inherited. How CIs were computed.
+        Which coefficient was computed, by the name a config uses, e.g.
+        "cohen_kappa" (from PermutationResult).
     balance_profile : BalanceProfile
-        Inherited. Structural metadata of the full dataset.
+        How many ratings each subject has (from PanelResult). For me:
+        the full panel's, before it is split into pairs.
     rater_profile : RaterProfile
-        Inherited. The panel's raters; keys are positions into its
-        rater_names.
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult). For me: pairs are keyed by
+        positions into its rater_names.
+    ci_method : str
+        The interval method (from PanelResult). For me: "percentile" or
+        "bca", for every pair and for the mean.
     weights_type : str
-        Inherited. The weighting every pair was computed with; the mean is
-        weighted the same way.
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult). For me: every pair was computed
+        with it, and the mean is weighted the same way.
     weight_matrix : list[list[float]] | None
-        Inherited. The matrix used; None when unweighted.
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
     random_state : int | None
-        Inherited. The seed the analysis was run with. Never None here:
-        every pair or subset is bootstrapped.
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult). For me: never None, since every pair is
+        bootstrapped; each pair's stream is spawned from it.
     pair_results : dict[tuple[int, int], PointEstimateResult | NotComputed]
         Each pair's result, computed on the subjects both raters rated: its
         balance profile says how many, since a pair resting on 756 subjects
