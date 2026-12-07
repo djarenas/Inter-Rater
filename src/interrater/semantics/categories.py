@@ -134,23 +134,18 @@ class Categories(ABC):
             spec["labels"] = dict(self.labels)
         return spec
 
-    def _eq_extras(self, other: "Categories") -> bool:
-        """
-        Whatever a subclass owns beyond type and names.
-
-        Names alone are not identity. Two ordered scales over the same names
-        with different weighting produce different distances between every
-        pair, and comparing equal would make a round trip through to_dict look
-        correct while silently losing the weighting.
-        """
-        return True
-
     def __eq__(self, other: object) -> bool:
+        """
+        Equal when the other object is the same class with the same names.
+
+        Child classes may hold more and extend; they would use this method
+        in the base class as well.
+
+        Labels are cosmetic and not compared.
+        """
         if not isinstance(other, Categories):
             return NotImplemented
-        if type(self) is not type(other) or self.names != other.names:
-            return False
-        return self._eq_extras(other)
+        return type(self) is type(other) and self.names == other.names
 
     __hash__ = None  # type: ignore[assignment]
 
@@ -261,7 +256,18 @@ class OrderedCategories(DistanceCategories):
         spec["weighting"] = self.weighting
         return spec
 
-    def _eq_extras(self, other: "OrderedCategories") -> bool:
+    def __eq__(self, other: object) -> bool:
+        """
+        Also compares weighting.
+
+        Names alone are not identity. Two ordered scales over the same names
+        with different weighting produce different distances between every
+        pair, and comparing equal would make a round trip through to_dict look
+        correct while silently losing the weighting.
+        """
+        same = super().__eq__(other)
+        if same is not True:
+            return same
         return self.weighting == other.weighting
 
     def weight_matrix(self) -> np.ndarray:
@@ -355,7 +361,11 @@ class WeightedCategories(DistanceCategories):
         spec["weights"] = [[float(x) for x in row] for row in self.weights]
         return spec
 
-    def _eq_extras(self, other: "WeightedCategories") -> bool:
+    def __eq__(self, other: object) -> bool:
+        """Also compares the matrix."""
+        same = super().__eq__(other)
+        if same is not True:
+            return same
         return bool(np.array_equal(self.weights, other.weights))
 
     def weight_matrix(self) -> np.ndarray:
