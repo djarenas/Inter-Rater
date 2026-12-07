@@ -19,7 +19,8 @@ breaking changes; they are listed under "Breaking".
   unchanged ("5000 permutations").
 - `point` is renamed `point_estimate` everywhere: the attribute on every
   coefficient's result, `HypothesisTestResult` and `BCABootstrapCIResult`;
-  the key in their `summary()`; and `bca_ci`'s argument. A permutation
+  the key in their `summary()`; and the arguments of `bca_ci` and
+  `AgreementParts.reproduces`. A permutation
   result's `to_frame()` column `estimate` is renamed `point_estimate` too,
   so the same number has one name in the attributes, the summaries and a
   saved CSV. `point` said little on its own; `point_estimate` reads beside

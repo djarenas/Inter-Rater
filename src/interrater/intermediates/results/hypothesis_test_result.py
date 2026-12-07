@@ -218,7 +218,7 @@ class HypothesisTestResult:
                 f"'parametric_null', got '{self.method}'"
             )
 
-        # Validate point
+        # Validate point_estimate
         # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.point_estimate, bool) or not isinstance(
             self.point_estimate, (int, float, np.integer, np.floating)

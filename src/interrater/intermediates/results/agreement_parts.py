@@ -108,15 +108,15 @@ class AgreementParts:
         # Krippendorff's alpha: 1 - Do / De
         return float("nan") if np.isclose(c, 0.0) else 1.0 - o / c
 
-    def reproduces(self, point: float, tol: float = 1e-9) -> bool:
+    def reproduces(self, point_estimate: float, tol: float = 1e-9) -> bool:
         """
-        Return boolean on whether ``point`` equals the
+        Return boolean on whether ``point_estimate`` equals the
         coefficient corresponding to my attributes (NaN matches NaN).
         """
         rebuilt = self.compute_coefficient()
-        if math.isnan(rebuilt) or math.isnan(point):
-            return math.isnan(rebuilt) and math.isnan(point)
-        return abs(rebuilt - point) <= tol * max(1.0, abs(point))
+        if math.isnan(rebuilt) or math.isnan(point_estimate):
+            return math.isnan(rebuilt) and math.isnan(point_estimate)
+        return abs(rebuilt - point_estimate) <= tol * max(1.0, abs(point_estimate))
 
     def __str__(self) -> str:
         labels = self._labels()

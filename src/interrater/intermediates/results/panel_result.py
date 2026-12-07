@@ -159,6 +159,7 @@ class PanelResult(ABC):
                 f"got {type(self.random_state).__name__}"
             )
 
+    @abstractmethod
     def _accepts_weights(self) -> bool:
         """Whether my coefficient has a weighted form. Subclasses say."""
         # Just an extra precaution to ensure proper inheritance of the
