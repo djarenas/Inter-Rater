@@ -10,6 +10,11 @@ breaking changes; they are listed under "Breaking".
 
 ### Breaking
 
+- `interrater.intermediates` exports only `PanelResult`, the one name
+  imported from it. The others it listed (`PointEstimateResult`,
+  `FleissKappaResult`, `BalanceProfile`, `NijMatrix`, `Weights`,
+  `EstimatorInput`, `NotComputed`) are imported from `interrater`, as
+  before, or from their own subpackages.
 - `BalancedRatings` is removed. No analyzer used it: `balanced_data_only`
   is checked through the panel's `BalanceProfile`, and
   `Ratings.check_my_balance()` answers the same question. Its errors and

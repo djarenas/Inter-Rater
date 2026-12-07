@@ -25,7 +25,8 @@ class RaterProfile:
     I need rater identity, so I am built from Ratings. How many ratings each
     subject got, without who gave them, is BalanceProfile.
 
-    Result objects use me for rater names.
+    Result objects use me for rater names. My properties ``n_raters`` and
+    ``fill_rate`` are worked out from my fields.
 
     Attributes
     ----------
@@ -49,7 +50,7 @@ class RaterProfile:
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
-        """Validate my attributes, then keep my own copy of the counts."""
+        """Validate the fields, then store a copy of the counts."""
         names = self.rater_names
         if not isinstance(names, tuple) or not all(
             isinstance(n, str) for n in names
@@ -118,10 +119,7 @@ class RaterProfile:
 
     @property
     def n_raters(self) -> int:
-        """How many raters there are, exactly."""
-        # Exact: the Ratings constructor refuses rater columns that do not
-        # match the declared raters, which results in n_per_rater having one
-        # entry per name
+        """How many raters there are."""
         return len(self.rater_names)
 
     @property

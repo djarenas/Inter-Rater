@@ -31,16 +31,12 @@ class RaterSharedMatrix:
     with ``a < b``, and never the diagonal. So a list of them has one entry
     per pair rather than one per ordered pair.
 
-    I hold indices, not names. A bootstrapper resampling rows has no use for
-    rater names and should not have to carry them; whoever renders me has the
-    semantics to hand and can supply them.
-
-    Two raters are not a special case: they give me a 2x2 matrix whose only
-    pair is (0, 1), and every method behaves as it would on twenty.
+    I hold indices, not names; ``render`` takes the names when printing.
+    Two raters give a 2x2 matrix whose only pair is (0, 1).
 
     Attributes
     ----------
-    shared:
+    shared : np.ndarray
         (n_raters, n_raters) matrix, integers, symmetric. Cell (a, b) is how
         many subjects both a and b rated.
 
@@ -61,9 +57,8 @@ class RaterSharedMatrix:
     # Constructor ------------------------------------------------------------  #
 
     def __post_init__(self) -> None:
-        # Keep my own copy: a numpy array can be changed in place even inside
-        # a frozen dataclass, so without a copy, a later edit to the caller's
-        # array would change me too
+        # A copy: a numpy array can be changed in place even inside a frozen
+        # dataclass, so a later edit to the caller's array would reach it
         object.__setattr__(self, "shared", np.array(self.shared, copy=True))
         self._validate()
 
@@ -84,8 +79,7 @@ class RaterSharedMatrix:
         if shared.shape[0] < 2:
             raise ValueError(
                 f"{_ERROR_PREFIX}: shared must cover at least 2 raters, got "
-                f"{shared.shape[0]}. With one rater there are no pairs, and "
-                f"every question I answer is about a pair."
+                f"{shared.shape[0]}. With one rater there are no pairs."
             )
 
         if shared.dtype.kind not in "iu":
@@ -122,6 +116,7 @@ class RaterSharedMatrix:
 
     @property
     def n_raters(self) -> int:
+        """How many raters: one row and one column each."""
         return int(self.shared.shape[0])
 
     @property
@@ -132,7 +127,7 @@ class RaterSharedMatrix:
 
     @property
     def per_rater(self) -> np.ndarray:
-        """My diagonal: how many subjects each rater rated."""
+        """The diagonal: how many subjects each rater rated."""
         return np.diag(self.shared).copy()
 
     def value_for(self, rater_a: int, rater_b: int) -> int:
@@ -146,12 +141,11 @@ class RaterSharedMatrix:
 
     def _upper_triangle(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
-        My off-diagonal cells once, as parallel arrays of a, b and value.
+        The off-diagonal cells once, as parallel arrays of a, b and value.
 
-        Every pair question starts here. ``triu_indices`` with ``k=1`` skips
-        the diagonal and takes each pair once, in row-major order -- which is
-        already sorted by rater index, so a stable sort on the values keeps
-        that as the tie-break without sorting on it explicitly.
+        ``triu_indices`` with ``k=1`` skips the diagonal and takes each pair
+        once, in row-major order, which is already sorted by rater index; a
+        stable sort on the values then keeps rater index as the tie-break.
         """
         rows, cols = np.triu_indices(self.n_raters, k=1)
         return rows, cols, self.shared[rows, cols]
@@ -163,10 +157,9 @@ class RaterSharedMatrix:
         One entry per pair, never per ordered pair, and never the diagonal.
         Ties break on rater index so the order is stable between runs.
 
-        Note that this materialises one tuple per pair, and pairs grow as the
-        square of raters: four raters make six, but a thousand crowd workers
-        make half a million. If you only want the worst of them, ``below`` and
-        ``thinnest_pair`` answer without building the list.
+        This builds one tuple per pair, and pairs grow as the square of the
+        raters (a thousand raters make about half a million pairs).
+        ``below`` and ``thinnest_pair`` answer without building the list.
         """
         rows, cols, values = self._upper_triangle()
         order = np.argsort(values, kind="stable")
@@ -178,11 +171,8 @@ class RaterSharedMatrix:
         """
         The pair sharing the fewest subjects, as ``(a, b, shared)``.
 
-        The pair whose coefficient rests on the fewest subjects.
-
-        Found in a single pass, without sorting or building the list
-        sorted_pairs makes; at a thousand raters that list has half a million
-        entries.
+        The pair whose coefficient rests on the fewest subjects. Found in
+        one pass, without sorting.
         """
         rows, cols, values = self._upper_triangle()
         i = int(np.argmin(values))
@@ -192,11 +182,10 @@ class RaterSharedMatrix:
         """
         Pairs sharing fewer than ``threshold`` subjects, thinnest first.
 
-        At the default a coefficient cannot be computed for these at all:
-        with fewer than two co-rated subjects there is nothing to estimate
-        expected agreement from. Above that floor a pair may still be
-        untrustworthy, and how far above depends on prevalence -- so a higher
-        threshold here is a judgement, not a rule.
+        At the default (2), a coefficient cannot be computed for these at
+        all: with fewer than two co-rated subjects there is nothing to
+        estimate chance agreement from. A pair above it may still be
+        unreliable; a higher threshold is a judgement, not a rule.
 
         Filtered before sorting, so the cost follows the number of thin pairs
         rather than the number of pairs.
@@ -210,7 +199,7 @@ class RaterSharedMatrix:
         ]
 
     def summary(self) -> dict:
-        """Everything I hold, in plain types."""
+        """The matrix, its diagonal and every pair, in plain types."""
         return {
             "n_raters":   self.n_raters,
             "n_pairs":    self.n_pairs,
@@ -234,24 +223,17 @@ class RaterSharedMatrix:
         header:      bool = True,
     ) -> str:
         """
-        Me as text, for printing: a grid or a list of pairs, returned as a
-        string.
+        The matrix as text for printing: a grid or a list of pairs.
 
-        Two views, because they answer different questions. The grid shows a
-        whole row at once, which is how you notice a rater who is thin against
-        *everybody* rather than thin against one partner (a difference the
-        sorted list hides). The list shows the weak pairs first and stays
-        readable at any number of raters, which the grid does not.
+        The grid shows each rater's row at once, so a rater who shares few
+        subjects with everyone stands out. The list shows the thinnest pairs
+        first and stays readable at any number of raters. Past a dozen
+        raters the grid does not fit a terminal, so it falls back to the
+        list.
 
-        Names are a parameter rather than something I hold: whoever has the
-        semantics can pass them, and everything below that has no use for
-        them. Without names, raters are reported by index.
-
-        Past a dozen raters the grid stops fitting a terminal, so it falls
-        back to the list rather than producing something unreadable.
-
-        ``header`` names me at the top, which is right when I am printed on my
-        own and redundant when a parent has already said what I am.
+        ``rater_names`` labels the raters; without it they are shown by
+        index. ``header`` adds a "RaterSharedMatrix" title line, which a
+        parent that has already introduced the matrix can leave out.
 
         Returns
         -------
@@ -291,11 +273,9 @@ class RaterSharedMatrix:
         """
         The upper triangle, with each rater's own total down the diagonal.
 
-        Only the upper half is filled. The lower half repeats it, and leaving
-        it blank makes the symmetry visible rather than something you check by
-        eye. The diagonal is set apart in brackets because it is a rater's own
-        total, not a pair -- printing it as a bare number invites reading it as
-        one.
+        Only the upper half is filled, since the lower half repeats it. The
+        diagonal is in brackets because it is a rater's own total, not a
+        pair.
         """
         cells = [
             [
@@ -337,9 +317,7 @@ class RaterSharedMatrix:
         """
         Pairs thinnest first, truncated. Readable at any number of raters.
 
-        When a grid was asked for and refused, ``note`` says so. Falling back
-        silently would leave somebody wondering why they got a different shape
-        than they asked for.
+        When a grid was asked for but did not fit, ``note`` says so.
         """
         pairs = self.sorted_pairs()
         shown = pairs[:max_pairs]

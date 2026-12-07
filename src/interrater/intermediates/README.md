@@ -36,7 +36,7 @@ Ratings (validated input)          Weights (from the semantics)
     │         │
     │         ├──► NijMatrix (group coefficients)
     │         ▼
-    │    estimator ──► point ─────────────────────┐
+    │    estimator ──► point_estimate ────────────┐
     │         │                                   │
     │    resampling ──► analyzers/ci_methods ──► CIResult
     │                                             ▼
@@ -49,4 +49,5 @@ Ratings (validated input)          Weights (from the semantics)
 ## Dependencies
 
 - `array_utils` (root-level counting and masking)
+- `contracts` (EMPTY and the minimums)
 - `numpy`

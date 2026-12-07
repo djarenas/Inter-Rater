@@ -27,24 +27,16 @@ class BalanceProfile:
     incomplete (i.e. not every subject was rated by all raters, but still it
     can be balanced).
 
-    If is_balanced is True, raters_per_subject says how many raters every
-    subject had. If False, it is None, and subject_counts holds the
-    distribution for diagnostics and visualization. subject_counts is there
-    in either case: {2: 199} for 199 subjects rated twice.
+    My properties are worked out from my one field, so none of them can
+    disagree with it: ``is_balanced``, ``subject_counts`` ({2: 1614, 3: 3}
+    means 1614 subjects had 2 raters and 3 had 3), ``raters_per_subject``
+    (the constant when balanced, None when not), ``n_subjects`` and
+    ``max_raters_per_subject``.
 
     Attributes
     ----------
     n_per_subject : ndarray
-        How many raters rated each subject. My only field: everything below
-        is worked out from it, so none of it can disagree with it.
-    is_balanced : bool
-        Every subject was rated the same number of times. A property.
-    subject_counts : dict[int, int]
-        Distribution: {n_raters: count}. Example: {2: 1614, 3: 3} means 1614
-        subjects had 2 raters, 3 subjects had 3 raters. A property.
-    raters_per_subject : int | None
-        If is_balanced, the constant number of raters per subject. None if
-        unbalanced. A property.
+        How many raters rated each subject, one entry per subject.
     """
 
     n_per_subject: np.ndarray
@@ -52,7 +44,7 @@ class BalanceProfile:
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
-        """Validate n_per_subject, then keep my own int64 copy of it."""
+        """Validate n_per_subject, then store an int64 copy of it."""
         values = self.n_per_subject
         if not isinstance(values, np.ndarray):
             raise TypeError(
@@ -76,7 +68,7 @@ class BalanceProfile:
                 f"{_ERROR_PREFIX}: all values in n_per_subject must be > 0, "
                 f"got min {values.min()}"
             )
-        # My own copy: a later edit to the caller's array must not reach me
+        # A copy, so a later edit to the caller's array cannot reach it
         object.__setattr__(
             self, "n_per_subject", np.array(values, dtype=np.int64, copy=True)
         )
@@ -101,7 +93,7 @@ class BalanceProfile:
 
     @property
     def n_subjects(self) -> int:
-        """Return the number of subjects."""
+        """How many subjects there are."""
         return len(self.n_per_subject)
 
     @property
