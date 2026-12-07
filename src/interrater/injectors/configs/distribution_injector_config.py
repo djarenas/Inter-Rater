@@ -48,7 +48,10 @@ class DistributionInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate distribution-specific fields."""
-        super().__post_init__()
+        try:
+            super().__post_init__()
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         # prevalences: None is valid (uniform at generate time)
         if self.prevalences is not None:

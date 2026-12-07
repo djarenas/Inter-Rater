@@ -6,6 +6,7 @@ from dataclasses import dataclass, fields
 
 from ...yaml_utils import refuse_unknown_keys
 
+_ERROR_PREFIX = "[InjectorConfig] Error"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -35,11 +36,6 @@ class InjectorConfig:
 
     # Constructor ------------------------------------------------------------ #
 
-    @property
-    def _error_prefix(self) -> str:
-        """The start of every error, naming the concrete config class."""
-        return f"[{type(self).__name__}] Error"
-
     def __post_init__(self) -> None:
         """Validate base fields."""
         # n_new_raters: positive int, no bools
@@ -47,12 +43,12 @@ class InjectorConfig:
             self.n_new_raters, int
         ):
             raise TypeError(
-                f"{self._error_prefix}: n_new_raters must be int, "
+                f"{_ERROR_PREFIX}: n_new_raters must be int, "
                 f"got {type(self.n_new_raters).__name__}"
             )
         if self.n_new_raters < 1:
             raise ValueError(
-                f"{self._error_prefix}: n_new_raters must be >= 1, "
+                f"{_ERROR_PREFIX}: n_new_raters must be >= 1, "
                 f"got {self.n_new_raters}"
             )
 
@@ -61,13 +57,13 @@ class InjectorConfig:
             self.random_state, int
         ):
             raise TypeError(
-                f"{self._error_prefix}: random_state must be an int (default 42) "
+                f"{_ERROR_PREFIX}: random_state must be an int (default 42) "
                 f"so the run can be reproduced, "
                 f"got {type(self.random_state).__name__}"
             )
         if self.random_state < 0:
             raise ValueError(
-                f"{self._error_prefix}: random_state must be non-negative, "
+                f"{_ERROR_PREFIX}: random_state must be non-negative, "
                 f"got {self.random_state}"
             )
 
@@ -107,15 +103,14 @@ class InjectorConfig:
         ...     {"prevalences": [0.5, 0.3, 0.2], "n_new_raters": 2}
         ... )
         """
-        prefix = f"[{cls.__name__}] Error"
         if data_dict is None:
             raise ValueError(
-                f"{prefix}: build_from_dict: data_dict must be "
+                f"{_ERROR_PREFIX}: build_from_dict: data_dict must be "
                 f"a dictionary. Got None type"
             )
         if not isinstance(data_dict, dict):
             raise TypeError(
-                f"{prefix}: build_from_dict: data_dict must be "
+                f"{_ERROR_PREFIX}: build_from_dict: data_dict must be "
                 f"a dictionary. Got {type(data_dict).__name__}"
             )
 

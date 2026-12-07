@@ -56,7 +56,10 @@ class ExtremalInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate extremal-specific fields."""
-        super().__post_init__()
+        try:
+            super().__post_init__()
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         # strategy: must be one of the valid strings
         if not isinstance(self.strategy, str):

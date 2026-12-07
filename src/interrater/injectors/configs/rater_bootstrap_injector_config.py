@@ -47,7 +47,10 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
 
     def __post_init__(self) -> None:
         """Validate rater-bootstrap-specific fields."""
-        super().__post_init__()
+        try:
+            super().__post_init__()
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         # source_raters: non-empty tuple of non-negative ints, no duplicates
         if not isinstance(self.source_raters, tuple):
