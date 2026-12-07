@@ -301,6 +301,13 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
+- The categories' errors start with their own class, once:
+  `[UnorderedCategories] Error: names needs at least 2 categories`.
+  `UnorderedCategories` had no prefix, and `OrderedCategories` and
+  `WeightedCategories` prefixed only the shared checks, naming themselves
+  twice ("[OrderedCategories] Error: OrderedCategories needs...") and their
+  own checks not at all. `index_of` and `RatingsSemantics.index_of_rater`
+  say "no category" and "no rater" after the prefix.
 - `example_data/Statistical_background/` holds one folder per dataset
   (`professors/`, `strict_grader/`, `pathologists/`, `prevalence_sweep/`,
   `biopsies_2raters/`, `biopsy_panel/`, `abstracts/`), each with its data,

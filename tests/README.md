@@ -1,11 +1,11 @@
 # Tests
 
-2521 tests across nine packages and three top-level files, run with `pytest tests/`.
+2531 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2021 functions expand to 2521 collected tests.
+each run separately; right now 2023 functions expand to 2531 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -19,7 +19,7 @@ any failure points at the layer that broke, not at something that depends on it.
 everything at once.
 
 
-## test_semantics/ (93 tests)
+## test_semantics/ (103 tests)
 
 Tests for the semantic metadata layer: categories and ratings semantics.
 Built bottom-up along the dependency chain:
@@ -29,7 +29,7 @@ Built bottom-up along the dependency chain:
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_categories.py | CategoriesBaseValidation (min names, empty, duplicates, unknown label), UnorderedCategories (construction, n_categories, index_of, label_for, to_dict round-trip, equality), OrderedCategories (quadratic/linear, invalid weighting, weight matrix properties, to_dict, equality), WeightedCategories (construction, wrong shape, not symmetric, diagonal not one, out of range, to_dict, equality), build_categories factory (dispatches unordered/ordered/weighted) | 57 |
+| test_categories.py | CategoriesBaseValidation (min names, empty, duplicates, unknown label), UnorderedCategories (construction, n_categories, index_of, label_for, to_dict round-trip, equality), OrderedCategories (quadratic/linear, invalid weighting, weight matrix properties, to_dict, equality), WeightedCategories (construction, wrong shape, not symmetric, diagonal not one, out of range, to_dict, equality), build_categories factory (dispatches unordered/ordered/weighted), error prefix (each kind names itself once) | 67 |
 | test_ratings_semantics.py | Construction (from names, from count, properties, n_subjects, unique_subjects), type guards (string/bool raters, non-string names, non-categories, bool n_subjects, non-bool unique_subjects), validation (min raters, duplicates, blanks, n_subjects floor), public API (index_of_rater, to_dict/build_from_dict round-trip, build_from_dict missing keys), equality | 36 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics instances | -- |
 
