@@ -415,35 +415,3 @@ class TestWeightsFile:
     def test_missing_file_says_where_it_looked(self, tmp_path):
         with pytest.raises(FileNotFoundError, match="read from the folder of the semantics file"):
             build_categories(_weighted_spec(weights_file="nowhere.yaml"), base_dir=tmp_path)
-
-
-
-# ---------------------------------------------------------------------------
-# Every class names itself once at the start of its errors
-# ---------------------------------------------------------------------------
-
-class TestErrorPrefix:
-    """Each kind's errors start with its own '[Class] Error:', exactly once."""
-
-    @pytest.mark.parametrize("build, cls_name", [
-        (lambda: UnorderedCategories(["a"]),                          "UnorderedCategories"),
-        (lambda: OrderedCategories(["a"]),                            "OrderedCategories"),
-        (lambda: WeightedCategories(["a"], [[1.0]]),                  "WeightedCategories"),
-        (lambda: OrderedCategories(["a", "a"]),                       "OrderedCategories"),
-        (lambda: OrderedCategories(["a", "b"], weighting="cubic"),    "OrderedCategories"),
-        (lambda: WeightedCategories(["a", "b"], [[1, 2], [2, 1]]),    "WeightedCategories"),
-        (lambda: WeightedCategories(["a", "b"], np.eye(3)),           "WeightedCategories"),
-        (lambda: UnorderedCategories(["a", True]),                    "UnorderedCategories"),
-        (lambda: UnorderedCategories(["a", "b"], labels={"z": "Z"}),  "UnorderedCategories"),
-    ])
-    def test_construction_errors(self, build, cls_name):
-        with pytest.raises(ValueError) as error:
-            build()
-        message = str(error.value)
-        assert message.startswith(f"[{cls_name}] Error: ")
-        assert message.count("Error:") == 1
-
-    def test_index_of_unknown(self):
-        with pytest.raises(KeyError) as error:
-            OrderedCategories(["a", "b"]).index_of("z")
-        assert error.value.args[0].startswith("[OrderedCategories] Error: no category 'z'")

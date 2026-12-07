@@ -56,45 +56,36 @@ class Categories(ABC):
         names:  object,
         labels: dict[str, str] | None = None,
     ) -> None:
-        self.names  = tuple(_as_name(n, self._error_prefix) for n in names)
+        self.names  = tuple(_as_name(n, type(self).__name__) for n in names)
         self.labels = {
-            _as_name(k, self._error_prefix): v
+            _as_name(k, type(self).__name__): v
             for k, v in dict(labels or {}).items()
         }
         self._validate()
 
-    @property
-    def _error_prefix(self) -> str:
-        """
-        The start of every error, naming the class, as in
-        ``[OrderedCategories] Error``.
-        """
-        return _prefix(type(self).__name__)
-
     def _validate(self) -> None:
         """Every check on the values. Subclasses extend it, never replace it."""
-        prefix = self._error_prefix
+        name = type(self).__name__
 
         if len(self.names) < _MIN_CATEGORIES:
             raise ValueError(
-                f"{prefix}: names needs at least {_MIN_CATEGORIES} categories, "
-                f"got {len(self.names)}. A single category cannot produce "
+                f"{name} needs at least {_MIN_CATEGORIES} categories, got "
+                f"{len(self.names)}. A single category cannot produce "
                 f"agreement or disagreement."
             )
 
         if len(self.names) > _MAX_CATEGORIES:
             raise ValueError(
-                f"{prefix}: names supports at most {_MAX_CATEGORIES} "
-                f"categories, got {len(self.names)}. Ratings store each "
-                f"category's position as {INDEX_DTYPE}, which cannot hold a "
-                f"larger one."
+                f"{name} supports at most {_MAX_CATEGORIES} categories, got "
+                f"{len(self.names)}. Ratings store each category's position "
+                f"as {INDEX_DTYPE}, which cannot hold a larger one."
             )
 
         seen: set[str] = set()
         dupes = [n for n in self.names if n in seen or seen.add(n)]
         if dupes:
             raise ValueError(
-                f"{prefix}: names contains {len(dupes)} duplicate entr(ies) "
+                f"{name}.names contains {len(dupes)} duplicate entr(ies) "
                 f"(e.g. {dupes[:3]}). Position is the integer encoding, so a "
                 f"duplicate would make two codes mean the same thing."
             )
@@ -102,9 +93,9 @@ class Categories(ABC):
         unknown = sorted(set(self.labels) - set(self.names))
         if unknown:
             raise ValueError(
-                f"{prefix}: labels names {len(unknown)} categor(ies) that are "
-                f"not in this set (e.g. {unknown[:3]}). Add them to names, or "
-                f"drop them from labels."
+                f"{name}.labels names {len(unknown)} categor(ies) that are not "
+                f"in this set (e.g. {unknown[:3]}). Add them to names, or drop "
+                f"them from labels."
             )
 
     # Public API -------------------------------------------------------------  #
@@ -120,7 +111,7 @@ class Categories(ABC):
             return self.names.index(category)
         except ValueError:
             raise KeyError(
-                f"{self._error_prefix}: no category {category!r}. Known: "
+                f"{type(self).__name__} has no category {category!r}. Known: "
                 f"{list(self.names)}."
             ) from None
 
@@ -255,6 +246,7 @@ class OrderedCategories(DistanceCategories):
     """
 
     _KIND = "ordered"
+    _ERROR_PREFIX = "[OrderedCategories] Error"
 
     names:     tuple[str, ...]
     labels:    dict[str, str]
@@ -272,11 +264,14 @@ class OrderedCategories(DistanceCategories):
         super().__init__(names, labels)
 
     def _validate(self) -> None:
-        super()._validate()
+        try:
+            super()._validate()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{self._ERROR_PREFIX}: {exc}") from exc
 
         if self.weighting not in self._ALLOWED:
             raise ValueError(
-                f"{self._error_prefix}: weighting must be one of "
+                f"{type(self).__name__}.weighting must be one of "
                 f"{list(self._ALLOWED)}, got {self.weighting!r}. Linear "
                 f"penalises rank distance evenly; quadratic penalises small "
                 f"distances less and large ones more. The choice changes the "
@@ -334,6 +329,7 @@ class WeightedCategories(DistanceCategories):
     """
 
     _KIND = "weighted"
+    _ERROR_PREFIX = "[WeightedCategories] Error"
 
     names:   tuple[str, ...]
     labels:  dict[str, str]
@@ -349,31 +345,34 @@ class WeightedCategories(DistanceCategories):
         super().__init__(names, labels)
 
     def _validate(self) -> None:
-        super()._validate()
+        try:
+            super()._validate()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{self._ERROR_PREFIX}: {exc}") from exc
 
-        prefix       = self._error_prefix
+        name = type(self).__name__
         n_categories = self.n_categories
 
         if self.weights.shape != (n_categories, n_categories):
             raise ValueError(
-                f"{prefix}: weights must be ({n_categories}, {n_categories}) "
+                f"{name}.weights must be ({n_categories}, {n_categories}) "
                 f"to match its {n_categories} categories, got "
                 f"{self.weights.shape}."
             )
         if not np.allclose(self.weights, self.weights.T):
             raise ValueError(
-                f"{prefix}: weights must be symmetric. How wrong a disagreement "
+                f"{name}.weights must be symmetric. How wrong a disagreement "
                 f"is cannot depend on which rater said which."
             )
         if not np.allclose(np.diag(self.weights), 1.0):
             raise ValueError(
-                f"{prefix}: weights must have 1.0 on the diagonal: a category "
+                f"{name}.weights must have 1.0 on the diagonal: a category "
                 f"agrees perfectly with itself. Got "
                 f"{np.diag(self.weights).round(3).tolist()}."
             )
         if self.weights.min() < 0.0 or self.weights.max() > 1.0:
             raise ValueError(
-                f"{prefix}: weights must lie in [0, 1], where 1.0 is "
+                f"{name}.weights must lie in [0, 1], where 1.0 is "
                 f"indistinguishable and 0.0 maximally different. Got range "
                 f"[{self.weights.min():.3f}, {self.weights.max():.3f}]. If you "
                 f"have distances rather than similarities, subtract them from "
@@ -404,7 +403,7 @@ class WeightedCategories(DistanceCategories):
 
 # Names -----------------------------------------------------------------------  #
 
-def _as_name(value: object, prefix: str) -> str:
+def _as_name(value: object, owner: str) -> str:
     """
     A category name as text.
 
@@ -418,7 +417,7 @@ def _as_name(value: object, prefix: str) -> str:
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(
-            f"{prefix}: category name {value!r} is a boolean. YAML reads "
+            f"{owner}: category name {value!r} is a boolean. YAML reads "
             f"unquoted yes/no/on/off as True/False; quote the names, e.g. "
             f"['yes', 'no']."
         )
@@ -427,7 +426,7 @@ def _as_name(value: object, prefix: str) -> str:
     if isinstance(value, (int, float, np.integer, np.floating)):
         return str(value)
     raise ValueError(
-        f"{prefix}: category name {value!r} must be text or a number, got "
+        f"{owner}: category name {value!r} must be text or a number, got "
         f"{type(value).__name__}."
     )
 
@@ -441,12 +440,7 @@ _KINDS = {
 """Built from each class's own token, so ``kind`` has one definition."""
 
 
-def _prefix(owner: str) -> str:
-    """The package's error prefix for ``owner``: ``[owner] Error``."""
-    return f"[{owner}] Error"
-
-
-_BUILD_ERROR_PREFIX = _prefix("build_categories")
+_BUILD_ERROR_PREFIX = "[build_categories] Error"
 
 
 def build_categories(

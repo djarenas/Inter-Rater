@@ -76,7 +76,10 @@ class PooledInjector(RaterInjector):
             If exclude_raters indices are out of bounds, all raters
             are excluded, or no valid ratings remain after exclusion.
         """
-        super().__init__(ratings, config, step_position=step_position)
+        try:
+            super().__init__(ratings, config, step_position=step_position)
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         self._validate_pooled_config()
         self._validate_exclude_raters_in_bounds()

@@ -68,7 +68,10 @@ class WithinSubjectInjector(RaterInjector):
         TypeError
             If config is not WithinSubjectInjectorConfig.
         """
-        super().__init__(ratings, config, step_position=step_position)
+        try:
+            super().__init__(ratings, config, step_position=step_position)
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         self._validate_within_subject_config()
 

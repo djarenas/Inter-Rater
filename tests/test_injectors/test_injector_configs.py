@@ -532,28 +532,8 @@ class TestRepr:
 
 
 # ============================================================================ #
-#  Every config names itself once; build_from_dict leaves the caller's dict  #
+#  build_from_dict leaves the caller's dict                                   #
 # ============================================================================ #
-
-class TestErrorPrefix:
-    """A leaf config's errors, its base checks included, name the leaf once."""
-
-    @pytest.mark.parametrize("build, cls_name", [
-        (lambda: InjectorConfig(n_new_raters=0),                       "InjectorConfig"),
-        (lambda: DistributionInjectorConfig(n_new_raters=0),           "DistributionInjectorConfig"),
-        (lambda: WithinSubjectInjectorConfig(random_state=-1),         "WithinSubjectInjectorConfig"),
-        (lambda: PooledInjectorConfig(random_state=None),              "PooledInjectorConfig"),
-        (lambda: RaterBootstrapInjectorConfig(n_new_raters=True),      "RaterBootstrapInjectorConfig"),
-        (lambda: ExtremalInjectorConfig(strategy="loud"),              "ExtremalInjectorConfig"),
-        (lambda: ExtremalInjectorConfig.build_from_dict(None),         "ExtremalInjectorConfig"),
-    ])
-    def test_errors(self, build, cls_name):
-        with pytest.raises((TypeError, ValueError)) as error:
-            build()
-        message = str(error.value)
-        assert message.startswith(f"[{cls_name}] Error: ")
-        assert message.count("Error:") == 1
-
 
 class TestBuildFromDictLeavesCallerDict:
     @pytest.mark.parametrize("cls, field, value", [

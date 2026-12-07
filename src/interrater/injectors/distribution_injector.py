@@ -70,7 +70,10 @@ class DistributionInjector(RaterInjector):
         ValueError
             If prevalences length does not match n_categories.
         """
-        super().__init__(ratings, config, step_position=step_position)
+        try:
+            super().__init__(ratings, config, step_position=step_position)
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         self._validate_distribution_config()
         self._validate_prevalences_length()

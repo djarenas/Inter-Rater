@@ -767,23 +767,3 @@ class TestChainedSeeds:
         config = DistributionInjectorConfig(n_new_raters=1, random_state=42)
         with pytest.raises(error, match="step_position"):
             DistributionInjector(simple_ratings, config, step_position=bad)
-
-
-# ============================================================================ #
-#  Every injector names itself once, its base checks included                 #
-# ============================================================================ #
-
-class TestErrorPrefix:
-    @pytest.mark.parametrize("cls, config", [
-        (DistributionInjector,   DistributionInjectorConfig()),
-        (WithinSubjectInjector,  WithinSubjectInjectorConfig()),
-        (PooledInjector,         PooledInjectorConfig()),
-        (RaterBootstrapInjector, RaterBootstrapInjectorConfig()),
-        (ExtremalInjector,       ExtremalInjectorConfig()),
-    ])
-    def test_base_check_names_the_leaf(self, simple_ratings, cls, config):
-        with pytest.raises(ValueError) as error:
-            cls(simple_ratings, config, step_position=-1)
-        message = str(error.value)
-        assert message.startswith(f"[{cls.__name__}] Error: ")
-        assert message.count("Error:") == 1

@@ -1,11 +1,11 @@
 # Tests
 
-2547 tests across nine packages and three top-level files, run with `pytest tests/`.
+2525 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2018 functions expand to 2547 collected tests.
+each run separately; right now 2014 functions expand to 2525 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -19,7 +19,7 @@ any failure points at the layer that broke, not at something that depends on it.
 everything at once.
 
 
-## test_semantics/ (103 tests)
+## test_semantics/ (93 tests)
 
 Tests for the semantic metadata layer: categories and ratings semantics.
 Built bottom-up along the dependency chain:
@@ -29,7 +29,7 @@ Built bottom-up along the dependency chain:
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_categories.py | CategoriesBaseValidation (min names, empty, duplicates, unknown label), UnorderedCategories (construction, n_categories, index_of, label_for, to_dict round-trip, equality), OrderedCategories (quadratic/linear, invalid weighting, weight matrix properties, to_dict, equality), WeightedCategories (construction, wrong shape, not symmetric, diagonal not one, out of range, to_dict, equality), build_categories factory (dispatches unordered/ordered/weighted), error prefix (each kind names itself once) | 67 |
+| test_categories.py | CategoriesBaseValidation (min names, empty, duplicates, unknown label), UnorderedCategories (construction, n_categories, index_of, label_for, to_dict round-trip, equality), OrderedCategories (quadratic/linear, invalid weighting, weight matrix properties, to_dict, equality), WeightedCategories (construction, wrong shape, not symmetric, diagonal not one, out of range, to_dict, equality), build_categories factory (dispatches unordered/ordered/weighted) | 57 |
 | test_ratings_semantics.py | Construction (from names, from count, properties, n_subjects, unique_subjects), type guards (string/bool raters, non-string names, non-categories, bool n_subjects, non-bool unique_subjects), validation (min raters, duplicates, blanks, n_subjects floor), public API (index_of_rater, to_dict/build_from_dict round-trip, build_from_dict missing keys), equality | 36 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics instances | -- |
 
@@ -59,7 +59,7 @@ RatingsCleaner pipeline.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_scruffy.py | The cleaner on deliberately damaged ratings (`fixtures/scruffy_ratings_generator.py`: wrong case, stray spaces, shorthand, unknown strings), checked against the generator's own record of the damage | 11 |
-| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged), error prefix (each config class names itself once) | 137 |
+| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged), error prefix (each config class names itself) | 137 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
@@ -99,7 +99,7 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
-## test_injectors/ (166 tests)
+## test_injectors/ (154 tests)
 
 Tests for the injection pipeline: configs and injectors that add synthetic
 raters to a Ratings object for sensitivity analysis.
@@ -109,8 +109,8 @@ classes that use them.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_injector_configs.py | InjectorConfig (defaults, validation, build_from_dict, build_from_yaml, summary), DistributionInjectorConfig (prevalences validation, uniform/custom modes), WithinSubjectInjectorConfig (noise_rate validation), error prefix (base checks name the leaf once), build_from_dict leaves the caller's dict | 92 |
-| test_injectors.py | RaterInjector (input validation, name building, inject output shape/columns/subject IDs), DistributionInjector (config type, prevalences mismatch, uniform/custom generation, reproducibility), WithinSubjectInjector (config type, pure copy, unanimous rows, noise fallback, reproducibility), error prefix (base checks name the leaf once) | 74 |
+| test_injector_configs.py | InjectorConfig (defaults, validation, build_from_dict, build_from_yaml, summary), DistributionInjectorConfig (prevalences validation, uniform/custom modes), WithinSubjectInjectorConfig (noise_rate validation), build_from_dict leaves the caller's dict | 85 |
+| test_injectors.py | RaterInjector (input validation, name building, inject output shape/columns/subject IDs), DistributionInjector (config type, prevalences mismatch, uniform/custom generation, reproducibility), WithinSubjectInjector (config type, pure copy, unanimous rows, noise fallback, reproducibility) | 69 |
 | conftest.py | Shared fixtures: simple Ratings, category objects, injector configs | -- |
 
 

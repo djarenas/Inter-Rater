@@ -315,21 +315,10 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
-- The injectors' and injector configs' errors name the class that was
-  built, once: a base check on a `PooledInjector` says
-  `[PooledInjector] Error: step_position ...`, not
-  `[PooledInjector] Error: [RaterInjector] Error: ...`.
-- The cleaner configs' errors start with their own class, once, followed by
-  a colon: `[FrameLayout] Error: use_column_names must be a boolean`.
+- The cleaner configs' errors start with their own class, followed by a
+  colon: `[FrameLayout] Error: use_column_names must be a boolean`.
   `CleanerConfig` printed `[CleanerConfig] Error.case_sensitive ...`, and
   `FrameLayout` and `InsufficientDataPolicy` had no prefix.
-- The categories' errors start with their own class, once:
-  `[UnorderedCategories] Error: names needs at least 2 categories`.
-  `UnorderedCategories` had no prefix, and `OrderedCategories` and
-  `WeightedCategories` prefixed only the shared checks, naming themselves
-  twice ("[OrderedCategories] Error: OrderedCategories needs...") and their
-  own checks not at all. `index_of` and `RatingsSemantics.index_of_rater`
-  say "no category" and "no rater" after the prefix.
 - `example_data/Statistical_background/` holds one folder per dataset
   (`professors/`, `strict_grader/`, `pathologists/`, `prevalence_sweep/`,
   `biopsies_2raters/`, `biopsy_panel/`, `abstracts/`), each with its data,
