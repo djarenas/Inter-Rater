@@ -173,6 +173,11 @@ breaking changes; they are listed under "Breaking".
 
 ### Added
 
+- `CleanerConfig.rare_threshold` (10 by default, at least 1): below it, the
+  cleaning report marks a used category rare. It was fixed at 10 in the
+  cleaner; a small study may want a lower one and a large study a higher
+  one. It changes no data and no statistic, and a config YAML without it
+  still loads. A cleaning report's saved config now records it.
 - `BootstrapCIResult.notes()`: what a row in a table of intervals says
   beside the bounds (a fallback, a method that never ran, failed draws).
   The permutation printouts and the interval's own printed form use it, so

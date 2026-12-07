@@ -21,10 +21,6 @@ from .cleaner_config import CleanerConfig
 
 _ERROR_PREFIX = "[RatingsCleaner] Error"
 
-# Below this many ratings, the category report calls a category rare. It was
-# CategoryReport's default; the cleaner now states it.
-_RARE_THRESHOLD = 10
-
 
 class RatingsCleaner:
     """
@@ -521,7 +517,7 @@ class RatingsCleaner:
             action = "kept",
             unused = unused,
             labels = dict(self._declared_semantics.categories.labels),
-            rare_threshold = _RARE_THRESHOLD,
+            rare_threshold = self._config.rare_threshold,
         )
         return codes, cats, report
 

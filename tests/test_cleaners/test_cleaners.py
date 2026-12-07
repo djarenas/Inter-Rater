@@ -1186,3 +1186,53 @@ class TestReport:
 
         # Subject missing distribution: 3 subjects with 0 missing, 3 with 1
         assert m.subject_missing_distribution == {0: 3, 1: 3}
+
+
+class TestRareThreshold:
+    """
+    rare_threshold: below it, the cleaning report marks a used category rare.
+    It changes no data, only what the report flags.
+    """
+
+    @staticmethod
+    def _frame():
+        # 20 subjects; "include" is used 3 times in 40 ratings
+        ann = ["include"] * 2 + ["exclude"] * 18
+        bob = ["include"] + ["exclude"] * 19
+        return pd.DataFrame({"ann": ann, "bob": bob})
+
+    def test_default_is_10(self):
+        assert CleanerConfig().rare_threshold == 10
+
+    def test_bool_refused(self):
+        with pytest.raises(TypeError, match="rare_threshold must be an integer"):
+            CleanerConfig(rare_threshold=True)
+
+    def test_non_integer_refused(self):
+        with pytest.raises(TypeError, match="rare_threshold must be an integer"):
+            CleanerConfig(rare_threshold=2.5)
+
+    def test_below_one_refused(self):
+        with pytest.raises(ValueError, match="rare_threshold must be at least 1"):
+            CleanerConfig(rare_threshold=0)
+
+    def test_round_trips_through_its_dict(self):
+        cfg = CleanerConfig(rare_threshold=25)
+        assert cfg.to_dict()["rare_threshold"] == 25
+        assert CleanerConfig.build_from_dict(cfg.to_dict()) == cfg
+
+    def test_part_of_equality(self):
+        assert CleanerConfig(rare_threshold=5) != CleanerConfig(rare_threshold=6)
+
+    def test_report_uses_it(self, semantics):
+        default = RatingsCleaner(self._frame(), semantics).report.categories
+        assert default.rare_threshold == 10 and "include" in default.rare
+        loose = RatingsCleaner(
+            self._frame(), semantics, CleanerConfig(rare_threshold=3)
+        ).report.categories
+        assert loose.rare_threshold == 3 and loose.rare == {}
+
+    def test_data_unchanged(self, semantics):
+        a = RatingsCleaner(self._frame(), semantics).ratings
+        b = RatingsCleaner(self._frame(), semantics, CleanerConfig(rare_threshold=3)).ratings
+        assert a == b

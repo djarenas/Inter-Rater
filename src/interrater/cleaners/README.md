@@ -29,6 +29,7 @@ The keys, as written in a cleaner YAML:
 | `unused_categories` | `error` | A declared category nobody chose: `error`, or `keep` to leave it in K |
 | `insufficient_data_drops.min_ratings_per_rater` | 2 | Raters with fewer ratings are dropped |
 | `insufficient_data_drops.min_ratings_per_subject` | 2 | Subjects with fewer ratings are dropped |
+| `rare_threshold` | 10 | A used category with fewer ratings is marked rare in the cleaning report; changes no data |
 
 `CleanerConfig.to_dict()` writes a config back in this shape.
 

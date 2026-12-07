@@ -14,6 +14,7 @@ _ERROR_PREFIX = "[CleanerConfig] Error"
 _DEFAULT_MISSING_VALUES: tuple[str, ...] = ("",) # The only spelling of nothing safe to assume.
 _UNKNOWN_POLICIES = ("error", "empty")
 _UNUSED_POLICIES  = ("error", "keep")
+_DEFAULT_RARE_THRESHOLD = 10
 
 
 class CleanerConfig:
@@ -67,6 +68,12 @@ class CleanerConfig:
         (``drop`` was removed in 2.1.0 for that reason.)
     insufficient_data_drops:
         How thin the data may get. See ``InsufficientDataPolicy``.
+    rare_threshold:
+        Below this many ratings, the cleaning report marks a used category
+        rare: it passes the unused check, but every estimate involving it is
+        imprecise. 10 by default. It changes no data and no statistic, only
+        what the report flags. At least 1, so the flag cannot be switched off
+        by accident.
     """
 
     # Attributes -------------------------------------------------------------  #
@@ -79,6 +86,7 @@ class CleanerConfig:
     unknown_policy:          str
     unused_categories:       str
     insufficient_data_drops: InsufficientDataPolicy
+    rare_threshold:          int
 
     # Constructor ------------------------------------------------------------  #
 
@@ -92,6 +100,7 @@ class CleanerConfig:
         unknown_policy:          str = "error",
         unused_categories:       str = "error",
         insufficient_data_drops: InsufficientDataPolicy | None = None,
+        rare_threshold:          int = _DEFAULT_RARE_THRESHOLD,
     ) -> None:
 
         self.frame_layout = frame_layout if frame_layout is not None else FrameLayout()
@@ -108,6 +117,7 @@ class CleanerConfig:
             insufficient_data_drops if insufficient_data_drops is not None
             else InsufficientDataPolicy()
         )
+        self.rare_threshold = rare_threshold
 
         self._validate()
 
@@ -120,6 +130,7 @@ class CleanerConfig:
         self._validate_value_map()
         self._validate_no_double_claim()
         self._validate_policies()
+        self._validate_rare_threshold()
 
     def _validate_delegates(self) -> None:
         if not isinstance(self.frame_layout, FrameLayout):
@@ -239,6 +250,20 @@ class CleanerConfig:
                 f"{self.unused_categories!r}."
             )
 
+    def _validate_rare_threshold(self) -> None:
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.rare_threshold, bool) or not isinstance(self.rare_threshold, int):
+            raise TypeError(
+                f"{_ERROR_PREFIX}.rare_threshold must be an integer, got "
+                f"{type(self.rare_threshold).__name__}."
+            )
+        if self.rare_threshold < 1:
+            raise ValueError(
+                f"{_ERROR_PREFIX}.rare_threshold must be at least 1, got "
+                f"{self.rare_threshold}. Below it, a used category is marked "
+                f"rare in the cleaning report; 0 would never mark one."
+            )
+
     def _fold(self, value: str) -> str:
         """My matching rule, applied to one string."""
         return fold(
@@ -259,7 +284,7 @@ class CleanerConfig:
         refuse_unknown_keys(spec, {
             "case_sensitive", "strip_whitespace", "missing_values",
             "value_map", "unknown_policy", "unused_categories",
-            "frame_layout", "insufficient_data_drops",
+            "frame_layout", "insufficient_data_drops", "rare_threshold",
         }, cls.__name__)
 
         try:
@@ -300,6 +325,7 @@ class CleanerConfig:
             insufficient_data_drops:
               min_ratings_per_rater: 2
               min_ratings_per_subject: 2
+            rare_threshold: 10
         """
         import yaml
 
@@ -336,6 +362,7 @@ class CleanerConfig:
                 "min_ratings_per_rater":   drops.min_ratings_per_rater,
                 "min_ratings_per_subject": drops.min_ratings_per_subject,
             },
+            "rare_threshold":    self.rare_threshold,
         }
 
     # Comparison and display -------------------------------------------------  #
@@ -349,6 +376,7 @@ class CleanerConfig:
                 "frame_layout", "case_sensitive", "strip_whitespace",
                 "missing_values", "value_map", "unknown_policy",
                 "unused_categories", "insufficient_data_drops",
+                "rare_threshold",
             )
         )
 
@@ -367,5 +395,6 @@ class CleanerConfig:
             f"    unused_categories = {self.unused_categories!r}\n"
             f"    insufficient_data_drops = per_rater>={drops.min_ratings_per_rater}, "
             f"per_subject>={drops.min_ratings_per_subject}\n"
+            f"    rare_threshold    = {self.rare_threshold}\n"
             f")"
         )
