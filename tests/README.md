@@ -1,11 +1,11 @@
 # Tests
 
-2522 tests across nine packages and three top-level files, run with `pytest tests/`.
+2532 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2014 functions expand to 2522 collected tests.
+each run separately; right now 2015 functions expand to 2532 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -47,7 +47,7 @@ small enough that every property can be verified by counting on fingers.
 | conftest.py | Shared fixtures: SIMPLE (3x2, fully crossed) and GAPPY (4x3, with empties) datasets, category objects, semantics, Ratings instances | -- |
 
 
-## test_cleaners/ (138 tests)
+## test_cleaners/ (148 tests)
 
 Tests for the configuration objects and the cleaning pipeline that turns a
 messy DataFrame into a validated Ratings with a CleaningReport receipt.
@@ -59,7 +59,7 @@ RatingsCleaner pipeline.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_scruffy.py | The cleaner on deliberately damaged ratings (`fixtures/scruffy_ratings_generator.py`: wrong case, stray spaces, shorthand, unknown strings), checked against the generator's own record of the damage | 11 |
-| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged) | 127 |
+| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged), error prefix (each config class names itself once) | 137 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 

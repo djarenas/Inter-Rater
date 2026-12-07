@@ -306,6 +306,10 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
+- The cleaner configs' errors start with their own class, once, followed by
+  a colon: `[FrameLayout] Error: use_column_names must be a boolean`.
+  `CleanerConfig` printed `[CleanerConfig] Error.case_sensitive ...`, and
+  `FrameLayout` and `InsufficientDataPolicy` had no prefix.
 - The categories' errors start with their own class, once:
   `[UnorderedCategories] Error: names needs at least 2 categories`.
   `UnorderedCategories` had no prefix, and `OrderedCategories` and

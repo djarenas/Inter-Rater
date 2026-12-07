@@ -2,8 +2,8 @@
 Dropping rows and columns that hold too little data.
 
 Free functions over the code array. Nothing here raises or knows what a config
-is: the caller supplies two thresholds and an order, and gets back boolean
-masks saying what survived.
+is: the caller supplies two thresholds and gets back boolean masks saying what
+survived.
 
 Dropping is not symmetric. Removing a rater lowers the rating count of every
 subject that rater covered, and removing a subject lowers the count of every

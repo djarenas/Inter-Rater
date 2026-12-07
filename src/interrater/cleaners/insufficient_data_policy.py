@@ -5,30 +5,27 @@ from __future__ import annotations
 from ..contracts import MIN_RATINGS_PER_RATER, MIN_RATINGS_PER_SUBJECT
 from ..yaml_utils import refuse_unknown_keys
 
+_ERROR_PREFIX = "[InsufficientDataPolicy] Error"
+
 
 class InsufficientDataPolicy:
     """
-    I say how much data is too little, and what to do about it.
+    I say how few ratings a rater or a subject may have before it is dropped.
 
-    There is extra detail to handle the fact that dropping is not symmetric.
-    Removing a rater can push a subject below its
-    threshold, and removing a subject can push a rater below its own, so one
-    sweep is not enough. Sweeps repeat until one drops nothing. What is left is
-    the largest data meeting both minimums, and it is the same whichever axis
-    is swept first, so the order is not a choice. The cascade can run a dataset
-    down to very little -- the report shows each pass so that is visible as a
-    sequence rather than a single surprising total.
+    Dropping is not symmetric. Removing a rater can push a subject below its
+    minimum, and removing a subject can push a rater below its own, so one
+    sweep is not enough. Sweeps repeat until one drops nothing. What is left
+    is the largest data meeting both minimums, whichever axis is swept first.
+    The cleaning report shows each pass, so a long cascade is visible.
 
-    My minimums may be raised but never lowered: the floors in ``contracts``
-    are what makes a row or column able to participate at all, and below them a
-    subject has nobody to disagree with. Raising a minimum is a rating task saying it
-    wants more evidence than the arithmetic strictly needs.
+    My minimums may be raised but not lowered below the floors in
+    ``contracts`` (2 each): below them, a subject has nobody to disagree with.
 
     Attributes
     ----------
-    min_ratings_per_rater:
+    min_ratings_per_rater : int
         How many subjects a rater must have rated to be kept.
-    min_ratings_per_subject:
+    min_ratings_per_subject : int
         How many raters must have rated a subject for it to be kept.
     """
 
@@ -49,7 +46,7 @@ class InsufficientDataPolicy:
         # "unexpected keyword".
         if method is not None:
             raise TypeError(
-                f"{type(self).__name__}.method was removed in 2.1.0 (got "
+                f"{_ERROR_PREFIX}: method was removed in 2.1.0 (got "
                 f"{method!r}). Dropping always repeats until nothing more falls "
                 f"below the minimums: the largest data meeting both, whatever "
                 f"the order. Delete the method line."
@@ -59,8 +56,6 @@ class InsufficientDataPolicy:
         self._validate()
 
     def _validate(self) -> None:
-        name = type(self).__name__
-
         for field, value, floor in (
             ("min_ratings_per_rater", self.min_ratings_per_rater,
              MIN_RATINGS_PER_RATER),
@@ -69,21 +64,22 @@ class InsufficientDataPolicy:
         ):
             if not isinstance(value, int) or isinstance(value, bool):
                 raise TypeError(
-                    f"{name}.{field} must be an integer, got "
+                    f"{_ERROR_PREFIX}: {field} must be an integer, got "
                     f"{type(value).__name__}."
                 )
             if value < floor:
                 raise ValueError(
-                    f"{name}.{field} is {value}, below the floor of {floor}. "
-                    f"That floor is what makes a rater or subject able to take "
-                    f"part in any comparison at all; it can be raised as a "
-                    f"deliberate choice, never lowered."
+                    f"{_ERROR_PREFIX}: {field} is {value}, below the floor of "
+                    f"{floor}. Below it, a rater or subject cannot take part "
+                    f"in any comparison. The minimum can be raised, not "
+                    f"lowered."
                 )
 
     # Class methods ----------------------------------------------------------  #
 
     @classmethod
     def build_from_dict(cls, spec: dict) -> InsufficientDataPolicy:
+        """Build from the ``insufficient_data_drops`` block of a cleaner config."""
         # method is passed on so it gets the removed-in-2.1.0 error.
         refuse_unknown_keys(
             {key: value for key, value in spec.items() if key != "method"},

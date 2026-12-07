@@ -1,4 +1,4 @@
-"""The only way in: a messy frame becomes a validated Ratings, with a receipt."""
+"""A messy frame becomes a validated Ratings, with a report of every change."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import numpy as np
 
 from ..contracts import EMPTY, INDEX_DTYPE, LABEL_DTYPE
 from ..data_objects.ratings import Ratings
-from ..semantics.categories import Categories
 from ..semantics.ratings_semantics import RatingsSemantics
 from . import _drop_utils as _d
 from . import _string_utils as _s
@@ -24,37 +23,43 @@ _ERROR_PREFIX = "[RatingsCleaner] Error"
 
 class RatingsCleaner:
     """
-    I turn a messy pandas dataframe into a Ratings, and hand you a receipt for what I did. The 
-    receipt is the CleaningReport.
+    I turn a messy pandas DataFrame into a Ratings, with a CleaningReport of
+    everything I changed.
 
-    I am the preferred entrance into Ratings. The ``Ratings`` constructor is a 
-    strict version that would not produce a report nor allow you to supply 
-    detailed choices.
+    I am the preferred way to build a Ratings. The ``Ratings`` constructor is
+    strict: it takes an array of codes, gives no report and takes no
+    cleaning choices.
 
-    I check the config against the semantics before touching a single row. A
-    repair pointing at a category that does not exist, or a missing marker that
-    is also a valid response, is a contradiction between two documents and you
-    should hear about it before you hear about row 400.
+    I check the config against the semantics before reading any cell. A
+    repair pointing at a category that does not exist, or a missing marker
+    that is also a valid response, is a contradiction between the two files,
+    and it is reported before any data error.
 
-    The data is first cleaned in string space. Normalising, matching and
-    repairing all happen on text. Once every cell is either a valid category
-    name or nothing, everything is encoded into int8 so that the Ratings object
-    holds data that can be easily and efficiently used by estimators.
+    Matching happens on text: normalising, missing markers and repairs.
+    Once every cell is a category name or nothing, it is encoded as an int8
+    position for the Ratings.
 
-    All repair is accounted for. Everything I change is counted, attributed to the
-    rule that caused it, and broken down per rater -- because four hundred
-    absent cells spread evenly is by design and four hundred in one column
-    is somebody who stopped halfway, and only the breakdown tells them apart.
+    Every change is counted, attributed to the rule that caused it, and
+    broken down per rater. Absent cells spread evenly over raters usually
+    come from the design; absent cells in one column usually mean a rater
+    stopped partway. Only the breakdown tells the two apart.
 
     Parameters
     ----------
-    frame:
-        The data, as strings. Reading the file is your job: by the time a frame
-        exists, whether it had a header has already been decided.
-    semantics:
+    frame : pd.DataFrame
+        The data, as strings. Read the file first, with ``dtype=str``.
+    semantics : RatingsSemantics
         Who the raters are and what they could say.
-    config:
-        Every decision I am allowed to make. Defaults are strict.
+    config : CleanerConfig | None
+        The cleaning choices. None takes the strict defaults.
+
+    Attributes
+    ----------
+    ratings : Ratings
+        The cleaned data.
+    report : CleaningReport
+        Every change made, with the config and the declared and effective
+        semantics.
     """
 
     # Attributes -------------------------------------------------------------  #
@@ -93,33 +98,21 @@ class RatingsCleaner:
         config:    CleanerConfig | None,
     ) -> None:
         """
-        Check that what was handed in is the right kind of thing.
+        Check the argument types before anything is stored. The contents are
+        checked later.
 
-        Runs before anything is stored, so nothing invalid is ever held. The
-        checks here are about types and about the one structural property of a
-        frame I cannot work around; everything about whether the *contents*
-        make sense happens later, once there is something to look at.
-
-        Two cases are worth naming rather than leaving to a generic message.
-
-        Reading the file is the caller's job, so a path arrives here more often
-        than any other wrong type. It gets told what to do about it.
-
-        A pandas frame is allowed to have two columns with the same name, and
-        then ``frame[name]`` hands back a frame rather than a column. Nothing
-        downstream survives that, and the failure it produces -- an ambiguous
-        truth value, raised from inside a numpy comparison -- says nothing
-        about the cause. With ``use_column_names`` on, the mismatch against the
-        declared raters would catch it; with it off, the labels are never
-        looked at and this is the only place it can be found.
+        A path gets its own message, since passing one instead of a frame is
+        the commonest mistake. Repeated column names are refused here:
+        ``frame[name]`` then returns two columns, which fails later with an
+        unrelated numpy error, and with ``use_column_names`` off nothing else
+        would catch it.
         """
         if isinstance(frame, (str, Path)):
             raise TypeError(
                 f"{_ERROR_PREFIX}: frame must be a pandas DataFrame, got the "
-                f"path {str(frame)!r}. Reading the file should occur before this, so that "
-                f"how it was read -- which separator, whether it had a header, "
-                f"what counted as a null -- stays a decision you can see. Try "
-                f"pandas.read_csv first."
+                f"path {str(frame)!r}. Read the file first, so that how it "
+                f"was read (separator, header, nulls) is your choice, e.g. "
+                f"pandas.read_csv(path, dtype=str)."
             )
 
         if not isinstance(frame, pd.DataFrame):
@@ -154,26 +147,24 @@ class RatingsCleaner:
 
     def _clean(self) -> tuple[Ratings, CleaningReport]:
         """
-        Run the whole pipeline. Returns the Ratings and the account of it.
+        Run the whole pipeline. Returns the Ratings and its report.
 
-        The report is returned beside the Ratings, never attached to it: a
-        Ratings describes its contents, not its history, and two datasets
-        holding the same values are the same data however they were made.
+        The report is kept beside the Ratings, not inside it: a Ratings holds
+        the data as it is, not how it got there.
         """
         self._check_config_against_semantics()
 
         subject_ids, columns = self._interpret_frame()
         codes, matching      = self._encode(columns)
         codes, subject_ids, raters, drops = self._drop(codes, subject_ids)
-        codes, cats, categories           = self._resolve_unused_categories(codes)
+        categories = self._check_unused_categories(codes)
 
         self._effective_semantics = self._effective_semantics_for(
-            raters, cats, n_subjects=codes.shape[0],
+            raters, n_subjects=codes.shape[0],
         )
 
-        # Ratings names itself, but not that the array it rejected was one I
-        # produced. That is the part worth knowing: the failure is in what the
-        # cleaning left behind, not in the file.
+        # Ratings names itself; the cleaner's prefix adds that the array it
+        # refused came out of the cleaning, not straight from the file.
         try:
             ratings = Ratings(codes, self._effective_semantics, subject_ids)
         except (TypeError, ValueError) as error:
@@ -290,7 +281,7 @@ class RatingsCleaner:
             raise ValueError(
                 f"{_ERROR_PREFIX}: the frame has {len(frame):,} row(s) but the semantics "
                 f"expect {declared:,}. That expectation is about the data "
-                f"handed in, not what survives cleaning -- either this is not "
+                f"handed in, not what survives cleaning. Either this is not "
                 f"the file the rating task describes, or set n_subjects to None."
             )
 
@@ -300,9 +291,9 @@ class RatingsCleaner:
                 raise ValueError(
                     f"{_ERROR_PREFIX}: the frame's rater columns are {columns} but the "
                     f"semantics declare {expected}. Columns must match by name "
-                    f"and in order. A column nobody declared is a mistake to "
-                    f"look into, not a rater to invent -- set "
-                    f"use_column_names=False to take names by position instead."
+                    f"and in order. Check the file for an extra or renamed "
+                    f"column, or set use_column_names=False to take names by "
+                    f"position instead."
                 )
         elif len(columns) != len(expected):
             raise ValueError(
@@ -329,11 +320,11 @@ class RatingsCleaner:
 
     def _encode(self, columns: list) -> tuple[np.ndarray, MatchingReport]:
         """
-        Cross the boundary: every cell becomes a category position or EMPTY.
+        Match every cell and encode it as a category position or EMPTY.
 
-        One lookup does all the matching -- categories, missing markers and
-        repairs alike -- so a string cannot match one rule under normalisation
-        and a different one later. Counting happens per distinct token rather
+        One lookup does all the matching (categories, missing markers and
+        repairs), so a string cannot match one rule under normalisation and
+        a different one later. Counting happens per distinct token rather
         than per cell, which is why the report can attribute a cell to the
         rule that caught it instead of only totalling outcomes.
 
@@ -478,22 +469,15 @@ class RatingsCleaner:
             report,
         )
 
-    def _resolve_unused_categories(
-        self, codes: np.ndarray
-    ) -> tuple[np.ndarray, Categories, CategoryReport]:
+    def _check_unused_categories(self, codes: np.ndarray) -> CategoryReport:
         """
-        Decide what happens to categories nobody chose.
+        Count each category's ratings and apply ``unused_categories``.
 
-        Under ``error`` I stop. Under ``keep`` the scheme is untouched: K is a
-        fact about what raters could have said, not about what they did say.
-        I never change the declared categories.
-
-        I return categories, never semantics. Building the declaration the
-        surviving data describes happens in one place, so there is a single
-        answer to what the effective rating task is.
+        Under ``error``, a category nobody chose stops the run. Under
+        ``keep``, it stays: K is what raters could have said, not what they
+        did say. The declared categories are never changed.
         """
-        cats   = self._declared_semantics.categories
-        names  = cats.names
+        names  = self._declared_semantics.categories.names
         counts = {
             name: int((codes == index).sum())
             for index, name in enumerate(names)
@@ -504,14 +488,13 @@ class RatingsCleaner:
         if unused and policy == "error":
             raise ValueError(
                 f"{_ERROR_PREFIX}: {len(unused)} declared categor(ies) were never chosen "
-                f"by anybody: {list(unused)}. That is a fact about the cohort "
-                f"as often as it is a mistake, but it is also the shape a "
-                f"mistake takes. Set unused_categories='keep' to accept it, or "
-                f"remove them from your semantics file if they should not be "
-                f"in the scheme."
+                f"by anybody: {list(unused)}. This can be true of the cohort, "
+                f"or a sign of a mistake in the file or the semantics. Set "
+                f"unused_categories='keep' to accept it, or remove them from "
+                f"your semantics file if they should not be in the scheme."
             )
 
-        report = CategoryReport(
+        return CategoryReport(
             counts = counts,
             policy = policy,
             action = "kept",
@@ -519,35 +502,24 @@ class RatingsCleaner:
             labels = dict(self._declared_semantics.categories.labels),
             rare_threshold = self._config.rare_threshold,
         )
-        return codes, cats, report
 
     def _effective_semantics_for(
-        self, raters: list[str], categories: Categories, n_subjects: int,
+        self, raters: list[str], n_subjects: int,
     ) -> RatingsSemantics:
         """
-        The declaration the surviving data actually describes.
+        The semantics the surviving data describes.
 
-        A rater who fell below a threshold is gone, and a Ratings must carry a
-        declaration matching what it holds -- so when anything was dropped this
-        is not the object handed in. That is not me overruling the user: it is
-        the consequence of a threshold they set. But it does mean
-        ``ratings.semantics`` differs from theirs, and the report says so in
-        the one place they will read.
-
-        ``n_subjects`` is deliberately dropped. It was an expectation about
-        the frame handed in, already checked before any row was touched, and
-        carrying it forward would make it an assertion about what survived --
-        which it never was. So the declaration handed in is reused only when
-        it still describes what survived: same raters, same categories, and,
-        if it states ``n_subjects``, every subject.
-
-        Built once, here, so there is a single answer to what the effective
-        rating task is.
+        A Ratings must carry semantics that match what it holds, so when a
+        rater was dropped, ``ratings.semantics`` differs from the declared
+        one; the report shows both. ``n_subjects`` is not carried over: it
+        was an expectation about the frame handed in, checked before any row
+        was touched. The declared semantics are reused as they are when they
+        still fit: same raters and, if ``n_subjects`` is stated, every
+        subject kept.
         """
         declared = self._declared_semantics
         if (
             list(raters) == list(declared.raters)
-            and categories == declared.categories
             and (declared.n_subjects is None or declared.n_subjects == n_subjects)
         ):
             return self._declared_semantics
@@ -555,7 +527,7 @@ class RatingsCleaner:
         try:
             return RatingsSemantics(
                 raters          = raters,
-                categories      = categories,
+                categories      = declared.categories,
                 n_subjects      = None,
                 unique_subjects = self._declared_semantics.unique_subjects,
             )
