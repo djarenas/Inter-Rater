@@ -341,10 +341,10 @@ class MultiKSubsetResult(PermutationResult):
         Returns
         -------
         dict
-            PermutationResult's keys (coefficient_name, ci_method,
-            weights_type, weight_matrix, random_state, balance, raters)
-            plus ks (list of k values) and per_k (dict keyed by k, each
-            value being that k's summary()).
+            PermutationResult's keys (coefficient_name, chance_model,
+            ci_method, weights_type, weight_matrix, random_state, balance,
+            raters) plus ks (list of k values) and per_k (dict keyed by k,
+            each value being that k's summary()).
         """
         result = super().summary()
         result["ks"] = list(self.ks)

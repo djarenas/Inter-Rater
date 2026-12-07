@@ -180,6 +180,14 @@ breaking changes; they are listed under "Breaking".
 
 ### Added
 
+- Every coefficient's result class declares `CHANCE_MODEL`, how it builds
+  its chance agreement: "pooled" (Fleiss, Scott), "per_rater" (Cohen,
+  Conger, Light), "uniform" (Brennan-Prediger), "gwet" (AC1) or
+  "krippendorff" (alpha). The five values are `CHANCE_MODELS` in
+  `point_estimate_result`. It is in `summary()` as `chance_model`, for a
+  coefficient's result and for a permutation result, so saved summaries of
+  different coefficients can be grouped by it. Printed results are
+  unchanged.
 - `example_data/Krippendorff2011`: the worked example in Krippendorff
   (2011), 4 observers by 12 units with 7 missing cells. Alpha reproduces
   his nominal value (0.743) and, through quadratic weights on the evenly

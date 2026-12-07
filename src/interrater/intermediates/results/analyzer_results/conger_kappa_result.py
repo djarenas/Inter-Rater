@@ -113,6 +113,7 @@ class CongerKappaResult(IndividualMarginalResult):
     COEFFICIENT_NAME: ClassVar[str] = "conger_kappa"
     PRINTED_NAME:     ClassVar[str] = "Conger's κ"
     SYMBOL:           ClassVar[str] = "κ"
+    CHANCE_MODEL:     ClassVar[str] = "per_rater"
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile

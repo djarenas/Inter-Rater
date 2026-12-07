@@ -864,7 +864,7 @@ class TestPointEstimateResultSummary:
             "point_estimate", "ci", "ci_lower", "ci_upper", "point_outside_interval",
             "bootstrap_draws_mean", "bootstrap_se",
             "ci_method", "weights_type", "weight_matrix", "random_state",
-            "balance", "raters", "parts", "kappa_max", "agreement_profile",
+            "balance", "raters", "chance_model", "parts", "kappa_max", "agreement_profile",
         }
         assert d["point_estimate"] == 0.75
         assert d["random_state"] == 42
@@ -910,7 +910,7 @@ class TestPointEstimateResultSummary:
             "point_estimate", "ci", "ci_lower", "ci_upper", "point_outside_interval",
             "bootstrap_draws_mean", "bootstrap_se",
             "ci_method", "weights_type", "weight_matrix", "random_state",
-            "balance", "raters", "parts", "kappa_max", "agreement_profile",
+            "balance", "raters", "chance_model", "parts", "kappa_max", "agreement_profile",
         }
         assert set(d.keys()) == expected_keys
 
@@ -1517,10 +1517,45 @@ class TestCoefficientNames:
     @pytest.mark.parametrize("cls", LEAVES, ids=lambda c: c.__name__)
     def test_each_class_declares_its_own(self, cls):
         """Declared on the class itself, not inherited, and not a dataclass field."""
-        for attr in ("COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL"):
+        for attr in ("COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL", "CHANCE_MODEL"):
             assert vars(cls).get(attr), (cls.__name__, attr)
         assert "_name" not in vars(cls)
-        assert {f.name for f in dataclasses.fields(cls)}.isdisjoint({"COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL"})
+        assert {f.name for f in dataclasses.fields(cls)}.isdisjoint(
+            {"COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL", "CHANCE_MODEL"}
+        )
+
+    @pytest.mark.parametrize("cls", LEAVES, ids=lambda c: c.__name__)
+    def test_chance_model_is_a_known_one(self, cls):
+        from interrater.intermediates.results.analyzer_results.point_estimate_result import (
+            CHANCE_MODELS,
+        )
+
+        assert cls.CHANCE_MODEL in CHANCE_MODELS
+
+    def test_chance_models(self):
+        """Which chance agreement each coefficient builds."""
+        from interrater.intermediates.results.analyzer_results import result_class_for
+
+        expected = {
+            "fleiss_kappa": "pooled", "scotts_pi": "pooled",
+            "cohen_kappa": "per_rater", "conger_kappa": "per_rater", "light_kappa": "per_rater",
+            "brennan_prediger": "uniform", "gwet_ac1": "gwet",
+            "krippendorff_alpha": "krippendorff",
+        }
+        assert {c: result_class_for(c).CHANCE_MODEL for c in expected} == expected
+
+    def test_base_declares_none(self):
+        assert PointEstimateResult.CHANCE_MODEL == ""
+
+    def test_result_summary_carries_it(self):
+        r = FleissKappaResult(
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None, **_pooled(0.6),
+        )
+        assert r.summary()["chance_model"] == "pooled"
+
+    def test_permutation_summary_carries_it(self):
+        r = PairwisePermutationResult(**_pairwise_kwargs())
+        assert r.summary()["chance_model"] == "per_rater"
 
     def test_one_class_per_coefficient(self):
         from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS

@@ -287,13 +287,13 @@ class PairwisePermutationResult(PermutationResult):
         Returns
         -------
         dict
-            PermutationResult's keys (coefficient_name, ci_method,
-            weights_type, weight_matrix, random_state, balance, raters);
-            n_pairs, mean_over_pairs; pair_results, a list with one entry per pair:
-            ``{"raters": [names], "positions": [i, j], "result": its own
-            summary or {"not_computed": reason}}``; and, when the mean was
-            bootstrapped, bootstrap_mean_method,
-            mean_ci (with its draw counts), mean_ci_lower, mean_ci_upper,
+            PermutationResult's keys (coefficient_name, chance_model,
+            ci_method, weights_type, weight_matrix, random_state, balance,
+            raters); n_pairs, mean_over_pairs; pair_results, a list with one
+            entry per pair: ``{"raters": [names], "positions": [i, j],
+            "result": its own summary or {"not_computed": reason}}``; and,
+            when the mean was bootstrapped, bootstrap_mean_method, mean_ci
+            (with its draw counts), mean_ci_lower, mean_ci_upper,
             bootstrap_draws_mean and bootstrap_se (the mean and standard
             error of the usable draws of the mean, None when too few are
             usable).

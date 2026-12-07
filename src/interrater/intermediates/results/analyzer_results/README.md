@@ -91,6 +91,21 @@ Present on Fleiss, Gwet (AC2 when weighted), Brennan-Prediger,
 Krippendorff and Cohen. Scott and Conger (always unweighted) and Light (defined
 as unweighted by Light 1971) always record "identity" and None.
 
+## Chance models
+
+Each result class declares `CHANCE_MODEL`, how its coefficient builds the
+chance agreement. It belongs to the class, not to a result, so it is not a
+field; `summary()` carries it as `chance_model`. The observed and chance
+terms themselves are in `parts`.
+
+| `CHANCE_MODEL`  | Coefficients            | Chance agreement built from                       |
+|-----------------|-------------------------|---------------------------------------------------|
+| `pooled`        | Fleiss, Scott           | category shares pooled over all raters            |
+| `per_rater`     | Cohen, Conger, Light    | each rater's own category shares                  |
+| `uniform`       | Brennan-Prediger        | 1/K for every category                            |
+| `gwet`          | Gwet's AC1              | Gwet's own term on the pooled shares              |
+| `krippendorff`  | Krippendorff's alpha    | pooled pairable ratings, drawn without replacement |
+
 ## Draws and the interval
 
 A bootstrap interval holds its draws and checks them itself (see

@@ -110,6 +110,7 @@ class GwetsAC1Result(PointEstimateResult):
     COEFFICIENT_NAME: ClassVar[str] = "gwet_ac1"
     PRINTED_NAME:     ClassVar[str] = "Gwet's AC1"
     SYMBOL:           ClassVar[str] = "AC1"
+    CHANCE_MODEL:     ClassVar[str] = "gwet"
     _ACCEPTS_WEIGHTS: ClassVar[bool] = True
 
     # Inherited from parent class PanelResult

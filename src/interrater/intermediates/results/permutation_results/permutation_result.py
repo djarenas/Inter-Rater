@@ -213,11 +213,13 @@ class PermutationResult(PanelResult):
         Returns
         -------
         dict
-            Keys: coefficient_name, ci_method, weights_type,
-            weight_matrix, random_state, balance, raters.
+            Keys: coefficient_name, chance_model (the coefficient's
+            CHANCE_MODEL), ci_method, weights_type, weight_matrix,
+            random_state, balance, raters.
         """
         return {
             "coefficient_name": self.coefficient_name,
+            "chance_model": result_class_for(self.coefficient_name).CHANCE_MODEL,
             **self._panel_summary(),
         }
 

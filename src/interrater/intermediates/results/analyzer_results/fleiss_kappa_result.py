@@ -113,6 +113,7 @@ class FleissKappaResult(PointEstimateResult):
     COEFFICIENT_NAME: ClassVar[str] = "fleiss_kappa"
     PRINTED_NAME:     ClassVar[str] = "Fleiss' κ"
     SYMBOL:           ClassVar[str] = "κ"
+    CHANCE_MODEL:     ClassVar[str] = "pooled"
     _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
         {"percentile", "bca", "parametric_null"}
     )

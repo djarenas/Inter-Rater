@@ -143,6 +143,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
     COEFFICIENT_NAME: ClassVar[str] = "krippendorff_alpha"
     PRINTED_NAME:     ClassVar[str] = "Krippendorff's α"
     SYMBOL:           ClassVar[str] = "α"
+    CHANCE_MODEL:     ClassVar[str] = "krippendorff"
     _ACCEPTS_WEIGHTS: ClassVar[bool] = True
 
     # Inherited from parent class PanelResult

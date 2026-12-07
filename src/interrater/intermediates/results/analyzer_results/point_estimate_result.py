@@ -25,6 +25,15 @@ _TOL = 1e-9
 # Gwet's (2016) formula for missing ratings, which is not an approximation
 GWET_2016_UNBALANCED_LABEL = "unbalanced data: Gwet (2016) formula for missing ratings"
 
+# How a coefficient builds its chance agreement, one word each, so that
+# coefficients that differ can be told apart by the reason they differ:
+#   pooled        category shares pooled over all raters (Fleiss, Scott)
+#   per_rater     each rater's own shares (Cohen, Conger, Light)
+#   uniform       1/K for every category (Brennan-Prediger)
+#   gwet          Gwet's own term on the pooled shares (AC1)
+#   krippendorff  pooled pairable ratings, drawn without replacement (alpha)
+CHANCE_MODELS = ("pooled", "per_rater", "uniform", "gwet", "krippendorff")
+
 
 @dataclass(frozen=True, kw_only=True)
 class PointEstimateResult(PanelResult):
@@ -103,6 +112,10 @@ class PointEstimateResult(PanelResult):
     COEFFICIENT_NAME: ClassVar[str] = ""
     PRINTED_NAME:     ClassVar[str] = ""
     SYMBOL:           ClassVar[str] = ""
+
+    # How the coefficient builds its chance agreement: one of CHANCE_MODELS.
+    # Empty here; each coefficient's result declares its own.
+    CHANCE_MODEL:     ClassVar[str] = ""
 
     # Whether the coefficient has a weighted form. Each coefficient's result
     # with one sets True; PanelResult refuses weights otherwise.
@@ -396,7 +409,7 @@ class PointEstimateResult(PanelResult):
             draw counts are in 'ci'; ``{"not_computed": reason}`` when the
             draws were not kept); 'ci_method', 'weights_type',
             'weight_matrix', 'random_state', 'balance' and 'raters' (from
-            PanelResult); and
+            PanelResult); 'chance_model' (my CHANCE_MODEL); and
             'parts', 'kappa_max' and 'agreement_profile', each a plain value
             or ``{"not_computed": reason}``.
         """
@@ -415,6 +428,7 @@ class PointEstimateResult(PanelResult):
                 result["bootstrap_draws_mean"] = mean
                 result["bootstrap_se"] = se
         result.update(self._panel_summary())
+        result["chance_model"] = self.CHANCE_MODEL
         result["parts"] = self.parts.summary()
         result["kappa_max"] = (
             self.kappa_max.summary() if isinstance(self.kappa_max, NotComputed)

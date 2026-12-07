@@ -137,6 +137,7 @@ class LightKappaResult(IndividualMarginalResult):
     COEFFICIENT_NAME: ClassVar[str] = "light_kappa"
     PRINTED_NAME:     ClassVar[str] = "Light's κ"
     SYMBOL:           ClassVar[str] = "κ"
+    CHANCE_MODEL:     ClassVar[str] = "per_rater"
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile

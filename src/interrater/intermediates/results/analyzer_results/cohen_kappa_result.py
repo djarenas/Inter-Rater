@@ -111,6 +111,7 @@ class CohenKappaResult(IndividualMarginalResult):
     COEFFICIENT_NAME: ClassVar[str] = "cohen_kappa"
     PRINTED_NAME:     ClassVar[str] = "Cohen's κ"
     SYMBOL:           ClassVar[str] = "κ"
+    CHANCE_MODEL:     ClassVar[str] = "per_rater"
     _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
         {"percentile", "bca", "parametric_null"}
     )

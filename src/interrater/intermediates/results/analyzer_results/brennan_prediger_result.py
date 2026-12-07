@@ -112,6 +112,7 @@ class BrennanPredigerResult(PointEstimateResult):
     COEFFICIENT_NAME: ClassVar[str] = "brennan_prediger"
     PRINTED_NAME:     ClassVar[str] = "Brennan-Prediger"
     SYMBOL:           ClassVar[str] = "B-P"
+    CHANCE_MODEL:     ClassVar[str] = "uniform"
     _ACCEPTS_WEIGHTS: ClassVar[bool] = True
 
     # Inherited from parent class PanelResult

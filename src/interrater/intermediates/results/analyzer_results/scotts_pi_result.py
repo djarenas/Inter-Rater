@@ -108,6 +108,7 @@ class ScottsPiResult(PointEstimateResult):
     COEFFICIENT_NAME: ClassVar[str] = "scotts_pi"
     PRINTED_NAME:     ClassVar[str] = "Scott's π"
     SYMBOL:           ClassVar[str] = "π"
+    CHANCE_MODEL:     ClassVar[str] = "pooled"
     _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
         {"percentile", "bca", "parametric_null"}
     )
