@@ -135,12 +135,12 @@ class CleanerConfig:
     def _validate_delegates(self) -> None:
         if not isinstance(self.frame_layout, FrameLayout):
             raise TypeError(
-                f"{_ERROR_PREFIX}.frame_layout must be a FrameLayout, got "
+                f"{_ERROR_PREFIX}: frame_layout must be a FrameLayout, got "
                 f"{type(self.frame_layout).__name__}."
             )
         if not isinstance(self.insufficient_data_drops, InsufficientDataPolicy):
             raise TypeError(
-                f"{_ERROR_PREFIX}.insufficient_data_drops must be an "
+                f"{_ERROR_PREFIX}: insufficient_data_drops must be an "
                 f"InsufficientDataPolicy, got "
                 f"{type(self.insufficient_data_drops).__name__}."
             )
@@ -149,7 +149,7 @@ class CleanerConfig:
         for field in ("case_sensitive", "strip_whitespace"):
             if not isinstance(getattr(self, field), bool):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}.{field} must be a boolean, got "
+                    f"{_ERROR_PREFIX}: {field} must be a boolean, got "
                     f"{type(getattr(self, field)).__name__}."
                 )
 
@@ -157,7 +157,7 @@ class CleanerConfig:
         bad = [v for v in self.missing_values if not isinstance(v, str)]
         if bad:
             raise TypeError(
-                f"{_ERROR_PREFIX}.missing_values must hold strings, got "
+                f"{_ERROR_PREFIX}: missing_values must hold strings, got "
                 f"{[type(v).__name__ for v in bad[:3]]}. A null cell is always "
                 f"missing and cannot be listed here."
             )
@@ -165,20 +165,20 @@ class CleanerConfig:
     def _validate_value_map(self) -> None:
         if not isinstance(self.value_map, dict):
             raise TypeError(
-                f"{_ERROR_PREFIX}.value_map must be a mapping of file string "
+                f"{_ERROR_PREFIX}: value_map must be a mapping of file string "
                 f"to category name, got {type(self.value_map).__name__}."
             )
         for key, value in self.value_map.items():
             if not isinstance(key, str) or not isinstance(value, str):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}.value_map must map string to string, but "
+                    f"{_ERROR_PREFIX}: value_map must map string to string, but "
                     f"{key!r} -> {value!r} is "
                     f"{type(key).__name__} -> {type(value).__name__}. To mark "
                     f"a string as absent, list it in missing_values instead."
                 )
             if not key:
                 raise ValueError(
-                    f"{_ERROR_PREFIX}.value_map has an empty key. An empty "
+                    f"{_ERROR_PREFIX}: value_map has an empty key. An empty "
                     f"cell is handled by missing_values, not here."
                 )
 
@@ -199,7 +199,7 @@ class CleanerConfig:
                 for group in conflicts[:3]
             )
             raise ValueError(
-                f"{_ERROR_PREFIX}.value_map maps keys that match the same "
+                f"{_ERROR_PREFIX}: value_map maps keys that match the same "
                 f"cells to different categories: {shown}. "
                 f"{describe_folding(case_sensitive=self.case_sensitive, strip_whitespace=self.strip_whitespace)} "
                 f"Make them agree, or set case_sensitive=True / "
@@ -219,7 +219,7 @@ class CleanerConfig:
         )
         if claimed:
             raise ValueError(
-                f"{_ERROR_PREFIX} claims {len(claimed)} string(s) twice "
+                f"{_ERROR_PREFIX}: claims {len(claimed)} string(s) twice "
                 f"(e.g. {claimed[:3]}): they appear in missing_values and are "
                 f"also mapped by value_map. Decide whether each means no "
                 f"rating or a category, and list it once."
@@ -231,21 +231,21 @@ class CleanerConfig:
     def _validate_policies(self) -> None:
         if self.unknown_policy not in _UNKNOWN_POLICIES:
             raise ValueError(
-                f"{_ERROR_PREFIX}.unknown_policy must be one of "
+                f"{_ERROR_PREFIX}: unknown_policy must be one of "
                 f"{list(_UNKNOWN_POLICIES)}, got {self.unknown_policy!r}. "
                 f"'error' stops on a response nobody declared; 'empty' treats "
                 f"it as no rating."
             )
         if self.unused_categories == "drop":
             raise ValueError(
-                f"{_ERROR_PREFIX}.unused_categories='drop' was removed in "
+                f"{_ERROR_PREFIX}: unused_categories='drop' was removed in "
                 f"2.1.0. The cleaner no longer changes the categories you "
                 f"declared. Either set unused_categories='keep', or remove the "
                 f"category from your semantics file yourself."
             )
         if self.unused_categories not in _UNUSED_POLICIES:
             raise ValueError(
-                f"{_ERROR_PREFIX}.unused_categories must be one of "
+                f"{_ERROR_PREFIX}: unused_categories must be one of "
                 f"{list(_UNUSED_POLICIES)}, got "
                 f"{self.unused_categories!r}."
             )
@@ -254,12 +254,12 @@ class CleanerConfig:
         # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.rare_threshold, bool) or not isinstance(self.rare_threshold, int):
             raise TypeError(
-                f"{_ERROR_PREFIX}.rare_threshold must be an integer, got "
+                f"{_ERROR_PREFIX}: rare_threshold must be an integer, got "
                 f"{type(self.rare_threshold).__name__}."
             )
         if self.rare_threshold < 1:
             raise ValueError(
-                f"{_ERROR_PREFIX}.rare_threshold must be at least 1, got "
+                f"{_ERROR_PREFIX}: rare_threshold must be at least 1, got "
                 f"{self.rare_threshold}. Below it, a used category is marked "
                 f"rare in the cleaning report; 0 would never mark one."
             )

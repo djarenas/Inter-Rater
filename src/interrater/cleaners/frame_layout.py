@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from ..yaml_utils import refuse_unknown_keys
 
+_ERROR_PREFIX = "[FrameLayout] Error"
+
 
 class FrameLayout:
     """
@@ -60,11 +62,9 @@ class FrameLayout:
         self._validate()
 
     def _validate(self) -> None:
-        name = type(self).__name__
-
         if not isinstance(self.use_column_names, bool):
             raise TypeError(
-                f"{name}.use_column_names must be a boolean, got "
+                f"{_ERROR_PREFIX}: use_column_names must be a boolean, got "
                 f"{type(self.use_column_names).__name__}."
             )
 
@@ -73,7 +73,7 @@ class FrameLayout:
 
         if not isinstance(self.subject_id_col, str):
             raise TypeError(
-                f"{name}.subject_id_col must be a column name or None, got "
+                f"{_ERROR_PREFIX}: subject_id_col must be a column name or None, got "
                 f"{type(self.subject_id_col).__name__}."
             )
 

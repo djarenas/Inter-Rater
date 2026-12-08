@@ -1236,3 +1236,33 @@ class TestRareThreshold:
         a = RatingsCleaner(self._frame(), semantics).ratings
         b = RatingsCleaner(self._frame(), semantics, CleanerConfig(rare_threshold=3)).ratings
         assert a == b
+
+
+# ---------------------------------------------------------------------------
+# Error prefixes: each config class names itself, and CleanerConfig's
+# build_from_dict chains its own prefix in front of a delegate's
+# ---------------------------------------------------------------------------
+
+class TestErrorPrefix:
+
+    @pytest.mark.parametrize("build, start", [
+        (lambda: CleanerConfig(case_sensitive=1),                "[CleanerConfig] Error: case_sensitive"),
+        (lambda: CleanerConfig(rare_threshold=0),                "[CleanerConfig] Error: rare_threshold"),
+        (lambda: FrameLayout(use_column_names=1),                "[FrameLayout] Error: use_column_names"),
+        (lambda: InsufficientDataPolicy(min_ratings_per_rater=1), "[InsufficientDataPolicy] Error: min_ratings_per_rater"),
+    ])
+    def test_names_itself(self, build, start):
+        with pytest.raises((TypeError, ValueError)) as error:
+            build()
+        assert str(error.value).startswith(start)
+
+    @pytest.mark.parametrize("spec, start", [
+        ({"frame_layout": {"use_column_names": 1}},
+         "[CleanerConfig] Error: [FrameLayout] Error: use_column_names"),
+        ({"insufficient_data_drops": {"min_ratings_per_rater": 1}},
+         "[CleanerConfig] Error: [InsufficientDataPolicy] Error: min_ratings_per_rater"),
+    ])
+    def test_build_from_dict_chains(self, spec, start):
+        with pytest.raises((TypeError, ValueError)) as error:
+            CleanerConfig.build_from_dict(spec)
+        assert str(error.value).startswith(start)

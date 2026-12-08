@@ -306,6 +306,12 @@ breaking changes; they are listed under "Breaking".
 
 ### Changed
 
+- The cleaner configs' errors start with their own prefix and a colon:
+  `[CleanerConfig] Error: case_sensitive must be a boolean`, where it read
+  `[CleanerConfig] Error.case_sensitive`. `FrameLayout` and
+  `InsufficientDataPolicy` have their own prefix, and through
+  `CleanerConfig.build_from_dict` the two chain:
+  `[CleanerConfig] Error: [FrameLayout] Error: use_column_names ...`.
 - `example_data/Statistical_background/` holds one folder per dataset
   (`professors/`, `strict_grader/`, `pathologists/`, `prevalence_sweep/`,
   `biopsies_2raters/`, `biopsy_panel/`, `abstracts/`), each with its data,
