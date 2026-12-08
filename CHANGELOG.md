@@ -10,6 +10,9 @@ breaking changes; they are listed under "Breaking".
 
 ### Breaking
 
+- `BalancedRatings` is removed. No analyzer used it: `balanced_data_only`
+  is checked through the panel's `BalanceProfile`, and
+  `Ratings.check_my_balance()` answers the same question.
 - `n_permutations` is renamed `n_resamples`: in `HypothesisTestConfig`
   (and so under `hypothesis_test:` in an analyzer YAML), on
   `HypothesisTestResult` and in its `summary()`, and as the argument of the

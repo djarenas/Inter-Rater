@@ -1,11 +1,11 @@
 # Tests
 
-2530 tests across nine packages and three top-level files, run with `pytest tests/`.
+2522 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2024 functions expand to 2530 collected tests.
+each run separately; right now 2016 functions expand to 2522 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -34,12 +34,10 @@ Built bottom-up along the dependency chain:
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics instances | -- |
 
 
-## test_data_objects/ (54 tests)
+## test_data_objects/ (46 tests)
 
 Tests for the validated data-object chain that sits between raw data and
-the agreement functions. Built bottom-up along the dependency chain:
-
-    Ratings -> BalancedRatings
+the agreement functions.
 
 Each layer is tested for construction, type guards, validation rejects, public
 API, and equality. The two frozen datasets in conftest (SIMPLE and GAPPY) are
@@ -48,7 +46,6 @@ small enough that every property can be verified by counting on fingers.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_ratings.py | Construction (subject IDs, properties, dtype cast, frozen arrays), validation (dtype, shape, semantics mismatch, value range), subject ID validation (length, duplicates, unique flag), presence checks (idle rater, unrated subject), check methods (balance, crossing, pairing), to_nij_matrix, equality | 46 |
-| test_balanced_ratings.py | Balanced validation (accepted, rejected), public API (raters_per_subject, build_from_ratings, preserves subject IDs), error prefix propagation | 8 |
 | conftest.py | Shared fixtures: SIMPLE (3x2, fully crossed) and GAPPY (4x3, with empties) datasets, category objects, semantics, Ratings instances | -- |
 
 
@@ -301,7 +298,7 @@ shapes, provenance and reference values, and are not repeated here.
 - **Frozen arrays**: module-level constants in conftest, copied into fixtures so
   no test can mutate what another test sees.
 - **Error prefix**: every validation error names the concrete class the caller
-  asked for (`[BalancedRatings] Error`, not `[Ratings] Error`), and the tests
+  asked for (a subclass of `Ratings` says its own name, not `Ratings`), and the tests
   verify this.
 - **One file per sub-package**: test_intermediates/ groups tests by sub-package
   (estimator_parts, data_profiles, analysis_results) rather than one file per

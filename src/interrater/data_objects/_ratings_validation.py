@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from .. import array_utils as _a
 from ..contracts import EMPTY, MIN_RATINGS_PER_SUBJECT, MIN_SUBJECTS
 from ..semantics.ratings_semantics import RatingsSemantics
 
@@ -21,8 +20,8 @@ def _prefix(cls_name: str) -> str:
     """
     Name the class the caller asked for, not the one defining the check.
 
-    A BalancedRatings that fails a base check -- a bad dtype, a value outside
-    the declared categories -- should say BalancedRatings. It is what the user named,
+    A subclass of Ratings that fails a base check -- a bad dtype, a value outside
+    the declared categories -- should say its own name. It is what the user named,
     and the check happening to live on the parent is an implementation detail
     they have no reason to know.
     """
@@ -177,26 +176,4 @@ def validate_subjects_rated_twice(
             f"ratings per subject; has {' and '.join(found)} (e.g. "
             f"{subject_ids[short][:3].tolist()}). A subject with fewer than two "
             f"ratings joins no comparison; drop these in the cleaner."
-        )
-
-
-# What the narrower types add -------------------------------------------------  #
-#
-# These take the concrete class name, so that a subclass of BalancedRatings
-# that fails the balance check says its own name rather than the class that
-# happens to define the check.
-
-
-def validate_balanced(category_index: np.ndarray, cls_name: str) -> None:
-    """Every subject rated the same number of times."""
-    counts   = _a.n_per_subject(category_index)
-    distinct = np.unique(counts)
-    if distinct.size != 1:
-        offenders = np.flatnonzero(counts != distinct[0])[:3]
-        raise ValueError(
-            f"{_prefix(cls_name)}: every subject must be rated the same number "
-            f"of times, but found {distinct.size} distinct counts "
-            f"{distinct[:5].tolist()} (e.g. rows {offenders.tolist()}). Hold "
-            f"this as Ratings and accept the approximated Fleiss' kappa, or "
-            f"drop the odd subjects first."
         )

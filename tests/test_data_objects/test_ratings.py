@@ -116,10 +116,11 @@ class TestCannotBeChanged:
             del simple_ratings.category_index
 
     def test_subclass_names_itself(self, simple_semantics):
-        from interrater.data_objects.balanced_ratings import BalancedRatings
+        class SubRatings(Ratings):
+            pass
 
-        r = BalancedRatings(SIMPLE_INDEX.copy(), simple_semantics)
-        with pytest.raises(AttributeError, match=r"\[BalancedRatings\] Error: BalancedRatings is read-only"):
+        r = SubRatings(SIMPLE_INDEX.copy(), simple_semantics)
+        with pytest.raises(AttributeError, match=r"\[SubRatings\] Error: SubRatings is read-only"):
             r.category_index = None
 
 
