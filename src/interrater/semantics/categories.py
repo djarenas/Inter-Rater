@@ -21,18 +21,20 @@ class Categories(ABC):
     """
     I am the set of responses a rater was allowed to give.
 
-    I am the rating task's design, not a summary of the data. I list what was offered,
-    never what was chosen. If I name five grades and nobody earned a D, I still
-    have five categories, because the raters could have said D and did not. This is
-    relevant for coefficients whose chance term divides by the number of categories.
+    I am the rating task's design. I list the categories that were offered,
+    instead of limiting to those that were chosen in the panel. For example,
+    if a study design offers five grades to choose from, and no rater chose "D", I still
+    own the five categories; this is because the raters could have said D and did not.
+    This is important for archiving and computationally relevant for coefficients whose chance term
+    divides by the number of categories.
 
-    I own K. The package is designed so that nothing else infers K. The
+    I own K, the number of categories. The package is designed so that nothing else infers K. The
     reasoning is that K should be set by the semantics, a choice by the
     designer of the study. It also keeps K fixed when a bootstrap draw
     happens to miss a category.
 
-    I hold no ratings and do no counting. My position in a list is the integer
-    a ratings array stores, so my order is my encoding.
+    I hold no ratings and do no counting. A name's position in ``names`` is the integer
+    a ratings array stores; my order is in the encoding.
 
     Attributes
     ----------
@@ -103,7 +105,7 @@ class Categories(ABC):
 
     @property
     def n_categories(self) -> int:
-        """K. What the raters could have said, not what they did say."""
+        """K. The number of options presented to the raters."""
         return len(self.names)
 
     def index_of(self, category: str) -> int:
@@ -122,12 +124,11 @@ class Categories(ABC):
 
     def to_dict(self) -> dict:
         """
-        The mapping ``build_categories`` would rebuild me from.
+        The function ``build_categories`` uses this method to rebuild me
+        as a new object.
 
-        The inverse of construction, so a rating task's declaration can be
-        written back out -- which is what lets a cleaner offer corrected
-        semantics for the user's records rather than asking them to edit by
-        hand. Subclasses add whatever they own.
+        The inverse of construction. It could be used to rewrite a new rating task's
+        declaration. Subclasses add whatever they own.
         """
         spec: dict = {"kind": self._KIND, "names": list(self.names)}
         if self.labels:
@@ -167,9 +168,7 @@ class UnorderedCategories(Categories):
     reading the words would assume it does). If you want that assumption in the
     arithmetic, say so with OrderedCategories.
 
-    Every disagreement I describe is equally wrong, which is what unweighted
-    kappa already computes. A weightable coefficient handed me computes its
-    unweighted form and reports it as unweighted.
+    Every disagreement I describe is equally wrong.
     """
 
     _KIND = "unordered"
@@ -182,11 +181,10 @@ class DistanceCategories(Categories, ABC):
     """
     I am categories that know how wrong each disagreement is.
 
-    My children disagree about where that knowledge comes from -- derived from
-    rank, or supplied outright -- but both can answer the same question, so a
-    weighted coefficient can take either and need not care which.
+    My children disagree about where that knowledge comes from (derived from
+    rank, or supplied outright) but both can answer the same question.
 
-    I exist because that question has exactly one form: a K x K matrix of
+    I exist to enforce forms: a K x K matrix of
     agreement weights, 1.0 on the diagonal, falling towards 0.0 as two
     categories grow further apart.
     """
@@ -209,9 +207,13 @@ class OrderedCategories(DistanceCategories):
     Adjacent categories are more alike than distant ones.
 
     I compute weights from rank distance, either linearly or quadratically.
-    Quadratic forgives near-misses more readily; linear penalises distance
-    evenly. Neither is more correct. I default to quadratic. The choice
-    changes the coefficient and ought to appear in a methods section.
+    Linear penalises distance evenly; quadratic forgives near-misses. The choice
+    changes the coefficient and ought to appear in a methods section, and as an
+    object I help the configs and result objects in the interrater code keep track of
+    me.
+
+    Although I default to quadratic, this package does not take the position
+    of any being more correct.
 
     Attributes
     ----------
@@ -281,11 +283,10 @@ class OrderedCategories(DistanceCategories):
 
 class WeightedCategories(DistanceCategories):
     """
-    I am categories with distances supplied outright, not inferred.
+    I am categories with distances supplied outright, instead of inferred.
 
-    I do not require a ranking. 'cat' and 'dog' may be closer to each other
-    than either is to 'car' without any of the three being greater or less than
-    another, and no ordered scale can express that.
+    For example, 'cat' and 'dog' may be closer to each other
+    than either is to 'car'.
 
     Use me when the similarity you mean cannot be recovered from an order:
     grouped diagnoses, a coding frame where two labels are near-synonyms, or a
@@ -472,7 +473,7 @@ def _load_weights_file(
     The file holds exactly ``names`` and ``matrix``. The names are there so
     that the matrix cannot be read against the wrong categories: a bare matrix
     depends on row order, and reordering the categories in the semantics would
-    otherwise move every weight onto the wrong pair without a word.
+    otherwise move every weight onto the wrong pair.
 
     Returns the matrix as parsed. ``WeightedCategories`` then validates it
     exactly as it would an inline one.
@@ -488,8 +489,7 @@ def _load_weights_file(
     if "weights" in spec:
         raise ValueError(
             f"{_BUILD_ERROR_PREFIX}: categories gives both 'weights' and "
-            f"'weights_file'. Give the matrix in one place only, so there is "
-            f"one answer to what it is."
+            f"'weights_file'. Give the matrix in one place only."
         )
 
     path = Path(file)

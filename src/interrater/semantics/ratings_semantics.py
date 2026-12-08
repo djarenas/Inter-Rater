@@ -14,21 +14,19 @@ _ERROR_PREFIX = "[RatingsSemantics] Error"
 
 class RatingsSemantics:
     """
-    I say what a ratings array means. A numpy array does not know what it is.
+    I provide the context to what a ratings numpy array means.
 
     My biggest contribution is that I can be built from a YAML file: one
-    declaration that constructs me, is versioned with the analysis, and doubles
-    as the documentation of what the rating task was.
+    declaration that constructs me, is versioned with the analysis.
 
     I name the columns, I own the categories that give the numbers meaning, and
     I record what the data was expected to look like. I hold no ratings and do
     no counting.
 
-    I am written before the data is read, not derived from it. That is the
-    point of me: if a spreadsheet arrives with five rater columns when four
-    raters were hired, the fifth is a mistake to be reported, not a rater to
-    be invented. Declaring the rating task up front is what turns a surprise into an
-    error message.
+    I am written before the data is read, not derived from it. It allows
+    errors to be caught early when declaring the rating task. For example, if
+    a spreadsheet arrives with five rater columns when four raters participated,
+    the fifth is a mistake to be reported early when building the Ratings object.
 
     I am reusable. The same four raters working a second dataset need the
     same me, which is why I know nothing about any particular dataset -- no
@@ -40,9 +38,7 @@ class RatingsSemantics:
     ----------
     raters:
         Column labels, in column order, never sorted. Given a count instead of
-        names I generate ``rater0, rater1, ...``, so a label is file-relative:
-        ``rater0`` means "the first rater column of whatever was fed in", not a
-        person who carries across rating tasks. Numbering starts at zero so a label
+        names I generate ``rater0, rater1, ...``. Numbering starts at zero so a label
         matches its column index.
     categories:
         What the integers in the array mean, and how far apart they are. See
@@ -50,13 +46,12 @@ class RatingsSemantics:
     n_subjects:
         How many rows the data should have, or None for no expectation. Stated,
         it is checked; absent, nothing is checked. Never populated after the
-        fact -- that would tie me to one dataset and end my reuse.
+        fact.
     unique_subjects:
         Whether repeated subject ids are an error. True by default, because a
         repeated id can be frequently due to an export bug. Set False for a rating task that
         deliberately re-shows subjects to measure intra-rater consistency.
-        Bootstrap draws repeat rows too, but they bypass validation entirely
-        and never consult me.
+        This does not affect bootstrap draws as they bypass validation.
 
     Examples
     --------
@@ -112,7 +107,7 @@ class RatingsSemantics:
         ``categories.weights_file`` is read from; ``build_from_yaml`` sets it
         to the folder of the semantics file.
         """
-        # A misspelt optional key would otherwise be dropped without a word,
+        # A misspelt optional key would otherwise be dropped without warning,
         # and the check the user thought they had switched on would never run.
         refuse_unknown_keys(
             spec, {"raters", "categories", "n_subjects", "unique_subjects"},
@@ -173,28 +168,26 @@ class RatingsSemantics:
 
     @property
     def n_raters(self) -> int:
+        """The number of raters computed from the raters attribute."""
         return len(self.raters)
 
     @property
     def n_categories(self) -> int:
-        """K, owned by my categories. Never inferred from any array."""
+        """K from categories; never inferred from any array."""
         return self.categories.n_categories
 
     def to_dict(self) -> dict:
         """
-        The mapping ``build_from_dict`` would rebuild me from.
+        My method ``build_from_dict`` uses this method to rebuild me
+        as a new object.
 
-        The inverse of construction. A cleaner that had to drop a rater cannot
-        hand back a corrected declaration unless I can write myself out, and a
-        user should never have to reconstruct one by hand from a report.
+        The inverse of construction. Useful for reconstruction of
+        objects that were modified (i.e. by a cleaner).
 
-        Every field is emitted, including ``n_subjects: null``. The result is
-        meant to be read and edited, and a field that exists should be visible
-        rather than inferred from its absence.
+        Every field is emitted, including ``n_subjects: null``.
 
         Generated rater names are emitted as names. Somebody who declared a
-        count of three gets ``[rater0, rater1, rater2]`` back, which is what
-        those names always were.
+        count of three gets ``[rater0, rater1, rater2]`` back.
         """
         return {
             "raters":          list(self.raters),
@@ -217,7 +210,7 @@ class RatingsSemantics:
 
     def __eq__(self, other: object) -> bool:
         """
-        Two of me are equal when we declare the same rating task.
+        Two objects are equal when they declare the same rating task.
 
         ``other`` is annotated ``object`` and returns ``NotImplemented`` rather
         than raising, because that is the protocol: Python then tries the
@@ -263,10 +256,7 @@ class RatingsSemantics:
 
         Separate from ``_validate``, which asks whether what I hold makes
         sense: whether there are enough raters, whether any name repeats. This
-        asks the earlier question -- whether the arguments are even the types
-        they claim to be -- and runs first, because a bad type turns those
-        later checks into confusing failures rather than clear ones.
-
+        asks whether the arguments are the right types and runs first.
         Three traps make this less obvious than it looks.
 
         A ``str`` is a ``Sequence``, so ``raters="ann"`` would pass a plain
@@ -284,8 +274,7 @@ class RatingsSemantics:
                 f"count, got the string {raters!r}. A string is a sequence of "
                 f"characters, so this would have become "
                 f"{len(raters)} rater(s) named "
-                f"{[c for c in raters[:3]]}. Wrap it in a list if you meant "
-                f"one name -- though one rater is not an agreement task."
+                f"{[c for c in raters[:3]]}. One rater is not an agreement task."
             )
 
         if isinstance(raters, bool) or not isinstance(raters, (int, Sequence)):
@@ -367,8 +356,8 @@ class RatingsSemantics:
             raise ValueError(
                 f"{_ERROR_PREFIX}: raters has {len(blank)} blank name(s) at "
                 f"position(s) "
-                f"{blank[:3]}. Give every column a name, or pass a count and "
-                f"let me generate rater0, rater1, ..."
+                f"{blank[:3]}. Give every column a name, or pass a count; a count "
+                f"would generate rater0, rater1, ..."
             )
 
         if self.n_subjects is not None and self.n_subjects < MIN_SUBJECTS:
