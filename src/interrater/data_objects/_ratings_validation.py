@@ -5,8 +5,7 @@ Everything here raises. Semantics declares what a rating task should look like b
 never sees an array; Ratings holds both, so this is where a declaration meets
 the data that is supposed to satisfy it.
 
-Kept apart from the arithmetic so that a bootstrapper can import the maths
-without dragging error machinery along.
+Kept apart from the arithmetic in array_utils, which only counts and never raises.
 """
 
 from __future__ import annotations
@@ -32,6 +31,13 @@ def _prefix(cls_name: str) -> str:
 
 
 def validate_dtype(category_index: np.ndarray, cls_name: str) -> None:
+    """
+    The array holds integers: category positions, or EMPTY.
+
+    Floats get their own message, because they usually mean NaN was used
+    for an absent rating instead of EMPTY. Any other dtype (text, objects)
+    means the category names were never turned into positions.
+    """
     if category_index.dtype.kind == "f":
         raise TypeError(
             f"{_prefix(cls_name)}: category_index must be an integer array, got dtype "
@@ -43,8 +49,7 @@ def validate_dtype(category_index: np.ndarray, cls_name: str) -> None:
         raise TypeError(
             f"{_prefix(cls_name)}: category_index must be an integer array, got dtype "
             f"{category_index.dtype}. Category names are resolved to positions "
-            f"by the cleaner; by the time an array reaches me it holds "
-            f"integers."
+            f"by the cleaner, so the array should hold integers."
         )
 
 
@@ -67,14 +72,14 @@ def validate_shape(category_index: np.ndarray, cls_name: str) -> None:
 def validate_matches_raters(
     category_index: np.ndarray, semantics: RatingsSemantics, cls_name: str
 ) -> None:
-    """The check that makes declaring a rating task worth the trouble."""
+    """One column per declared rater; an extra or missing column is reported, not guessed at."""
     found = category_index.shape[1]
     if found != semantics.n_raters:
         raise ValueError(
             f"{_prefix(cls_name)}: was given {found} rater column(s) but its semantics declare "
             f"{semantics.n_raters}: {list(semantics.raters)}. A column that "
-            f"was not declared is a mistake to look into, not a rater to "
-            f"invent; if the extra column is real, add it to the semantics."
+            f"was not declared is a mistake to look into; "
+            f"if the extra column is real, add it to the semantics."
         )
 
 
