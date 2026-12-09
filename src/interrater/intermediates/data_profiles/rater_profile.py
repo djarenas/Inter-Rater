@@ -39,6 +39,14 @@ class RaterProfile:
         rater, in rater_names order. For two raters, e.g. [10, 167].
     rater_overlap : RaterSharedMatrix
         How many subjects each pair of raters both rated.
+
+    Properties
+    ----------
+    n_raters : int
+        How many raters there are.
+    fill_rate : float
+        Fraction of cells filled in the (n_subjects, n_raters) grid; 1.0
+        means every rater rated every subject.
     """
 
     rater_names: tuple[str, ...]
@@ -118,7 +126,7 @@ class RaterProfile:
 
     @property
     def n_raters(self) -> int:
-        """How many raters there are, exactly."""
+        """How many raters there are."""
         # Exact: the Ratings constructor refuses rater columns that do not
         # match the declared raters, which results in n_per_rater having one
         # entry per name

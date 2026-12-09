@@ -55,6 +55,17 @@ class PrevalenceBiasIndex:
         b: rater_b positive, rater_a negative.
     n_only_a_positive : int
         c: rater_a positive, rater_b negative.
+
+    Properties
+    ----------
+    n_disagree : int
+        b + c: subjects the raters disagreed on.
+    n_subjects : int
+        N: subjects both raters rated.
+    prevalence_index : float
+        (a - d) / N.
+    bias_index : float
+        (b - c) / N.
     """
 
     positive_category: str

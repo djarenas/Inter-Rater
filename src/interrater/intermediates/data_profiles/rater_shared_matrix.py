@@ -31,9 +31,7 @@ class RaterSharedMatrix:
     with ``a < b``, and never the diagonal. So a list of them has one entry
     per pair rather than one per ordered pair.
 
-    I hold indices, not names. A bootstrapper resampling rows has no use for
-    rater names and should not have to carry them; whoever renders me has the
-    semantics to hand and can supply them.
+    I hold indices, not names. Whoever renders me passes the names.
 
     Two raters are not a special case: they give me a 2x2 matrix whose only
     pair is (0, 1), and every method behaves as it would on twenty.
@@ -43,6 +41,15 @@ class RaterSharedMatrix:
     shared:
         (n_raters, n_raters) matrix, integers, symmetric. Cell (a, b) is how
         many subjects both a and b rated.
+
+    Properties
+    ----------
+    n_raters : int
+        How many raters: one row and one column each.
+    n_pairs : int
+        How many unordered pairs: n(n-1)/2.
+    per_rater : ndarray
+        My diagonal: how many subjects each rater rated.
 
     Examples
     --------
@@ -69,7 +76,7 @@ class RaterSharedMatrix:
 
     @classmethod
     def build_from_ratings(cls, ratings: Ratings) -> RaterSharedMatrix:
-        """Count, for every pair of raters in ``ratings``, the subjects both rated."""
+        """Count the subjects each pair of raters in ``ratings`` both rated."""
         return cls(shared=pairwise_overlap(ratings.category_index))
 
     def _validate(self) -> None:
@@ -90,8 +97,8 @@ class RaterSharedMatrix:
 
         if shared.dtype.kind not in "iu":
             raise TypeError(
-                f"{_ERROR_PREFIX}: shared must hold integers -- these are "
-                f"counts of subjects -- got dtype {shared.dtype}."
+                f"{_ERROR_PREFIX}: shared must hold integers, "
+                f"instead got dtype {shared.dtype}."
             )
 
         if not np.array_equal(shared, shared.T):
@@ -122,6 +129,7 @@ class RaterSharedMatrix:
 
     @property
     def n_raters(self) -> int:
+        """How many raters: one row and one column each."""
         return int(self.shared.shape[0])
 
     @property
@@ -148,10 +156,9 @@ class RaterSharedMatrix:
         """
         My off-diagonal cells once, as parallel arrays of a, b and value.
 
-        Every pair question starts here. ``triu_indices`` with ``k=1`` skips
-        the diagonal and takes each pair once, in row-major order -- which is
-        already sorted by rater index, so a stable sort on the values keeps
-        that as the tie-break without sorting on it explicitly.
+        Every pair question starts here. Each pair comes once (a < b, no
+        diagonal), ordered by rater index, so a stable sort on the values
+        breaks ties by rater index.
         """
         rows, cols = np.triu_indices(self.n_raters, k=1)
         return rows, cols, self.shared[rows, cols]
@@ -194,12 +201,10 @@ class RaterSharedMatrix:
 
         At the default a coefficient cannot be computed for these at all:
         with fewer than two co-rated subjects there is nothing to estimate
-        expected agreement from. Above that floor a pair may still be
-        untrustworthy, and how far above depends on prevalence -- so a higher
-        threshold here is a judgement, not a rule.
+        expected agreement from. Higher thresholds are a judgement call on
+        what is trustworthy, so the threshold is a parameter.
 
-        Filtered before sorting, so the cost follows the number of thin pairs
-        rather than the number of pairs.
+        Filtered before sorting.
         """
         rows, cols, values = self._upper_triangle()
         keep = values < threshold
@@ -293,9 +298,8 @@ class RaterSharedMatrix:
 
         Only the upper half is filled. The lower half repeats it, and leaving
         it blank makes the symmetry visible rather than something you check by
-        eye. The diagonal is set apart in brackets because it is a rater's own
-        total, not a pair -- printing it as a bare number invites reading it as
-        one.
+        eye. The diagonal is set apart in brackets to avoid confusion of a
+        rater's own total with pair quantities.
         """
         cells = [
             [

@@ -1,4 +1,4 @@
-"""Data structure profiles: balance, overlap, and other data metadata.
+"""Data profiles: balance, raters, overlap and agreement.
 
 Profiles describe the structure and properties of ratings data. They exist
 because visualization and interpretation depend on understanding data shape,

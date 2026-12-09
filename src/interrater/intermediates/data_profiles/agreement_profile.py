@@ -54,7 +54,7 @@ class AgreementProfile:
         p_j for each category: the share of each subject's ratings in that
         category, averaged over subjects. The same p_j Fleiss', Scott's and
         Gwet's chance terms use; on unbalanced data it differs from a plain
-        share of all ratings (see the agreement-functions README).
+        share of all ratings (see ``analyzers/agreement_functions/README.md``).
     specific_agreement : dict[str, float]
         For each category j, the share of rater pairs involving j that
         agree on j: Sum_i n_ij(n_ij - 1) / Sum_i n_ij(n_i - 1). NaN for a

@@ -1,9 +1,9 @@
 # Data Profiles
 
-Structural metadata about the ratings. Profiles describe the shape
-of the data (i.e. how subjects and raters are distributed). This helps 
-downstream code (reports, visualization, interpretation) to adapt
-without re-inspecting the raw arrays.
+Structural metadata about the ratings. Profiles describe the shape of the
+data (i.e. how subjects and raters are distributed). This helps downstream
+code (reports, visualization, interpretation) to adapt without
+re-inspecting the raw arrays.
 
 | Class               | What It Holds                                              | Why It Exists                                                                 |
 |---------------------|------------------------------------------------------------|-------------------------------------------------------------------------------|
@@ -92,7 +92,12 @@ and `render()` for diagnostics.
 
 ## Dependencies
 
-- `array_utils` (is_balanced, n_per_subject, n_per_rater, subject_count_distribution, pairwise_overlap)
+- `array_utils`: `n_per_subject` (balance_profile), `n_per_rater`
+  (rater_profile), `pairwise_overlap` (rater_shared_matrix)
+- `contracts`: `EMPTY` (agreement_profile, prevalence_bias_index),
+  `MIN_OVERLAP_HARD` (rater_shared_matrix)
+- `not_computed`: `NotComputed` (agreement_profile)
+- numpy
 
 ## References
 

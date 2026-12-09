@@ -35,18 +35,27 @@ class BalanceProfile:
     Attributes
     ----------
     n_per_subject : ndarray
-        How many raters rated each subject. My only field: everything below
-        is worked out from it, so none of it can disagree with it.
+        How many raters rated each subject. My only field: the properties
+        below are worked out from it, so none of them can disagree with it.
+
+    Properties
+    ----------
     is_balanced : bool
-        Every subject was rated the same number of times. A property.
+        Every subject was rated the same number of times.
     subject_counts : dict[int, int]
         Distribution: {n_raters: count}. Example: {2: 1614, 3: 3} means 1614
-        subjects had 2 raters, 3 subjects had 3 raters. A property.
+        subjects had 2 raters, 3 subjects had 3 raters.
     raters_per_subject : int | None
         If is_balanced, the constant number of raters per subject. None if
-        unbalanced. A property.
+        unbalanced.
+    n_subjects : int
+        How many subjects there are.
+    max_raters_per_subject : int
+        The most raters any subject had.
     """
 
+    # Attribute declarations
+    # The only field; the rest are properties, below
     n_per_subject: np.ndarray
 
     # Constructor ------------------------------------------------------------ #
