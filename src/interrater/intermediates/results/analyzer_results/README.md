@@ -6,9 +6,10 @@ analyzer returns when it has estimated a single coefficient. It holds:
 
 - `point_estimate`: the estimate.
 - `confidence_interval`: required; a bootstrap interval holds its draws.
-- `parts`: the observed and chance terms the point was built from. They must
-  rebuild it: `(Po - Pe) / (1 - Pe)` must equal `point_estimate`, and a result whose
-  parts give a different number is refused at construction.
+- `parts`: the observed and chance terms the point estimate was built
+  from. They must rebuild it, as `(Po - Pe) / (1 - Pe)` or, for
+  Krippendorff, `1 - Do / De`; Light's kappa has none (NotComputed). A
+  result whose parts give a different number is refused at construction.
 - `kappa_max`: the ceiling the raters' marginals allow, where that applies.
 - `balance_profile`: ratings per subject.
 - `rater_profile`: rater names, subjects rated by each, and their overlap.
@@ -22,7 +23,7 @@ PointEstimateResult
 ├── GwetsAC1Result             is_exact
 ├── BrennanPredigerResult      is_exact
 ├── KrippendorffAlphaResult    is_exact (always True)
-└── IndividualMarginalResult   (internal -- coefficients built from each rater's own marginals)
+└── IndividualMarginalResult   (internal: coefficients built from each rater's own marginals)
     ├── CohenKappaResult
     ├── CongerKappaResult
     └── LightKappaResult       n_pairs + pair_parts + pair_kappa_max
@@ -38,16 +39,16 @@ bootstrap one.
 
 | Class                      | What It Holds                                   | Why It Exists                                                                 |
 |----------------------------|--------------------------------------------------|-------------------------------------------------------------------------------|
-| `PointEstimateResult`      | point_estimate, CI, bootstrap distribution, parts, kappa_max, balance, rater and agreement profiles | Shared base for all single-coefficient results.                              |
+| `PointEstimateResult`      | point_estimate, CI, parts, kappa_max, balance, rater and agreement profiles | Shared base for all single-coefficient results.                              |
 | `IndividualMarginalResult` | (inherits `PointEstimateResult`)                  | Internal base for coefficients built from each rater's own marginals. Not exported. |
 | `FleissKappaResult`        | is_exact                                         | Fleiss' kappa for multiple raters. Exact when balanced.                       |
 | `ScottsPiResult`           | is_exact                                         | Scott's pi. No weights. Exact when balanced.                                  |
 | `GwetsAC1Result`           | is_exact                                         | Gwet's AC1 (AC2 when weighted). Rejects `parametric_null` (not implemented).  |
 | `BrennanPredigerResult`    | is_exact                                         | Brennan-Prediger coefficient. Exact when balanced.                            |
-| `KrippendorffAlphaResult`  | is_exact (always True)                           | Krippendorff's alpha. Handles unbalanced data natively -- always exact.       |
-| `CohenKappaResult`         | --                                               | Cohen's kappa for two identified raters. Weighted or unweighted.              |
-| `CongerKappaResult`        | --                                               | Conger's kappa. No weights. Rejects `parametric_null` (not available).        |
-| `LightKappaResult`         | n_pairs, pair_parts, pair_kappa_max              | Light's kappa -- mean of C(n_raters, 2) pairwise Cohen's kappas, each pair's Po, Pe and ceiling keyed by the pair's positions in `rater_profile`. Always unweighted. |
+| `KrippendorffAlphaResult`  | is_exact (always True)                           | Krippendorff's alpha. Handles unbalanced data natively, so always exact.       |
+| `CohenKappaResult`         |                                                  | Cohen's kappa for two identified raters. Weighted or unweighted.              |
+| `CongerKappaResult`        |                                                  | Conger's kappa. No weights. Rejects `parametric_null` (not available).        |
+| `LightKappaResult`         | n_pairs, pair_parts, pair_kappa_max              | Light's kappa: mean of C(n_raters, 2) pairwise Cohen's kappas, each pair's Po, Pe and ceiling keyed by the pair's positions in `rater_profile`. Always unweighted. |
 
 ## Why the fields differ by coefficient
 
@@ -58,11 +59,12 @@ a result refuses a field its coefficient cannot have. For example:
 
 **`is_exact`.** A boolean on whether the data is balanced. This is
 relevant because for balanced data different literature references
-give the same formula; unbalanced data is not as straightforward. Therefore,
-in interrater Fleiss kappa uses an approximation (each subject weighted equally) out
-of the options. Interrater philosophy is that this choice should live in the
-result object, and it therefore prints the approximation information. In contrast,
-Gwet's AC1 and Brennan-Prediger print Gwet's (2014) formula for missing ratings.
+give the same formula; unbalanced data is not as straightforward, so
+Fleiss' kappa there uses one of the options, an approximation that weights
+each subject equally. Interrater philosophy is that this choice should live
+in the result object, and it therefore prints the approximation
+information. In contrast, Gwet's AC1 and Brennan-Prediger print Gwet's
+(2016) formula for missing ratings.
 Scott is two raters with every subject rated twice, so it is always balanced.
 Krippendorff was built to handle incomplete and unbalanced data: it works in
 pairs of ratings, so missing data does not change the formula.
@@ -75,8 +77,9 @@ of what ci methods they can report. For example, Fleiss, Scott and Cohen accept
 `"parametric_null"`, because a closed-form null variance exists for them.
 Gwet, Conger, Brennan-Prediger, Krippendorff and Light allow only
 `"percentile"` or `"bca"`, and refuse `"parametric_null"` saying the package
-does not implement one. Clean result objects prevent future implementations or extended
-features from feeding the wrong parameters to a result.
+does not implement one. Clean result objects prevent future
+implementations or extended features from feeding the wrong parameters to a
+result.
 
 **`weights_type` and `weight_matrix` are on the result.** Weighted Cohen's
 kappa and unweighted Cohen's kappa are different statistics, and a result
@@ -109,8 +112,8 @@ terms themselves are in `parts`.
 ## Draws and the interval
 
 A bootstrap interval holds its draws and checks them itself (see
-`../ci_results/README.md`). `summary()` describes the draws with `bootstrap_draws_mean` and
-`bootstrap_se`, computed over the usable (finite) draws, with the standard
+`../ci_results/README.md`). `summary()` describes the draws with
+`bootstrap_draws_mean` and `bootstrap_se`, computed over the usable (finite) draws, with the standard
 error dividing by n - 1. Either is `None` when too few draws are usable. The
 draw counts are in the interval's own summary, under `ci`.
 
@@ -128,4 +131,6 @@ deliberately absent from `__all__`.
 - `..panel_result` (PanelResult), `..agreement_parts` (AgreementParts)
 - `...data_profiles` (BalanceProfile, RaterProfile, AgreementProfile)
 - `...not_computed` (NotComputed)
-- `numpy` (bootstrap distributions)
+- `..ci_results` (CIResult, BootstrapCIResult, BCABootstrapCIResult,
+  ParametricCIResult)
+- `numpy`

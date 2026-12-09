@@ -993,7 +993,7 @@ class TestPointEstimateResultBCaPoint:
         assert r.confidence_interval.point_estimate == 0.6
 
     def test_bca_interval_at_another_point_refused(self):
-        with pytest.raises(ValueError, match="the BCa interval was computed at point 0.5, but my point is 0.6"):
+        with pytest.raises(ValueError, match="the BCa interval was computed at point estimate 0.5, but my point estimate is 0.6"):
             FleissKappaResult(point_estimate=0.6, confidence_interval=_ci(0.55, 0.65, point=0.5, method_intended="bca", method_used="bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.6))
 
     def test_error_prefix(self):

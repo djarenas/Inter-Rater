@@ -147,7 +147,7 @@ class PointEstimateResult(PanelResult):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        # point must be a number
+        # point_estimate must be a number
         # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.point_estimate, bool) or not isinstance(self.point_estimate, (int, float, np.integer, np.floating)):
             raise TypeError(
@@ -156,7 +156,7 @@ class PointEstimateResult(PanelResult):
 
         # confidence_interval must be a CIResult.
         # Its own bounds, counts and methods were validated when it was built,
-        # so there is nothing here to re-check -- only the relationship between
+        # so there is nothing here to re-check, only the relationship between
         # it and my point estimate, which it cannot see.
         if not isinstance(self.confidence_interval, CIResult):
             raise TypeError(
@@ -174,15 +174,15 @@ class PointEstimateResult(PanelResult):
                 f"'{self.confidence_interval.method_intended}'"
             )
 
-        # The point estimate falling outside the interval is permitted --
-        # strong bias correction does that legitimately -- but it is also
+        # The point estimate falling outside the interval is permitted
+        # (strong bias correction does that legitimately), but it is also
         # what a degenerate bootstrap looks like, so it is never silent.
         # I say so myself rather than warning: point_outside_interval,
         # summary()["point_outside_interval"], and POINT OUTSIDE INTERVAL
         # in my printed form (and in a permutation table's row). A
         # warning per result would flood a run with many pairs.
 
-        # A BCa interval measured its bias correction against my point
+        # A BCa interval measured its bias correction against my point_estimate
         from ..ci_results.bca_bootstrap_ci_result import BCABootstrapCIResult
         if isinstance(self.confidence_interval, BCABootstrapCIResult) and not (
             self.confidence_interval.point_estimate == self.point_estimate
@@ -190,8 +190,8 @@ class PointEstimateResult(PanelResult):
         ):
             raise ValueError(
                 f"{_ERROR_PREFIX}: the BCa interval was computed at point "
-                f"{self.confidence_interval.point_estimate}, but my point is "
-                f"{self.point_estimate}"
+                f"estimate {self.confidence_interval.point_estimate}, but my "
+                f"point estimate is {self.point_estimate}"
             )
 
         # A bootstrap interval was drawn with a seed; a parametric one used
@@ -242,8 +242,8 @@ class PointEstimateResult(PanelResult):
     def _check_subjects(self) -> None:
         """Every subject in my data is one the coefficient used."""
         # Ratings refuses subjects rated fewer than twice, so none can be
-        # left out. If one is, something built me from
-        # data that skipped that rule.
+        # left out. If one is, something built me from data that skipped
+        # that rule.
         total = self.balance_profile.n_subjects
         used  = self.agreement_profile.n_subjects
         if used != total:
@@ -305,8 +305,8 @@ class PointEstimateResult(PanelResult):
         Whether my point estimate falls outside my own interval.
 
         False when the interval has no bounds because nothing ran.
-        Legitimate under strong bias
-        correction; also the signature of a degenerate bootstrap.
+        Legitimate under strong bias correction; also the signature of a
+        degenerate bootstrap.
         """
         ci = self.confidence_interval
         if not ci.is_defined:
@@ -322,7 +322,7 @@ class PointEstimateResult(PanelResult):
               199 subjects; 4 raters; unweighted; exact formula; seed 42
 
         The first line is the coefficient's name, my point estimate and my
-        interval. The interval describes itself -- I do not inspect it, so
+        interval. The interval describes itself; I do not inspect it, so
         whatever qualifies it travels with it unchanged, whether that is a
         fallback, a count of failed resamples, or a caveat about the
         variance it was built from. I add only what it cannot know, which is
@@ -351,7 +351,10 @@ class PointEstimateResult(PanelResult):
     # Printed-form pieces, supplied by each coefficient ---------------------- #
 
     def _headline(self) -> str:
-        """= point [interval] (interval's own description), and where the point sits."""
+        """
+        = point_estimate [interval] (the interval's own description), and
+        where the point estimate sits.
+        """
         parts = [f"= {self.point_estimate:.3f}"]
 
         parts.append(str(self.confidence_interval))
@@ -361,7 +364,10 @@ class PointEstimateResult(PanelResult):
         return " ".join(parts)
 
     def _name(self) -> str:
-        """The coefficient's printed name: PRINTED_NAME, declared by each coefficient."""
+        """
+        The coefficient's printed name: PRINTED_NAME, declared by each
+        coefficient.
+        """
         return self.PRINTED_NAME
 
     def _kappa_max_note(self) -> str:
@@ -389,7 +395,10 @@ class PointEstimateResult(PanelResult):
 
     @staticmethod
     def _weights_phrase(weights_type: str) -> str:
-        """'unweighted', or 'linear weights', 'quadratic weights', 'custom weights'."""
+        """
+        'unweighted', or 'linear weights', 'quadratic weights', 'custom
+        weights'.
+        """
         return "unweighted" if weights_type == "identity" else f"{weights_type} weights"
 
     def summary(self) -> dict:
@@ -405,7 +414,7 @@ class PointEstimateResult(PanelResult):
             to the top level, since those are
             what a reader scans for; for a bootstrap interval,
             'bootstrap_draws_mean' and 'bootstrap_se' (the mean and standard
-            error of the usable draws, None when too few are usable -- the
+            error of the usable draws, None when too few are usable; the
             draw counts are in 'ci'; ``{"not_computed": reason}`` when the
             draws were not kept); 'ci_method', 'weights_type',
             'weight_matrix', 'random_state', 'balance' and 'raters' (from

@@ -1,9 +1,5 @@
-"""Single-coefficient results: one point estimate, one interval, one dataset.
-
-Every class here descends from ``PointEstimateResult``, which is the shape an
-analyzer returns when it has estimated one coefficient. ``IndividualMarginalResult``
-is deliberately absent from ``__all__``: it is an internal base carrying the
-base Cohen, Conger and Light share, not a result any analyzer produces.
+"""
+Single-coefficient results: one point estimate, one interval, one dataset.
 """
 
 from .point_estimate_result import PointEstimateResult
@@ -36,7 +32,7 @@ COEFFICIENT_RESULTS: dict[str, type[PointEstimateResult]] = {
 
 
 def result_class_for(coefficient: str) -> type[PointEstimateResult]:
-    """The result class for a config name such as "fleiss_kappa"; raises if unknown."""
+    """The result class from a config name."""
     try:
         return COEFFICIENT_RESULTS[coefficient]
     except KeyError:
