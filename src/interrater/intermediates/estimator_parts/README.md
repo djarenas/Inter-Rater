@@ -20,8 +20,8 @@ object remembers its `kind`, so that an analysis report can say *how* the
 coefficient was weighted.
 
 A result records its weighting in plain types, as `weights_type` and
-`weight_matrix`. `check_weights`, in the same file, checks such a record
-against the kinds `Weights` defines. `PanelResult` and
+`weight_matrix`. `Weights.check_weights`, a static method, checks such a
+record against the kinds `Weights` defines. `PanelResult` and
 `HypothesisTestResult` both call it, so neither depends on the other.
 
 ## NijMatrix

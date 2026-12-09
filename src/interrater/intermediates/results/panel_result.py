@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from ..estimator_parts.weights import check_weights
+from ..estimator_parts.weights import Weights
 
 if TYPE_CHECKING:
     from ..data_profiles.balance_profile import BalanceProfile
@@ -138,7 +138,7 @@ class PanelResult(ABC):
 
     def _check_weights(self) -> None:
         """The weighting is stated, matches its matrix, and is allowed."""
-        check_weights(
+        Weights.check_weights(
             self.weights_type, self.weight_matrix, self._accepts_weights(),
             _ERROR_PREFIX,
         )

@@ -52,7 +52,7 @@ interval of its own, so it does not descend from `PanelResult`. It follows
 the same rules: every field is passed by name, with no defaults, so the
 fields of the method that did not run are passed as None and refused
 otherwise. Its weighting is checked by the same function as
-`PanelResult`'s, `check_weights` in `estimator_parts/weights.py`, and
+`PanelResult`'s, `Weights.check_weights`, and
 printed beside the coefficient when it is not "identity".
 
 **Its p-value can be recomputed.** A permutation test records `n_usable`,

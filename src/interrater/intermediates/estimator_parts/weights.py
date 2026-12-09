@@ -11,67 +11,6 @@ _ERROR_PREFIX = "[Weights] Error"
 _KINDS = ("identity", "linear", "quadratic", "custom")
 
 
-def check_weights(
-    weights_type: str,
-    weight_matrix: list[list[float]] | None,
-    accepts_weights: bool,
-    error_prefix: str,
-) -> None:
-    """
-    Check that a weighting is stated, matches its matrix, and is allowed.
-
-    Parameters
-    ----------
-    weights_type : str
-        "identity" (unweighted), "linear", "quadratic" or "custom".
-    weight_matrix : list[list[float]] | None
-        The matrix used; None exactly when weights_type is "identity".
-    accepts_weights : bool
-        Whether the coefficient has a weighted form. If not, weights_type
-        must be "identity".
-    error_prefix : str
-        The calling class's error prefix, e.g. "[PanelResult] Error".
-
-    Raises
-    ------
-    TypeError
-        If weights_type is not a str.
-    ValueError
-        If weights_type is unknown, does not match weight_matrix, names a
-        weighting the coefficient has no form for, or the matrix is not
-        square.
-    """
-    if not isinstance(weights_type, str):
-        raise TypeError(
-            f"{error_prefix}: weights_type must be str, "
-            f"got {type(weights_type).__name__}"
-        )
-    if weights_type not in _KINDS:
-        raise ValueError(
-            f"{error_prefix}: weights_type must be one of "
-            f"{list(_KINDS)}, got '{weights_type}'"
-        )
-    if (weights_type == "identity") != (weight_matrix is None):
-        raise ValueError(
-            f"{error_prefix}: weight_matrix must be None exactly when "
-            f"weights_type is 'identity' (unweighted); got weights_type "
-            f"'{weights_type}' with "
-            f"{'no matrix' if weight_matrix is None else 'a matrix'}"
-        )
-    if weight_matrix is not None:
-        matrix = np.asarray(weight_matrix, dtype=float)
-        if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
-            raise ValueError(
-                f"{error_prefix}: weight_matrix must be square, "
-                f"got shape {matrix.shape}"
-            )
-    if weights_type != "identity" and not accepts_weights:
-        raise ValueError(
-            f"{error_prefix}: this coefficient has no weighted form, so "
-            f"weights_type must be 'identity', got '{weights_type}'"
-        )
-
-
 @dataclass(frozen=True, eq=False, kw_only=True)
 class Weights:
     """
@@ -245,6 +184,69 @@ class Weights:
         if isinstance(categories, WeightedCategories):
             return cls(matrix=categories.weight_matrix(), kind="custom")
         return None
+
+    # Static methods -----------------------------------------------------  #
+
+    @staticmethod
+    def check_weights(
+        weights_type: str,
+        weight_matrix: list[list[float]] | None,
+        accepts_weights: bool,
+        error_prefix: str,
+    ) -> None:
+        """
+        Check that a weighting is stated, matches its matrix, and is allowed.
+
+        Parameters
+        ----------
+        weights_type : str
+            "identity" (unweighted), "linear", "quadratic" or "custom".
+        weight_matrix : list[list[float]] | None
+            The matrix used; None exactly when weights_type is "identity".
+        accepts_weights : bool
+            Whether the coefficient has a weighted form. If not, weights_type
+            must be "identity".
+        error_prefix : str
+            The calling class's error prefix, e.g. "[PanelResult] Error".
+
+        Raises
+        ------
+        TypeError
+            If weights_type is not a str.
+        ValueError
+            If weights_type is unknown, does not match weight_matrix, names a
+            weighting the coefficient has no form for, or the matrix is not
+            square.
+        """
+        if not isinstance(weights_type, str):
+            raise TypeError(
+                f"{error_prefix}: weights_type must be str, "
+                f"got {type(weights_type).__name__}"
+            )
+        if weights_type not in _KINDS:
+            raise ValueError(
+                f"{error_prefix}: weights_type must be one of "
+                f"{list(_KINDS)}, got '{weights_type}'"
+            )
+        if (weights_type == "identity") != (weight_matrix is None):
+            raise ValueError(
+                f"{error_prefix}: weight_matrix must be None exactly when "
+                f"weights_type is 'identity' (unweighted); got weights_type "
+                f"'{weights_type}' with "
+                f"{'no matrix' if weight_matrix is None else 'a matrix'}"
+            )
+        if weight_matrix is not None:
+            matrix = np.asarray(weight_matrix, dtype=float)
+            if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
+                raise ValueError(
+                    f"{error_prefix}: weight_matrix must be square, "
+                    f"got shape {matrix.shape}"
+                )
+        if weights_type != "identity" and not accepts_weights:
+            raise ValueError(
+                f"{error_prefix}: this coefficient has no weighted form, so "
+                f"weights_type must be 'identity', got '{weights_type}'"
+            )
 
     # Public API ---------------------------------------------------------  #
 

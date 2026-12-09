@@ -77,9 +77,8 @@ breaking changes; they are listed under "Breaking".
     `alternative` is required for both methods, since both p-values
     depend on it.
   - It records `weights_type` and `weight_matrix`, checked as a
-    `PanelResult` checks its own (the check is now the function
-    `check_weights` in `estimator_parts/weights.py`, next to the kinds
-    `Weights` defines, called by both). A weighted
+    `PanelResult` checks its own (the check is now the static method
+    `Weights.check_weights`, called by both). A weighted
     test prints its weighting: `H₀: Cohen's κ (quadratic weights) = 0`.
     Before, a weighted and an unweighted test printed the same.
   - `coefficient` is renamed `coefficient_name`, as on the permutation

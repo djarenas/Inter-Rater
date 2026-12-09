@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..estimator_parts.weights import check_weights
+from ..estimator_parts.weights import Weights
 
 _ERROR_PREFIX = "[HypothesisTestResult] Error"
 
@@ -244,7 +244,7 @@ class HypothesisTestResult:
             )
 
         # Validate the weighting, as PanelResult validates its own
-        check_weights(
+        Weights.check_weights(
             self.weights_type, self.weight_matrix,
             COEFFICIENT_RESULTS[self.coefficient_name]._ACCEPTS_WEIGHTS,
             _ERROR_PREFIX,
