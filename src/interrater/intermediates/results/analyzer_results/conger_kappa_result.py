@@ -8,11 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
-from .individual_marginal_result import (
-    IndividualMarginalResult,
-    _same,
-    _unweighted_pair_kappa_max,
-)
+from .individual_marginal_result import IndividualMarginalResult
 
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
@@ -180,7 +176,7 @@ class CongerKappaResult(IndividualMarginalResult):
             pe = float((marginals.mean(axis=0) ** 2).sum()) - float(
                 marginals.var(axis=0, ddof=1).sum()
             ) / marginals.shape[0]
-            if not _same(pe, self.parts.chance):
+            if not self._same(pe, self.parts.chance):
                 raise ValueError(
                     f"{_ERROR_PREFIX}: Pe is {self.parts.chance:.6f}, but "
                     f"Conger's chance term on the raters' marginals in the "
@@ -188,8 +184,8 @@ class CongerKappaResult(IndividualMarginalResult):
                     f"profile describe different data"
                 )
         if pair and not math.isnan(self.point_estimate):
-            ceiling = _unweighted_pair_kappa_max(marginals[0], marginals[1])
-            if not _same(ceiling, self.kappa_max):
+            ceiling = self._unweighted_pair_kappa_max(marginals[0], marginals[1])
+            if not self._same(ceiling, self.kappa_max):
                 raise ValueError(
                     f"{_ERROR_PREFIX}: kappa_max is {self.kappa_max:.6f}, but "
                     f"the raters' marginals allow {ceiling:.6f}"

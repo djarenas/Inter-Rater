@@ -10,11 +10,7 @@ import numpy as np
 
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
-from .individual_marginal_result import (
-    IndividualMarginalResult,
-    _same,
-    _unweighted_pair_kappa_max,
-)
+from .individual_marginal_result import IndividualMarginalResult
 
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
@@ -179,15 +175,15 @@ class CohenKappaResult(IndividualMarginalResult):
             pe = float(p_a @ np.asarray(self.weight_matrix, dtype=float) @ p_b)
         else:
             return
-        if not _same(pe, self.parts.chance):
+        if not self._same(pe, self.parts.chance):
             raise ValueError(
                 f"{_ERROR_PREFIX}: Pe is {self.parts.chance:.6f}, but the "
                 f"raters' marginals in the agreement profile give {pe:.6f}; "
                 f"the parts and the profile describe different data"
             )
         if not weighted:
-            ceiling = _unweighted_pair_kappa_max(p_a, p_b)
-            if not _same(ceiling, self.kappa_max):
+            ceiling = self._unweighted_pair_kappa_max(p_a, p_b)
+            if not self._same(ceiling, self.kappa_max):
                 raise ValueError(
                     f"{_ERROR_PREFIX}: kappa_max is {self.kappa_max:.6f}, but "
                     f"the raters' marginals allow {ceiling:.6f}"

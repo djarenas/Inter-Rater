@@ -246,10 +246,7 @@ class LightKappaResult(IndividualMarginalResult):
             kappas.append(kappa)
 
         mean = float(np.mean(kappas)) if kappas else float("nan")
-        if math.isnan(mean) or math.isnan(self.point_estimate):
-            same = math.isnan(mean) and math.isnan(self.point_estimate)
-        else:
-            same = abs(mean - self.point_estimate) <= _TOL
+        same = self._same(mean, self.point_estimate)
         if not same:
             raise ValueError(
                 f"{_ERROR_PREFIX}: the mean of the pair kappas is "

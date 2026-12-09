@@ -22,24 +22,6 @@ _ERROR_PREFIX = "[IndividualMarginalResult] Error"
 _TOL = 1e-9
 
 
-def _same(a: float, b: float) -> bool:
-    """Equal within tolerance, NaN equal only to NaN."""
-    if math.isnan(a) or math.isnan(b):
-        return math.isnan(a) and math.isnan(b)
-    return abs(a - b) <= _TOL
-
-
-def _unweighted_pair_kappa_max(p_a: np.ndarray, p_b: np.ndarray) -> float:
-    """
-    Cohen's (1960) ceiling for one pair, from their marginals: Po can be at
-    most Sum_j min(p_aj, p_bj), and Pe is Sum_j p_aj p_bj.
-    """
-    pe = float((p_a * p_b).sum())
-    if np.isclose(pe, 1.0):
-        return float("nan")
-    return (float(np.minimum(p_a, p_b).sum()) - pe) / (1.0 - pe)
-
-
 @dataclass(frozen=True, kw_only=True)
 class IndividualMarginalResult(PointEstimateResult):
     """
@@ -89,6 +71,26 @@ class IndividualMarginalResult(PointEstimateResult):
             super().__post_init__()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
+
+    # Static methods ------------------------------------------------------- #
+
+    @staticmethod
+    def _same(a: float, b: float) -> bool:
+        """Equal within tolerance, NaN equal only to NaN."""
+        if math.isnan(a) or math.isnan(b):
+            return math.isnan(a) and math.isnan(b)
+        return abs(a - b) <= _TOL
+
+    @staticmethod
+    def _unweighted_pair_kappa_max(p_a: np.ndarray, p_b: np.ndarray) -> float:
+        """
+        Cohen's (1960) ceiling for one pair, from their marginals: Po can be at
+        most Sum_j min(p_aj, p_bj), and Pe is Sum_j p_aj p_bj.
+        """
+        pe = float((p_a * p_b).sum())
+        if np.isclose(pe, 1.0):
+            return float("nan")
+        return (float(np.minimum(p_a, p_b).sum()) - pe) / (1.0 - pe)
 
     def _marginal_rows(self) -> np.ndarray:
         """Each rater's marginals from my profile, shape (n_raters, K)."""
