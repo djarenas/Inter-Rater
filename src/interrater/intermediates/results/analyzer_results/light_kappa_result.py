@@ -37,7 +37,7 @@ KAPPA_MAX_NOT_COMPUTED = (
 @dataclass(frozen=True, kw_only=True)
 class LightKappaResult(IndividualMarginalResult):
     """
-    I am Light's kappa -- the mean of all C(n_raters, 2) pairwise
+    I am Light's kappa: the mean of all C(n_raters, 2) pairwise
     Cohen's kappas.
 
     My parent is IndividualMarginalResult, the coefficients that keep
@@ -130,7 +130,7 @@ class LightKappaResult(IndividualMarginalResult):
         is.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -166,7 +166,7 @@ class LightKappaResult(IndividualMarginalResult):
         """Validate Light's kappa result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -288,7 +288,8 @@ class LightKappaResult(IndividualMarginalResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and Light-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and Light-specific
+        metadata.
 
         Returns
         -------

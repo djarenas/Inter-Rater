@@ -52,8 +52,8 @@ class BrennanPredigerResult(PointEstimateResult):
     interpretations. A result must be self-describing.
 
     My parts are Po and Pe, weighted exactly when I am. Pe depends only
-    on the categories: 1/K unweighted, sum(W)/K^2 with my weight matrix
-    -- so I check it against the K in my agreement profile. kappa_max is
+    on the categories: 1/K unweighted, sum(W)/K^2 with my weight matrix,
+    so I check it against the K in my agreement profile. kappa_max is
     always NotComputed: a fixed chance term puts no limit below 1 on
     agreement.
 
@@ -103,9 +103,15 @@ class BrennanPredigerResult(PointEstimateResult):
         interval is parametric, which uses no random numbers (from
         PanelResult). For me: never None, since this coefficient has no
         parametric interval.
+
+    Properties
+    ----------
+    is_exact : bool
+        True when the data is balanced; False when Gwet's (2016) formula
+        for missing ratings was used.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -136,7 +142,7 @@ class BrennanPredigerResult(PointEstimateResult):
         """Validate Brennan-Prediger result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -201,7 +207,8 @@ class BrennanPredigerResult(PointEstimateResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and BP-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and BP-specific
+        metadata.
 
         Returns
         -------
@@ -222,7 +229,7 @@ class BrennanPredigerResult(PointEstimateResult):
         formula.
 
         Returns True if data was balanced (constant raters per subject).
-        Returns False on unbalanced data, where I am Gwet's (2014) formula
+        Returns False on unbalanced data, where I am Gwet's (2016) formula
         for missing ratings.
         """
         return self.balance_profile.is_balanced

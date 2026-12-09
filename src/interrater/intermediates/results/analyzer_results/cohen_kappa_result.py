@@ -104,7 +104,7 @@ class CohenKappaResult(IndividualMarginalResult):
         PanelResult).
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -138,7 +138,7 @@ class CohenKappaResult(IndividualMarginalResult):
         """Validate Cohen's kappa result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:

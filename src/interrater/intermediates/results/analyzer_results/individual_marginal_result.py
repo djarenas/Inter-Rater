@@ -13,6 +13,9 @@ from .point_estimate_result import PointEstimateResult
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ...data_profiles.agreement_profile import AgreementProfile
+    from ...not_computed import NotComputed
+    from ..agreement_parts import AgreementParts
     from ..ci_results.ci_result import CIResult
 
 _ERROR_PREFIX = "[IndividualMarginalResult] Error"
@@ -40,19 +43,19 @@ def _unweighted_pair_kappa_max(p_a: np.ndarray, p_b: np.ndarray) -> float:
 @dataclass(frozen=True, kw_only=True)
 class IndividualMarginalResult(PointEstimateResult):
     """
-    I am the base for results of individual marginal coefficients --
+    I am the base for results of individual marginal coefficients:
     coefficients that use each rater's own category distribution rather than
     pooling marginals across all raters.
 
     Individual marginal coefficients (Cohen, Conger, Light) require rater
     identity: you must know which rater gave which rating to compute
-    per-rater marginals. My children build their chance terms from the
+    per-rater marginals. My child classes build their chance terms from the
     marginals in my agreement profile, one row per rater, and check their
     parts against them. PointEstimateResult checks that those rows are my
     rater profile's raters, in order.
 
-    I mirror IndividualMarginalAnalyzer, which produces my children, and
-    give them _marginal_rows. Downstream code can also check
+    I mirror IndividualMarginalAnalyzer, which produces my child classes'
+    objects, and give them _marginal_rows. Downstream code can also check
     isinstance(result, IndividualMarginalResult) to know the coefficient
     came from rater-identity-aware analysis.
 
@@ -61,7 +64,7 @@ class IndividualMarginalResult(PointEstimateResult):
     (All inherited from PointEstimateResult and PanelResult; I add none.)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
@@ -74,6 +77,9 @@ class IndividualMarginalResult(PointEstimateResult):
     # Inherited from parent class PointEstimateResult
     point_estimate: float
     confidence_interval: CIResult
+    parts: AgreementParts | NotComputed
+    kappa_max: float | NotComputed
+    agreement_profile: AgreementProfile
 
     # Constructor ------------------------------------------------------------ #
 

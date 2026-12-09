@@ -54,7 +54,7 @@ class FleissKappaResult(PointEstimateResult):
 
     My parts are Po and Pe, and I check them against the rest of me:
     they are weighted exactly when I am, and when unweighted, Pe is the
-    sum of squared category shares in my agreement profile -- so the
+    sum of squared category shares in my agreement profile, so the
     parts and the profile must come from the same data. kappa_max is
     always NotComputed: pooled shares put no limit below 1 on agreement.
 
@@ -104,9 +104,15 @@ class FleissKappaResult(PointEstimateResult):
         The seed the analysis was run with; None exactly when my
         interval is parametric, which uses no random numbers (from
         PanelResult).
+
+    Properties
+    ----------
+    is_exact : bool
+        True when the data is balanced (the exact Fleiss formula); False
+        when the unbalanced approximation was used.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -140,7 +146,7 @@ class FleissKappaResult(PointEstimateResult):
         """Validate Fleiss' kappa result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -192,7 +198,8 @@ class FleissKappaResult(PointEstimateResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and Fleiss-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and Fleiss-specific
+        metadata.
 
         Returns
         -------

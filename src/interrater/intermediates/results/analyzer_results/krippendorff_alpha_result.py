@@ -40,7 +40,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
     structure of the data.
 
     Unlike the kappa family, alpha handles unbalanced data natively via
-    pair-pooling -- a subject rated by six raters contributes fifteen
+    pair-pooling: a subject rated by six raters contributes fifteen
     pairs and one rated by two contributes a single pair. There is no
     approximation involved: the unbalanced formula *is* the formula. So
     is_exact is always True, and the balance profile is informational
@@ -115,7 +115,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
         PointEstimateResult).
     balance_profile : BalanceProfile
         How many ratings each subject has (from PanelResult). For me:
-        informational only -- alpha handles both balanced and unbalanced
+        informational only; alpha handles both balanced and unbalanced
         data exactly.
     rater_profile : RaterProfile
         Who the raters are, how much each rated, how much each pair
@@ -134,9 +134,14 @@ class KrippendorffAlphaResult(PointEstimateResult):
         interval is parametric, which uses no random numbers (from
         PanelResult). For me: never None, since this coefficient has no
         parametric interval.
+
+    Properties
+    ----------
+    is_exact : bool
+        Always True: alpha handles unbalanced data exactly.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -167,7 +172,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
         """Validate Krippendorff's alpha result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -220,7 +225,8 @@ class KrippendorffAlphaResult(PointEstimateResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and alpha-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and alpha-specific
+        metadata.
 
         Returns
         -------
@@ -240,7 +246,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
         Whether this is the exact formula or an approximation.
 
         Always returns True for Krippendorff's alpha. Alpha handles
-        unbalanced data natively via pair-pooling -- the unbalanced
+        unbalanced data natively via pair-pooling; the unbalanced
         formula is the formula, not an approximation. The balance
         profile is available for informational context but does not
         affect the correctness of the result.

@@ -43,8 +43,8 @@ class CongerKappaResult(IndividualMarginalResult):
 
     Conger's kappa generalises Cohen's kappa to many raters while
     keeping individual marginals. At exactly two raters I reduce to
-    Cohen's unweighted kappa. I am always unweighted -- Conger (1980)
-    defined the coefficient for nominal data only -- so my weights_type
+    Cohen's unweighted kappa. I am always unweighted (Conger (1980)
+    defined the coefficient for nominal data only), so my weights_type
     is always "identity".
 
     I exist only for complete data, where every rater rated every
@@ -106,7 +106,7 @@ class CongerKappaResult(IndividualMarginalResult):
         parametric interval.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -136,7 +136,7 @@ class CongerKappaResult(IndividualMarginalResult):
         """Validate Conger's kappa result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:

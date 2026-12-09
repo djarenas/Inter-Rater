@@ -50,7 +50,7 @@ class GwetsAC1Result(PointEstimateResult):
 
     My parts are Po and Pe, weighted as I am, and Pe must be Gwet's
     chance term on the category shares in my agreement profile (weighted
-    by my matrix when I am) -- so the parts and the profile must come
+    by my matrix when I am), so the parts and the profile must come
     from the same data. kappa_max is always NotComputed: this chance term
     puts no limit below 1 on agreement.
 
@@ -101,9 +101,15 @@ class GwetsAC1Result(PointEstimateResult):
         interval is parametric, which uses no random numbers (from
         PanelResult). For me: never None, since this coefficient has no
         parametric interval.
+
+    Properties
+    ----------
+    is_exact : bool
+        True when the data is balanced; False when Gwet's (2016) formula
+        for missing ratings was used.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -134,7 +140,7 @@ class GwetsAC1Result(PointEstimateResult):
         """Validate Gwet's AC1 result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -202,7 +208,8 @@ class GwetsAC1Result(PointEstimateResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and AC1-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and AC1-specific
+        metadata.
 
         Returns
         -------
@@ -222,7 +229,7 @@ class GwetsAC1Result(PointEstimateResult):
         Whether the data was balanced, where every reference agrees on AC1.
 
         Returns True if data was balanced (constant raters per subject).
-        Returns False on unbalanced data, where I am Gwet's (2014) formula
+        Returns False on unbalanced data, where I am Gwet's (2016) formula
         for missing ratings.
         """
         return self.balance_profile.is_balanced

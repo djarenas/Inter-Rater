@@ -31,24 +31,25 @@ KAPPA_MAX_NOT_COMPUTED = (
 @dataclass(frozen=True, kw_only=True)
 class ScottsPiResult(PointEstimateResult):
     """
-    I am Scott's pi, exact or approximate, with additional context.
+    I am Scott's pi, with additional context.
 
     I inherit point_estimate, confidence_interval, parts, kappa_max and
     agreement_profile from PointEstimateResult, and balance_profile,
     rater_profile, ci_method, weights_type, weight_matrix and
     random_state from PanelResult.
 
-    balance_profile tells users and visualizers whether this is the
-    exact coefficient from Scott 1955 or a generalization applied to
-    unbalanced data.
+    Scott's pi takes exactly two raters, and every subject is rated at
+    least twice, so both raters rate every subject: the data is always
+    balanced and is_exact is always True. is_exact is kept for
+    consistency with Fleiss' kappa.
 
-    When is_exact is True, I am the exact formula (balanced data,
-    constant raters per subject). When False, I am a valid
-    generalization using per-subject averaging of p_j, but not the
-    original coefficient.
+    At two raters Scott's pi equals Fleiss' kappa. It keeps its own
+    result for historical reasons, as ScottsAnalyzer explains: to honour
+    Scott's (1955) contribution and the papers that cite him, and to give
+    a clear two-rater entry point.
 
     My parts are Po and Pe, unweighted, and Pe must be the sum of
-    squared category shares in my agreement profile -- so the parts and
+    squared category shares in my agreement profile, so the parts and
     the profile must come from the same data. kappa_max is always
     NotComputed: pooled shares put no limit below 1 on agreement.
 
@@ -79,9 +80,8 @@ class ScottsPiResult(PointEstimateResult):
         and the prevalence and bias indices where they apply (from
         PointEstimateResult).
     balance_profile : BalanceProfile
-        How many ratings each subject has (from PanelResult). For me: I
-        am the exact formula when this profile is balanced, and an
-        approximation when not; my is_exact says which.
+        How many ratings each subject has (from PanelResult). For me:
+        always balanced.
     rater_profile : RaterProfile
         Who the raters are, how much each rated, how much each pair
         overlapped (from PanelResult).
@@ -99,9 +99,14 @@ class ScottsPiResult(PointEstimateResult):
         The seed the analysis was run with; None exactly when my
         interval is parametric, which uses no random numbers (from
         PanelResult).
+
+    Properties
+    ----------
+    is_exact : bool
+        Always True: the data is always balanced (see above).
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
@@ -134,7 +139,7 @@ class ScottsPiResult(PointEstimateResult):
         """Validate Scott's pi result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
-        # point, interval and draws)
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -182,7 +187,8 @@ class ScottsPiResult(PointEstimateResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and Scott-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and Scott-specific
+        metadata.
 
         Returns
         -------
@@ -199,9 +205,7 @@ class ScottsPiResult(PointEstimateResult):
     @property
     def is_exact(self) -> bool:
         """
-        Whether this is the exact Scott formula or an approximation.
-
-        Returns True if data was balanced (constant raters per subject).
-        Returns False if an approximation was used for unbalanced data.
+        Whether this is the exact Scott formula: always True, since two
+        raters who both rate every subject give balanced data.
         """
         return self.balance_profile.is_balanced
