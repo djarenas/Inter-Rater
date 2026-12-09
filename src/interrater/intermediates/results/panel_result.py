@@ -31,20 +31,14 @@ class PanelResult(ABC):
     (PermutationResult). I hold what they share: the panel's profiles, the
     interval method, the weighting, and the seed, and I validate them once.
 
-    Every result must answer "what happened?" through summary(), which is the
-    interface for printing, serializing, and feeding to visualizers. I am an
-    immutable object because a result is a fact about a dataset at a moment
-    in time and should not change.
+    My summary and string methods allow easy printing.
 
     I do not know how to visualize myself. That is the visualizer's job. I just
     hold the data. This separation means a new visualizer can be written
     without touching result classes, and a new result type can be added without
     requiring new visualizers (as long as it holds the right data).
 
-    My attributes, and my subclasses', are passed by name (keyword-only):
-    ``FleissKappaResult(point_estimate=..., confidence_interval=..., ...,
-    balance_profile=..., rater_profile=..., ci_method="bca",
-    weights_type="identity", weight_matrix=None, random_state=42)``.
+    My attributes, and my subclasses', are passed by name (keyword-only).
 
     Attributes
     ----------
@@ -144,7 +138,8 @@ class PanelResult(ABC):
         )
 
     def _check_random_state(self) -> None:
-        """The seed is an int, or None when no random draws were made.
+        """
+        The seed is an int, or None when no random draws were made.
 
         Which of the two a result must hold, my children say.
         """
@@ -177,9 +172,8 @@ class PanelResult(ABC):
         Return everything I represent, in plain Python types (dict, list,
         float, str).
 
-        This is the contract for downstream consumers: reporters know how to
-        serialize dicts, visualizers dispatch on dict structure, and users can
-        always read the output without understanding my internal shape.
+        This is the contract for downstream consumers: reporters serialize
+        it, and users can read it without knowing my internal shape.
 
         Returns
         -------
@@ -196,7 +190,10 @@ class PanelResult(ABC):
     # Helpers for subclasses ------------------------------------------------- #
 
     def _panel_summary(self) -> dict:
-        """The shared part of summary(): profiles, interval method, weights, seed."""
+        """
+        The shared part of summary(): profiles, interval method, weights,
+        seed.
+        """
         return {
             "ci_method": self.ci_method,
             "weights_type": self.weights_type,

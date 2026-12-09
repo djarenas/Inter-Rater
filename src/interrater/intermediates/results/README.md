@@ -31,25 +31,19 @@ HypothesisTestResult            hypothesis_test_result.py, on neither tree
 alone. Each subfolder owns its own base (`PointEstimateResult`,
 `PermutationResult`, `CIResult`) and documents its own children.
 
-`CIResult` is a separate tree: an interval has no point estimate and no
-coefficient name. A `PointEstimateResult` holds one.
-
-**A bootstrap interval holds its draws and checks them:** one draw per
-resample, as many non-finite draws as it counted failed, and its bounds
-recomputed from the draws; a BCa interval also recomputes its z0 and its
-acceleration. See `ci_results/README.md`.
+`CIResult` is a separate tree. It holds an interval and the context
+needed to interpret it.
 
 ## The classes at this level
 
 | Class                  | What It Holds                                                    | Why It Exists                                                      |
 |------------------------|------------------------------------------------------------------|---------------------------------------------------------------------|
 | `PanelResult`       | ABC with `summary() -> dict`; the profiles, ci_method, weighting and seed, checked once | Every result can describe itself in plain types.                    |
-| `AgreementParts`       | observed, chance, kind ('agreement' for Po/Pe, 'disagreement' for Do/De), weighted | Rebuilds the coefficient, so a result can check its point against them. |
+| `AgreementParts`       | observed, chance, kind ('agreement' for Po/Pe, 'disagreement' for Do/De), weighted | Rebuilds the coefficient; a result can check its point_estimate against them. |
 | `HypothesisTestResult` | coefficient_name, weighting, point_estimate, method, alternative, p_value, alpha, reject_null; z, null variance and its reference (parametric) or null distribution, counts, scheme and seed (permutation) | Test against H0: coefficient = 0.                                   |
 
-**`HypothesisTestResult` is standalone.** It has no point estimate or
-interval of its own, so it does not descend from `PanelResult`. It follows
-the same rules: every field is passed by name, with no defaults, so the
+**`HypothesisTestResult` is standalone.** It does not descend from
+`PanelResult`. It follows the same rules: every field is passed by name, with no defaults, so the
 fields of the method that did not run are passed as None and refused
 otherwise. Its weighting is checked by the same function as
 `PanelResult`'s, `Weights.check_weights`, and
@@ -78,5 +72,9 @@ is NaN are not counted in `n_usable`. A NaN observed coefficient is refused.
 
 ## Dependencies
 
-- `data_profiles` (BalanceProfile, RaterProfile)
-- `numpy` (bootstrap distributions)
+- `data_profiles` (BalanceProfile, RaterProfile, AgreementProfile)
+- `estimator_parts` (`Weights`)
+- `not_computed` (`NotComputed`)
+- `contracts` (MAX_ROWS_PRINTED)
+- `numpy`
+- `pandas`, imported inside the permutation results' `to_frame()`

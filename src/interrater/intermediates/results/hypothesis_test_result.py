@@ -38,19 +38,16 @@ class HypothesisTestResult:
     Attributes
     ----------
     coefficient_name : str
-        Which coefficient was tested, e.g. 'fleiss_kappa'. Every
-        coefficient returns this same class, so without it a result read
-        on its own -- printed, summarised or plotted -- could not say what
-        it is a test of. One of the coefficients in COEFFICIENT_RESULTS.
+        Which coefficient was tested, e.g. 'fleiss_kappa'. The string must
+        be one of the coefficients in COEFFICIENT_RESULTS in
+        ``analyzer_results``.
     weights_type : str
         The weighting the coefficient was tested with: "identity"
-        (unweighted), "linear", "quadratic" or "custom". Checked as
-        PanelResult checks its own.
+        (unweighted), "linear", "quadratic" or "custom".
     weight_matrix : list[list[float]] | None
         The matrix used; None exactly when weights_type is "identity".
     alternative : str
-        "two-sided", "greater" or "less". Both methods' p-values depend
-        on it.
+        "two-sided", "greater" or "less".
     p_value : float
         The p-value of the test, for the alternative recorded in
         ``alternative``. Must be in [0, 1].
@@ -77,14 +74,14 @@ class HypothesisTestResult:
         Number of permutations performed (permutation only). Must be >= 1.
     n_usable : int | None
         Permutations whose coefficient was defined (permutation only).
-        Draws that came out NaN are skipped, and this says how many were
-        left. At most n_resamples.
+        Draws that came out NaN are skipped, and this attribute says how
+        many were left. Cannot be larger than n_resamples.
     n_at_or_above : int | None
-        Usable permutations at or above the observed point (permutation
-        only).
+        Usable permutations at or above the observed point_estimate
+        (permutation only).
     n_at_or_below : int | None
-        Usable permutations at or below the observed point (permutation
-        only).
+        Usable permutations at or below the observed point_estimate
+        (permutation only).
     scheme : str | None
         The permutation scheme: "within_rater_shuffle" or
         "pool_and_redistribute" (permutation only).
@@ -142,7 +139,7 @@ class HypothesisTestResult:
 
         # Refuse an undefined coefficient first. Every comparison with NaN
         # is False, so a permutation test on it counts no null value as
-        # extreme and reports p = 0 -- a rejection about a number that
+        # extreme and reports p = 0: a rejection about a number that
         # does not exist.
         if (
             isinstance(self.point_estimate, (int, float, np.integer, np.floating))
@@ -350,7 +347,10 @@ class HypothesisTestResult:
             )
 
     def _validate_counts(self) -> None:
-        """Validate a permutation test's counts, and that p_value follows from them."""
+        """
+        Validate a permutation test's counts, and that p_value follows from
+        them.
+        """
         counts = {
             "n_usable": self.n_usable,
             "n_at_or_above": self.n_at_or_above,

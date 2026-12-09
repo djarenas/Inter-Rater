@@ -30,9 +30,8 @@ class AgreementParts:
     - "disagreement" (Krippendorff's alpha): observed disagreement Do and
       expected disagreement De; the coefficient is 1 - Do / De.
 
-    Result objects in the point_estimate_result inheritance tree that hold me
-    can check that their point estimate equals ``compute_coefficient()``;
-    a check that the terms cannot disagree with the number they explain.
+    Result objects in the PointEstimateResult tree use ``reproduces()`` to
+    check that their point_estimate is consistent with my terms.
 
     Attributes
     ----------
@@ -110,8 +109,9 @@ class AgreementParts:
 
     def reproduces(self, point_estimate: float, tol: float = 1e-9) -> bool:
         """
-        Return boolean on whether ``point_estimate`` equals the
-        coefficient corresponding to my attributes (NaN matches NaN).
+        Whether ``point_estimate`` equals the coefficient rebuilt from my
+        terms, within ``tol`` (relative, and at least absolute). NaN matches
+        NaN.
         """
         rebuilt = self.compute_coefficient()
         if math.isnan(rebuilt) or math.isnan(point_estimate):
