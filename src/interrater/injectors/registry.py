@@ -49,8 +49,8 @@ def get_registry() -> dict[str, tuple[type[InjectorConfig], type[RaterInjector]]
     The registry maps YAML type strings (e.g. ``"distribution"``,
     ``"rater_bootstrap"``) to ``(ConfigClass, InjectorClass)`` pairs.
 
-    - Config side uses the first element for YAML hydration.
-    - Runner side uses both to instantiate the injector from its config.
+    ``hydrate_injection_step`` uses the config class to read a YAML
+    step; ``get_injector_class`` uses the injector class to run it.
 
     Returns
     -------
@@ -122,7 +122,8 @@ def get_injector_class(config: InjectorConfig) -> type[RaterInjector]:
     Builds a reverse mapping from ConfigClass → InjectorClass on
     first call, then looks up the config's type. This is used at
     runtime by ``Analyzer.apply_injection()`` to go from a typed
-    config object to the injector that knows how to execute it.
+    config object to the injector that knows how to execute it. Also
+    used by ``PermutationAnalysis.apply_injection()``.
 
     Parameters
     ----------

@@ -28,9 +28,8 @@ class PooledInjector(RaterInjector):
     uniformly regardless of the data.
 
     With ``exclude_raters``, I leave specific raters out of the pool
-    before computing the distribution. Useful for leave-one-out
-    sensitivity analysis: "what if rater 2 hadn't been there, and we
-    replaced them with a chance-level rater?"
+    before computing the distribution. Useful when a rater should not
+    shape the injected one, e.g. an outlier.
 
     I validate that:
     - Config is PooledInjectorConfig

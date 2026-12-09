@@ -42,7 +42,7 @@ class WithinSubjectInjector(RaterInjector):
     """
 
     # Attribute declarations
-    
+
     # Inherited from parent RaterInjector
     ratings: Ratings
     config: WithinSubjectInjectorConfig
@@ -104,7 +104,7 @@ class WithinSubjectInjector(RaterInjector):
             row = category_index[i, :]
             valid_ratings = row[row != EMPTY]
 
-            # Ratings guarantees at least one non-empty per subject
+            # Ratings guarantees at least two non-empty per subject
             # (validate_subjects_rated_twice), but guard defensively.
             if len(valid_ratings) == 0:
                 raise ValueError(

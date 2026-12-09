@@ -28,6 +28,7 @@ class RaterInjector(ABC):
     I validate that:
     - ratings is a Ratings instance (not None)
     - config is an InjectorConfig instance
+    - step_position is a non-negative int
 
     Attributes
     ----------
@@ -35,11 +36,14 @@ class RaterInjector(ABC):
         The original ratings data. Never modified.
     config : InjectorConfig
         The injection configuration.
+    step_position : int
+        Where this step stands in an injection pipeline, counting from 0.
     """
 
     # Attribute declarations
     ratings: Ratings
     config: InjectorConfig
+    step_position: int
 
     # Constructor ------------------------------------------------------------ #
 
@@ -66,7 +70,7 @@ class RaterInjector(ABC):
             If ratings is not Ratings or config is not InjectorConfig, or
             step_position is not an int.
         ValueError
-            If ratings is None or step_position is negative.
+            If ratings or config is None, or step_position is negative.
         """
         self._validate_base_inputs(ratings, config)
         if isinstance(step_position, bool) or not isinstance(step_position, int):
@@ -89,7 +93,8 @@ class RaterInjector(ABC):
         Seeding with the pair ``[random_state, step_position]`` lets numpy mix
         both into one seed, so two steps given the same ``random_state`` get
         unrelated streams, and different pairs cannot collide the way
-        ``seed + position`` can. One rule for every step, the first included.
+        ``seed + position`` can. The first step is seeded with
+        ``[random_state, 0]``.
         """
         return np.random.default_rng([self.config.random_state, self.step_position])
 
@@ -278,7 +283,7 @@ class RaterInjector(ABC):
         return RatingsSemantics(
             raters=list(new_rater_names),
             categories=self.ratings.semantics.categories,
-            n_subjects=None,  # drop expectation -- we know the count
+            n_subjects=None,  # known from the array, not declared
             unique_subjects=self.ratings.semantics.unique_subjects,
         )
 

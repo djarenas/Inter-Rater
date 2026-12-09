@@ -1,4 +1,4 @@
-"""Injector that generates deterministic raters based on prevalence rank."""
+"""Injector that picks each subject's category by how often it was chosen."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ class ExtremalInjector(RaterInjector):
     I inject raters who pick a category based on prevalence rank.
 
     At each subject, I look at how the real raters voted and pick a
-    category deterministically -- with ties broken randomly so that
-    multiple injected raters can disagree at tied subjects.
+    category; any ties are broken randomly (seeded) so that multiple
+    injected raters can disagree at tied subjects.
 
     Four strategies:
 
@@ -28,12 +28,14 @@ class ExtremalInjector(RaterInjector):
       Always goes with the crowd.
     - ``"minority"`` (Dissenter): picks the least common category
       that was actually used. The unpopular option someone did choose.
-    - ``"median"``: picks the category with middle-ranked prevalence
-      among those that appeared. Ranks by count, not category index,
-      so it works for nominal (unordered) data.
-    - ``"contrarian"``: picks a category that no real rater used at
-      this subject. The true contrarian -- goes where nobody went.
-      Falls back to minority when all categories were used.
+    - ``"median"`` (Median): ranks the used categories by count and
+      picks the one in the middle (the lower middle when their number
+      is even). Ranks by count, not category index, so it works for
+      nominal data. Same as the minority unless three or more
+      categories were used.
+    - ``"contrarian"`` (Contrarian): picks a category that no real
+      rater used at this subject. Falls back to minority when all
+      categories were used.
 
     I validate that:
     - Config is ExtremalInjectorConfig
@@ -109,7 +111,7 @@ class ExtremalInjector(RaterInjector):
             row = category_index[i, :]
             valid = row[row != EMPTY]
 
-            # Ratings guarantees at least one non-empty per subject,
+            # Ratings guarantees at least two non-empty per subject,
             # but guard defensively.
             if len(valid) == 0:
                 raise ValueError(
@@ -228,7 +230,7 @@ class ExtremalInjector(RaterInjector):
         used_mask = counts > 0
         used_counts = counts[used_mask]
 
-        # Sort the distinct used counts to find the median count value
+        # Sort the used category counts
         sorted_counts = np.sort(used_counts)
         median_idx = (len(sorted_counts) - 1) // 2
         median_count = sorted_counts[median_idx]

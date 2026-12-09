@@ -20,12 +20,12 @@ Injectors are ordered by how much real structure they preserve:
 | **Conformist** | `ExtremalInjector`       | Always picks the majority category at each subject. Goes with the crowd.           |
 | **Dissenter**  | `ExtremalInjector`       | Picks the least common used category. Unpopular option someone did choose.         |
 | **Contrarian** | `ExtremalInjector`       | Picks a category no one used. True contrarian. Falls back to dissenter if none.    |
-| **Median**     | `ExtremalInjector`       | Picks the middle-prevalence category. Useful with many raters.                     |
+| **Median**     | `ExtremalInjector`       | Picks the middle-prevalence category. Same as the dissenter unless three or more categories were used. |
 
 The further down the table, the less the injected rater "knows" about
-the real subjects -- until the extremal strategies, which know everything
-and follow a fixed rule. Only their ties are broken at random (seeded), so
-several injected raters can differ at a tied subject.
+the real subjects. The extremal strategies are the exception: they see
+every subject's ratings and follow a fixed rule. Their ties are broken at
+random (seeded), so several injected raters can differ at a tied subject.
 
 ## Every subject is rated
 
@@ -36,17 +36,17 @@ gaps.
 ## Contrarian vs Dissenter
 
 The `"minority"` strategy picks the **least common category that was
-actually used** at each subject -- the unpopular choice someone did
-make. This is a dissenter who picks a side, just the least popular one.
+actually used** at each subject. This is a dissenter who picks the least
+popular choice. It is less a realistic rater than something to test with.
+Ties are broken at random (seeded).
 
 The `"contrarian"` strategy picks a category that **no one** used at
-that subject -- the zero-prevalence option. The true lowest prevalence
+that subject (the zero-prevalence option). The true lowest prevalence
 is zero, and only the contrarian goes there. When all categories were
 used (no unused category available), the contrarian falls back to
-minority behavior.
-
-In short: the dissenter picks the road less traveled; the contrarian
-picks the road no one took.
+minority behavior. It models a rater who misunderstood the task, e.g.
+read the scale in reverse or worked from the wrong coding sheet, and so
+lands where nobody else did.
 
 ## Config and Injector
 
@@ -54,12 +54,12 @@ Every injector has a paired config:
 
 - **Config** validates its own fields (probabilities sum to 1, indices
   are non-negative, strategy is a valid string).
-- **Injector** validates compatibility with the `Ratings` at generate
-  time (rater indices in bounds, at least one rater left after
+- **Injector** checks compatibility with the `Ratings` when the injector
+  is built (rater indices in bounds, at least one rater left after
   `exclude_raters`, one prevalence per category).
 
 Configs are frozen dataclasses. Injectors are stateless beyond their
-`ratings`, `config` and position in a pipeline -- call `inject()` and get a
+`ratings`, `config` and position in a pipeline. Call `inject()` and get a
 new `Ratings` back.
 
 ## Chaining
@@ -82,3 +82,20 @@ is refused, so every run can be reproduced.
 A later step draws from every rater present when it runs, including
 those injected by earlier steps. A pooled or bootstrap step after a
 distribution step learns partly from the distribution step's raters.
+
+## Registry
+
+`registry.py` maps each YAML `type` (`distribution`, `within_subject`,
+`pooled`, `rater_bootstrap`, `extremal`) to its config class and
+injector class. `hydrate_injection_step` turns a YAML step into a
+config (used by `AnalyzerConfig`); `get_injector_class` finds the
+injector that runs a config (used by `Analyzer` and
+`PermutationAnalysis`).
+
+## Dependencies
+
+- `data_objects`: `Ratings` (every injector)
+- `semantics`: `RatingsSemantics` (rater_injector)
+- `contracts`: `EMPTY`, `INDEX_DTYPE` (the injectors)
+- `configs/`: the paired config classes
+- Outside the package: numpy
