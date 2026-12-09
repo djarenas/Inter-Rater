@@ -10,21 +10,21 @@ _ERROR_PREFIX = "[InsufficientDataPolicy] Error"
 
 class InsufficientDataPolicy:
     """
-    I say how much data is too little, and what to do about it.
+    I hold the decisions on how much data is too little, and what to do about it.
 
     There is extra detail to handle the fact that dropping is not symmetric.
-    Removing a rater can push a subject below its
-    threshold, and removing a subject can push a rater below its own, so one
-    sweep is not enough. Sweeps repeat until one drops nothing. What is left is
-    the largest data meeting both minimums, and it is the same whichever axis
-    is swept first, so the order is not a choice. The cascade can run a dataset
-    down to very little -- the report shows each pass so that is visible as a
-    sequence rather than a single surprising total.
+    Removing a rater can push a subject below its threshold, and removing a
+    subject can push a rater below its own; therefore, one sweep is not
+    enough. Sweeps repeat until one drops nothing.
+
+    What is left is the largest data meeting both minimums, and it is the
+    same whichever axis is swept first, so the order is not a choice. Since
+    the cascade may remove many raters and/or subjects, the cleaning report
+    shows each pass, so the removal reads as a sequence rather than a single
+    surprising total.
 
     My minimums may be raised but never lowered: the floors in ``contracts``
-    are what makes a row or column able to participate at all, and below them a
-    subject has nobody to disagree with. Raising a minimum is a rating task saying it
-    wants more evidence than the arithmetic strictly needs.
+    are what makes a row or column able to participate at all.
 
     Attributes
     ----------
@@ -77,13 +77,17 @@ class InsufficientDataPolicy:
                     f"{_ERROR_PREFIX}: {field} is {value}, below the floor of {floor}. "
                     f"That floor is what makes a rater or subject able to take "
                     f"part in any comparison at all; it can be raised as a "
-                    f"deliberate choice, never lowered."
+                    f"deliberate choice but not lowered."
                 )
 
     # Class methods ----------------------------------------------------------  #
 
     @classmethod
     def build_from_dict(cls, spec: dict) -> InsufficientDataPolicy:
+        """
+        Build from the ``insufficient_data_drops`` block of a cleaner config;
+        unknown keys are refused.
+        """
         # method is passed on so it gets the removed-in-2.1.0 error.
         refuse_unknown_keys(
             {key: value for key, value in spec.items() if key != "method"},

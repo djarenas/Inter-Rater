@@ -1,4 +1,4 @@
-"""The only way in: a messy frame becomes a validated Ratings, with a receipt."""
+"""The preferred way in: a messy frame becomes a validated Ratings, with a receipt."""
 
 from __future__ import annotations
 
@@ -24,17 +24,19 @@ _ERROR_PREFIX = "[RatingsCleaner] Error"
 
 class RatingsCleaner:
     """
-    I turn a messy pandas dataframe into a Ratings, and hand you a receipt for what I did. The 
+    I turn a messy pandas dataframe into a Ratings, and hand you a receipt for what I did. The
     receipt is the CleaningReport.
 
-    I am the preferred entrance into Ratings. The ``Ratings`` constructor is a 
-    strict version that would not produce a report nor allow you to supply 
+    I am the preferred entrance into Ratings. The ``Ratings`` constructor is a
+    strict version that would not produce a report nor allow you to supply
     detailed choices.
 
     I check the config against the semantics before touching a single row. A
     repair pointing at a category that does not exist, or a missing marker that
-    is also a valid response, is a contradiction between two documents and you
-    should hear about it before you hear about row 400.
+    is also a valid response, is a contradiction between two documents. I am
+    designed so that these errors are raised when I am built, before any row
+    is read, instead of as a surprise in downstream code (e.g. row 400 of a
+    script).
 
     The data is first cleaned in string space. Normalising, matching and
     repairing all happen on text. Once every cell is either a valid category
@@ -42,9 +44,7 @@ class RatingsCleaner:
     holds data that can be easily and efficiently used by estimators.
 
     All repair is accounted for. Everything I change is counted, attributed to the
-    rule that caused it, and broken down per rater -- because four hundred
-    absent cells spread evenly is by design and four hundred in one column
-    is somebody who stopped halfway, and only the breakdown tells them apart.
+    rule that caused it, and broken down per rater.
 
     Parameters
     ----------
@@ -55,6 +55,14 @@ class RatingsCleaner:
         Who the raters are and what they could say.
     config:
         Every decision I am allowed to make. Defaults are strict.
+
+    Attributes
+    ----------
+    ratings:
+        The cleaned, validated Ratings.
+    report:
+        The CleaningReport: what was matched, repaired, dropped, and which
+        categories went unused.
     """
 
     # Attributes -------------------------------------------------------------  #
@@ -100,7 +108,7 @@ class RatingsCleaner:
         frame I cannot work around; everything about whether the *contents*
         make sense happens later, once there is something to look at.
 
-        Two cases are worth naming rather than leaving to a generic message.
+        Two wrong inputs get their own message rather than a generic one.
 
         Reading the file is the caller's job, so a path arrives here more often
         than any other wrong type. It gets told what to do about it.
@@ -117,8 +125,8 @@ class RatingsCleaner:
             raise TypeError(
                 f"{_ERROR_PREFIX}: frame must be a pandas DataFrame, got the "
                 f"path {str(frame)!r}. Reading the file should occur before this, so that "
-                f"how it was read -- which separator, whether it had a header, "
-                f"what counted as a null -- stays a decision you can see. Try "
+                f"how it was read (e.g. which separator, whether it had a header, "
+                f"what counted as a null) stays as a decision you can see. Try "
                 f"pandas.read_csv first."
             )
 
@@ -157,8 +165,8 @@ class RatingsCleaner:
         Run the whole pipeline. Returns the Ratings and the account of it.
 
         The report is returned beside the Ratings, never attached to it: a
-        Ratings describes its contents, not its history, and two datasets
-        holding the same values are the same data however they were made.
+        Ratings describes its contents, not its history. The reason: two Ratings
+        objects holding the same values are equal, however they were made.
         """
         self._check_config_against_semantics()
 
@@ -193,8 +201,8 @@ class RatingsCleaner:
 
     def _check_config_against_semantics(self) -> None:
         """
-        Checks that the choices in the cleaner configuration are 
-        consistent with the semantics of the Ratings. For example, 
+        Checks that the choices in the cleaner configuration are
+        consistent with the semantics of the Ratings. For example,
         value_map may be inconsistent in trying to map strings to a
         category that does not exist in semantics.
         """
@@ -301,7 +309,7 @@ class RatingsCleaner:
                     f"{_ERROR_PREFIX}: the frame's rater columns are {columns} but the "
                     f"semantics declare {expected}. Columns must match by name "
                     f"and in order. A column nobody declared is a mistake to "
-                    f"look into, not a rater to invent -- set "
+                    f"look into. Set "
                     f"use_column_names=False to take names by position instead."
                 )
         elif len(columns) != len(expected):
@@ -329,7 +337,7 @@ class RatingsCleaner:
 
     def _encode(self, columns: list) -> tuple[np.ndarray, MatchingReport]:
         """
-        Cross the boundary: every cell becomes a category position or EMPTY.
+        Every cell becomes a category position or EMPTY.
 
         One lookup does all the matching -- categories, missing markers and
         repairs alike -- so a string cannot match one rule under normalisation
@@ -433,9 +441,9 @@ class RatingsCleaner:
 
         Sweeps repeat until one drops nothing, since dropping is not
         symmetric and one sweep can leave data below the minimums. Counts are
-        taken before the drop so the report can
-        say how much each casualty held when it went: the count it was judged
-        on, in the pass that removed it, not its count before any dropping.
+        taken before the drop, so the report can say what each removed rater
+        and subject held in the pass that removed it, not its count before any
+        dropping.
 
         Subject ids are generated here if the frame had none, because a row
         must be nameable before it can be reported as dropped.
@@ -504,11 +512,10 @@ class RatingsCleaner:
         if unused and policy == "error":
             raise ValueError(
                 f"{_ERROR_PREFIX}: {len(unused)} declared categor(ies) were never chosen "
-                f"by anybody: {list(unused)}. That is a fact about the cohort "
-                f"as often as it is a mistake, but it is also the shape a "
-                f"mistake takes. Set unused_categories='keep' to accept it, or "
-                f"remove them from your semantics file if they should not be "
-                f"in the scheme."
+                f"by anybody: {list(unused)}. This can be real (nobody in this "
+                f"sample chose them) or a sign the semantics file is wrong. Set "
+                f"unused_categories='keep' to accept it, or remove them from "
+                f"your semantics file."
             )
 
         report = CategoryReport(
@@ -525,24 +532,14 @@ class RatingsCleaner:
         self, raters: list[str], categories: Categories, n_subjects: int,
     ) -> RatingsSemantics:
         """
-        The declaration the surviving data actually describes.
+        The declaration of what the surviving data describes.
 
-        A rater who fell below a threshold is gone, and a Ratings must carry a
-        declaration matching what it holds -- so when anything was dropped this
-        is not the object handed in. That is not me overruling the user: it is
-        the consequence of a threshold they set. But it does mean
-        ``ratings.semantics`` differs from theirs, and the report says so in
-        the one place they will read.
+        When a rater was dropped, the semantics handed in no longer describes
+        the data, so a new RatingsSemantics is built for the Ratings. When
+        nothing changed, the one handed in is returned.
 
         ``n_subjects`` is deliberately dropped. It was an expectation about
-        the frame handed in, already checked before any row was touched, and
-        carrying it forward would make it an assertion about what survived --
-        which it never was. So the declaration handed in is reused only when
-        it still describes what survived: same raters, same categories, and,
-        if it states ``n_subjects``, every subject.
-
-        Built once, here, so there is a single answer to what the effective
-        rating task is.
+        the frame handed in, already checked before any row was touched.
         """
         declared = self._declared_semantics
         if (

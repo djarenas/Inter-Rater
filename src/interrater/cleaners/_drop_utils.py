@@ -1,14 +1,12 @@
 """
 Dropping rows and columns that hold too little data.
 
-Free functions over the code array. Nothing here raises or knows what a config
-is: the caller supplies two thresholds and an order, and gets back boolean
-masks saying what survived.
+Free functions over the array of category codes.
 
 Dropping is not symmetric. Removing a rater lowers the rating count of every
 subject that rater covered, and removing a subject lowers the count of every
 rater who saw it. So one sweep can leave data below the minimums, and repeating
-it can keep finding new casualties. Repeated until a sweep drops nothing, it
+it can keep finding more to remove. Repeated until a sweep drops nothing, it
 ends at the largest data meeting both minimums: if two sets of rows and columns
 each meet them, so does their union, so that largest set is unique and no sweep
 ever removes part of it. The order of the axes changes the path, not the end.
@@ -40,9 +38,7 @@ def sweep_once(
     to where they end.
 
     The counts are the ones each subject and rater was judged on, so for the
-    second axis they already reflect what the first removed. A report that
-    says how much a casualty held when it went has to use these, not counts
-    taken from the array before the sweep.
+    second axis they already reflect what the first removed.
     """
     _, per_rater = rating_counts(codes)
     rater_keep   = per_rater >= min_rater
@@ -58,9 +54,8 @@ def sweep_until_settled(
 ) -> tuple[np.ndarray, np.ndarray, list[tuple[int, int]], np.ndarray, np.ndarray]:
     """
     Sweep until a pass drops nothing.
-
     Returns cumulative masks over the original array, the per-pass counts,
-    and what each casualty held in the pass that removed it (subjects, then
+    and what each removed subject and rater held in the pass that removed it (subjects, then
     raters; -1 for those kept). Every pass but the last removes at least one
     row or column, so it ends within n_subjects + n_raters + 1 passes. A
     cascade can still run a long way, which is why the caller is told how many

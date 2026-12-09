@@ -11,7 +11,7 @@ from .frame_layout import FrameLayout
 from .insufficient_data_policy import InsufficientDataPolicy
 
 _ERROR_PREFIX = "[CleanerConfig] Error"
-_DEFAULT_MISSING_VALUES: tuple[str, ...] = ("",) # The only spelling of nothing safe to assume.
+_DEFAULT_MISSING_VALUES: tuple[str, ...] = ("",) # Empty string is safest to assume.
 _UNKNOWN_POLICIES = ("error", "empty")
 _UNUSED_POLICIES  = ("error", "keep")
 _DEFAULT_RARE_THRESHOLD = 10
@@ -23,15 +23,17 @@ class CleanerConfig:
 
     I can serve as part of the methods section of a paper in machine-readable form. Which strings
     meant nothing, which were repaired and into what, what happened to a
-    response nobody declared, how thin the data was allowed to get -- all of it
-    stated in one file that is versioned with the analysis rather than
-    reconstructed from memory later.
+    response nobody declared, how thin the data was allowed to get, etc... All of these
+    choices can be stated in one file that is versioned with the analysis, instead of
+    later reconstructed from memory or multiple script versions.
 
-    My constructor serves to validate that a YAML (or dictionary) has the required 
-    information to build a configuration object for the cleaner. 
+    My constructors serve to validate that there is sufficient
+    information to build a configuration object for the cleaner. My alternate
+    constructor (the class method ``build_from_yaml()``) can take the YAML file
+    and perform the checks.
 
     Since as a configuration object I know nothing about the data, it is left for the cleaner
-    to check me against semantics to see if some choices are sensible. For example, whether ``value_map`` 
+    to check me against semantics to see if some choices are sensible. For example, whether ``value_map``
     sends a string to a category that actually exists is a question about a rating task.
 
     Attributes
@@ -276,6 +278,10 @@ class CleanerConfig:
 
     @classmethod
     def build_from_dict(cls, spec: dict) -> CleanerConfig:
+        """
+        Build from a plain mapping, as parsed from YAML. ``frame_layout`` and
+        ``insufficient_data_drops`` are nested blocks; unknown keys are refused.
+        """
         spec   = dict(spec)
         layout = spec.pop("frame_layout", None)
         drops  = spec.pop("insufficient_data_drops", None)
@@ -308,18 +314,20 @@ class CleanerConfig:
     @classmethod
     def build_from_yaml(cls, path: str | Path) -> CleanerConfig:
         """
-        Build from a YAML file:
+        Build from a YAML file, for example:
 
         .. code-block:: yaml
-        EXAMPLE:
+
             frame_layout:
               use_column_names: true
               subject_id_col: abstract_id
             case_sensitive: false
             missing_values: ["", "NA", "NOT SHOWN"]
             value_map:
-              inc: include, 1
-              exc: exclude, -1
+              inc: include
+              "1": include
+              exc: exclude
+              "-1": exclude
             unknown_policy: error
             unused_categories: error
             insufficient_data_drops:

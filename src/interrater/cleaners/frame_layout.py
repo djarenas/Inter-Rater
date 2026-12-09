@@ -11,14 +11,15 @@ class FrameLayout:
     """
     I describe the file, not the rating task.
 
-    Everything else a cleaner is configured with -- which strings mean nothing,
-    what to do with an undeclared response, how thin the data may get -- is a
-    decision about the research and travels unchanged to a second export. I am
-    the part that does not: which column holds the subject ids, whether the
+    Everything else a cleaner is configured with (which strings mean nothing,
+    what to do with an undeclared response, how thin the data may get) is a
+    decision about the research and travels unchanged to another export of the
+    same rating task. I am the part that does not travel and is dependent on the
+    specific dataframe format: which column holds the subject ids, whether the
     header row can be trusted. A different spreadsheet of the same rating task needs
     a different me.
 
-    I take a frame, never a path. Reading the file is the caller's job, and by
+    The cleaner takes a frame, never a path. Reading the file is the caller's job, and by
     the time a frame reaches a cleaner the question of whether the file had a
     header has already been answered -- pandas assigns integer labels when it
     did not, so nothing downstream could tell the difference anyway. What I
@@ -29,7 +30,7 @@ class FrameLayout:
     use_column_names:
         True means the frame's column labels must equal the declared raters, in
         order, and anything else is an error. A column nobody declared is a
-        mistake to look into, not a rater to invent. False ignores the labels
+        mistake and should not become an invented rater. False ignores the labels
         entirely and takes rater names from the semantics by position.
     subject_id_col:
         Which column holds subject ids, or None to generate them positionally.
@@ -38,7 +39,7 @@ class FrameLayout:
         *rater* labels have to match the declared raters; this one names a
         single column to lift out. A frame always has column labels, so a
         subject id column is findable either way -- and a file whose rater
-        columns are called R1..R4 while the raters are ann and bob is exactly
+        columns are called R1, R2 while the raters are ann and bob is exactly
         the case where you want the labels ignored and the id column kept.
 
         The only requirement is that the column exists, which the cleaner
@@ -81,6 +82,7 @@ class FrameLayout:
 
     @classmethod
     def build_from_dict(cls, spec: dict) -> FrameLayout:
+        """Build from the ``frame_layout`` block of a cleaner config; unknown keys are refused."""
         refuse_unknown_keys(spec, {"use_column_names", "subject_id_col"}, cls.__name__)
         return cls(**spec)
 
