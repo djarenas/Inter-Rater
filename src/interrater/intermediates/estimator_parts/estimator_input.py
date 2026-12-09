@@ -1,4 +1,4 @@
-"""Standardized object to feed to estimators and resamplers"""
+"""Standardized object to feed to estimators and resamplers."""
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
@@ -21,14 +21,13 @@ class EstimatorInput:
     data instead of carried alongside, a bootstrap draw that happens to miss a
     rare category would be computed against a smaller K than the rating task
     had, and AC1 and Brennan-Prediger, whose chance terms count categories,
-    would move from bootstrap-draw to draw for no reason but which categories
+    would move from draw to draw for no reason but which categories
     the draw happened to contain.
 
     I check almost nothing. Shape, dtype, that the weights match K. All are
     O(1) cost. I never look at my contents: ``Ratings`` checked every value
     against the categories once, at the boundary, and a draw taken from a
-    validated array is valid by construction. Every check reads only my shape
-    and dtype, so I cost the same whatever the data size.
+    validated array is valid by construction.
 
     I hold no names. A rater is a column index and a category is a position;
     what either is called matters only when a result is rendered, which is the
@@ -36,25 +35,37 @@ class EstimatorInput:
 
     Attributes
     ----------
-    category_index:
+    category_index : ndarray
         A numpy array of size n_subjects by n_raters, holding integers. Each
         entry is a position in the rating task's categories, or EMPTY.
-    n_categories:
+    n_categories : int
         K. From the semantics, never inferred from the array.
-    weights:
+    weights : Weights | None
         A ``Weights``, or None for identity.
 
         None is not a missing value. An unweighted coefficient *is* a weighted
         one with identity weights, so None says so rather than standing in for
-        something left out. It must still be passed: I have no defaults. It also keeps the fast path fast: unweighted observed
+        something left out. It must still be passed: I have no defaults. It
+        also keeps the fast path fast: unweighted observed
         agreement is one pass over the counts, while weighted agreement is a
         sum over every pair of categories, so a coefficient that knows it is
         unweighted can skip work rather than multiply by ones.
-    subject_ids:
+    subject_ids : ndarray | None
         A numpy array of length n_subjects, holding one label per row, or
         None. Nothing in the package passes them today; the field is for work
         that needs to know which rows are the same subject. None means the
         builder chose not to carry them, not that the data lacks them.
+
+    Properties
+    ----------
+    n_subjects : int
+        Number of subjects (rows).
+    n_raters : int
+        Number of raters (columns).
+    is_weighted : bool
+        Whether a coefficient reading me would apply anything but identity.
+    nij : NijMatrix
+        Me as a counts matrix, computed when asked.
 
     Examples
     --------
@@ -85,7 +96,7 @@ class EstimatorInput:
         """
         Shape, dtype, and that my parts belong together. Nothing more.
 
-        Every check here is O(1) -- reading ``.ndim``, ``.shape`` and
+        Every check here is O(1): reading ``.ndim``, ``.shape`` and
         ``.dtype``, never the array itself. That is the whole reason I am cheap
         enough to build inside a resampling loop.
         """
@@ -106,9 +117,9 @@ class EstimatorInput:
 
         if index.dtype.kind not in "iu":
             raise TypeError(
-                f"{_ERROR_PREFIX}: category_index must hold integers, got "
+                f"{_ERROR_PREFIX}: category_index must hold integers. Instead, got "
                 f"dtype {index.dtype}. Category names are resolved to "
-                f"positions by a cleaner long before anything reaches me."
+                f"positions before Ratings is built."
             )
 
         if index.shape[1] < MIN_RATERS:
@@ -154,8 +165,7 @@ class EstimatorInput:
             if len(self.subject_ids) != index.shape[0]:
                 raise ValueError(
                     f"{_ERROR_PREFIX}: given {len(self.subject_ids):,} subject "
-                    f"id(s) for {index.shape[0]:,} row(s). Ids that do not "
-                    f"line up with rows are worse than no ids at all."
+                    f"id(s) for {index.shape[0]:,} row(s)."
                 )
 
     # Public API -------------------------------------------------------------  #
@@ -222,7 +232,7 @@ class EstimatorInput:
         For pairs and subsets of raters: Light's kappa, the individual-marginal
         pairs, and the pairwise and subset permutation analyses. Note that what
         comes back may no longer be balanced, and on sparse data may hold
-        subjects with too few ratings to contribute to anything -- I do not
+        subjects with too few ratings to contribute to anything. I do not
         check, because the caller is the one who knows whether that matters
         and needs to report how much survived.
         """

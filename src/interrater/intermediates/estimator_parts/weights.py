@@ -1,4 +1,4 @@
-"""Weights for ordinal data: how much each disagreement costs."""
+"""Weights: how much credit each disagreement earns."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-_WEIGHTS_ERROR = "[Weights] Error"
+_ERROR_PREFIX = "[Weights] Error"
 
 _KINDS = ("identity", "linear", "quadratic", "custom")
 
@@ -19,11 +19,6 @@ def check_weights(
 ) -> None:
     """
     Check that a weighting is stated, matches its matrix, and is allowed.
-
-    A result records its weighting as weights_type and weight_matrix, in
-    plain types. This checks such a record against the kinds I define, so
-    PanelResult and HypothesisTestResult, which both record one, use the
-    same rule without depending on each other.
 
     Parameters
     ----------
@@ -107,11 +102,18 @@ class Weights:
 
     Attributes
     ----------
-    matrix:
+    matrix : ndarray
         A numpy array of size K by K, holding floats in [0, 1], symmetric, with
         1.0 on the diagonal.
-    kind:
+    kind : str
         How the matrix was made: identity, linear, quadratic, or custom.
+
+    Properties
+    ----------
+    n_categories : int
+        K, the number of categories.
+    is_identity : bool
+        Whether I would leave a coefficient unweighted.
 
     Examples
     --------
@@ -138,33 +140,33 @@ class Weights:
 
         if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
             raise ValueError(
-                f"{_WEIGHTS_ERROR}: matrix must be square -- one row and one "
-                f"column per category -- got shape {matrix.shape}."
+                f"{_ERROR_PREFIX}: matrix must be square, one row and one "
+                f"column per category. Instead, got shape: {matrix.shape}."
             )
 
         if matrix.shape[0] < 2:
             raise ValueError(
-                f"{_WEIGHTS_ERROR}: needs at least 2 categories, got "
+                f"{_ERROR_PREFIX}: needs at least 2 categories, got "
                 f"{matrix.shape[0]}."
             )
 
         if not np.allclose(matrix, matrix.T):
             raise ValueError(
-                f"{_WEIGHTS_ERROR}: matrix must be symmetric. How much a "
+                f"{_ERROR_PREFIX}: matrix must be symmetric. How much a "
                 f"disagreement costs cannot depend on which rater is named "
                 f"first."
             )
 
         if not np.allclose(np.diag(matrix), 1.0):
             raise ValueError(
-                f"{_WEIGHTS_ERROR}: matrix must have 1.0 on the diagonal -- a "
-                f"category agrees perfectly with itself. Got "
+                f"{_ERROR_PREFIX}: matrix must have 1.0 on the diagonal (a "
+                f"category agrees perfectly with itself). Instead, got "
                 f"{np.diag(matrix).round(3).tolist()}."
             )
 
         if matrix.min() < 0.0 or matrix.max() > 1.0:
             raise ValueError(
-                f"{_WEIGHTS_ERROR}: matrix must lie in [0, 1], where 1.0 is "
+                f"{_ERROR_PREFIX}: matrix must lie in [0, 1], where 1.0 is "
                 f"full credit and 0.0 is none. Got range "
                 f"[{matrix.min():.3f}, {matrix.max():.3f}]. If you have "
                 f"distances rather than credits, subtract them from 1 after "
@@ -173,7 +175,7 @@ class Weights:
 
         if self.kind not in _KINDS:
             raise ValueError(
-                f"{_WEIGHTS_ERROR}: kind must be one of {list(_KINDS)}, got "
+                f"{_ERROR_PREFIX}: kind must be one of {list(_KINDS)}, got "
                 f"{self.kind!r}."
             )
 
@@ -206,8 +208,10 @@ class Weights:
         Credit falls with the square of the distance between categories.
 
         Forgives adjacent disagreements much more readily than linear
-        weighting does -- on a four-point scale, neighbours keep 0.89 of their
-        credit against 0.67.
+        weighting. For example, on a four-point scale, neighbours keep 0.89
+        of their credit under quadratic weights against 0.67 under linear.
+        In the same scale, next neighbours get 0.56 in quadratic against 0.33
+        in linear.
         """
         rank     = np.arange(n_categories)
         distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64) ** 2
@@ -216,7 +220,7 @@ class Weights:
     @classmethod
     def build_from_categories(cls, categories) -> Weights | None:
         """
-        The weights a rating task declares, read from its categories.
+        Alternate constructor. Build a Weights object from a categories object.
 
         The semantics is the one place weights are declared. Unordered
         categories declare none, so I return None, the package's way of
@@ -246,6 +250,7 @@ class Weights:
 
     @property
     def n_categories(self) -> int:
+        """K, the number of categories."""
         return int(self.matrix.shape[0])
 
     @property

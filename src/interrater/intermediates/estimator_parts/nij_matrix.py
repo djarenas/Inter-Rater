@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-_NIJ_ERROR = "[NijMatrix] Error"
+_ERROR_PREFIX = "[NijMatrix] Error"
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -20,8 +20,9 @@ class NijMatrix:
 
     Coefficients take an EstimatorInput and convert it to me
     (``EstimatorInput.nij``) when they need counts: the group coefficients'
-    parts (Po, Pe, Do, De) and Conger's observed agreement read me. Cohen's
-    kappa never does; it reads the two rater columns directly.
+    parts (Po, Pe, Do, De) and Conger's observed agreement read me.
+
+    Cohen's kappa never uses me; it reads the two rater columns directly.
 
     I allow rows with fewer than two ratings. Pairs, subsets and resampling
     draws build me from part of the data, and a subject can keep only one
@@ -35,34 +36,46 @@ class NijMatrix:
         counts. Any integer type is accepted and stored as my own int64
         copy: unsigned counts would wrap on subtraction (0 - 1 is not -1),
         and a later edit to the caller's array must not reach me.
-    """
 
+    Properties
+    ----------
+    n_subjects : int
+        Number of subjects (rows).
+    n_categories : int
+        Number of categories (columns).
+    n_per_subject : ndarray
+        How many raters rated each subject: the row sums.
+    """
+    # Attribute declarations
     matrix: np.ndarray
 
+    # Constructor
     def __post_init__(self) -> None:
-        """Validate the counts matrix, then keep my own int64 copy of it."""
+        """
+        Validate the counts matrix, then keep my own int64 copy of the
+        matrix.
+        """
         m = np.asarray(self.matrix)
         if m.ndim != 2:
             raise ValueError(
-                f"{_NIJ_ERROR}: matrix must be 2-dimensional "
-                f"(subjects × categories), got shape {m.shape}."
+                f"{_ERROR_PREFIX}: matrix must be 2-dimensional "
+                f"(subjects × categories). Instead, got shape {m.shape}."
             )
 
         if m.dtype.kind not in "iu":
             raise TypeError(
-                f"{_NIJ_ERROR}: matrix must hold integers (counts), got dtype {m.dtype}."
+                f"{_ERROR_PREFIX}: matrix must hold integers (counts). Instead, got dtype {m.dtype}."
             )
 
         if (m < 0).any():
-            raise ValueError(f"{_NIJ_ERROR}: counts cannot be negative.")
+            raise ValueError(f"{_ERROR_PREFIX}: counts cannot be negative.")
 
         object.__setattr__(self, "matrix", np.array(m, dtype=np.int64, copy=True))
 
     def to_dataframe(self):
         """
         Return the counts matrix as a bare pandas DataFrame. No column names,
-        no index names -- just the raw integer counts, so the caller gets a
-        clean numeric frame without metadata.
+        no index names: just the raw integer counts.
 
         Returns
         -------
@@ -96,7 +109,7 @@ class NijMatrix:
     @classmethod
     def build_from_dataframe(cls, df) -> NijMatrix:
         """
-        Build NijMatrix from a pandas DataFrame.
+        Alternate constructor. Build NijMatrix object from a pandas DataFrame.
 
         Parameters
         ----------
@@ -123,7 +136,7 @@ class NijMatrix:
 
         if not isinstance(df, pd.DataFrame):
             raise TypeError(
-                f"{_NIJ_ERROR}: df must be a pandas DataFrame, "
+                f"{_ERROR_PREFIX}: df must be a pandas DataFrame, "
                 f"got {type(df).__name__}."
             )
 
