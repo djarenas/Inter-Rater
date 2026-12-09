@@ -71,7 +71,7 @@ injected raters are named `injected_rater0`, `injected_rater1`, etc.
 When chaining, naming picks up where the previous injection left off,
 so names never collide.
 
-Seeds don't collide either. Each step's generator is seeded with the pair
+Seeds do not collide. Each step's generator is seeded with the pair
 `[random_state, step_position]`, the step's own seed and its place in the
 pipeline (0, 1, 2, ...), which numpy mixes into one seed. Two steps given
 the same `random_state` therefore produce different raters, and a whole

@@ -14,7 +14,7 @@ class DistributionInjectorConfig(InjectorConfig):
     """
     I configure a rater drawn from a categorical distribution.
 
-    The injected rater has no relationship to the real data -- every
+    The injected rater has no relationship to the real data; every
     rating is an independent draw from the prevalence vector. This is
     the null model: "what does agreement look like if we add someone
     who guesses at these base rates?"
@@ -22,7 +22,7 @@ class DistributionInjectorConfig(InjectorConfig):
     When prevalences is None, the injector draws uniformly across all
     categories at generate time. When provided, prevalences must be
     valid probabilities (non-negative, sum to 1.0). The injector
-    validates that len(prevalences) == n_categories.
+    constructor validates that len(prevalences) == n_categories.
 
     For binary categories, this reduces to Bernoulli draws.
 
@@ -32,14 +32,19 @@ class DistributionInjectorConfig(InjectorConfig):
         Probability of each category, in category order. None means
         uniform (equal probability for all categories, computed at
         generate time). When provided, must sum to 1.0 (within 1e-6)
-        and have length == n_categories -- the length check happens
-        at generate time in the injector.
+        and have length == n_categories; the length check happens
+        when the injector is built.
     n_new_raters : int
         Inherited from InjectorConfig.
     random_state : int, default 42
         Inherited from InjectorConfig.
     """
 
+    # Attribute declarations
+    # Inherited from parent class InjectorConfig
+    n_new_raters: int
+    random_state: int
+    # Populated at this level
     prevalences: tuple[float, ...] | None = None
 
     # Constructor ------------------------------------------------------------ #

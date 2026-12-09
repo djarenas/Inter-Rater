@@ -17,7 +17,7 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
     The injected rater is built by pooling the selected source raters'
     non-EMPTY ratings and resampling with replacement. The new rater has
     the same marginal distribution as the source subset but no
-    subject-specific information -- their habits are cloned, their
+    subject-specific information; their habits are cloned, but their
     judgments are scrambled.
 
     With a single source rater, this clones one person's biases. With
@@ -32,14 +32,18 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
     source_raters : tuple of int
         Column indices of the real raters to clone from. Their
         non-EMPTY ratings are pooled, then resampled with replacement.
-        Bounds checking happens at generate time in the injector,
-        not here.
+        Bounds checking happens at the injector's constructor, and not here.
     n_new_raters : int
         Inherited from InjectorConfig.
     random_state : int, default 42
         Inherited from InjectorConfig.
     """
 
+    # Attribute declarations
+    # Inherited from parent class InjectorConfig
+    n_new_raters: int
+    random_state: int
+    # Populated at this level
     source_raters: tuple[int, ...] = (0,)
 
     # Constructor ------------------------------------------------------------ #

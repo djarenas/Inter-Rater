@@ -15,17 +15,18 @@ class PooledInjectorConfig(InjectorConfig):
     I configure a rater who samples from the entire pool of all ratings.
 
     At every subject, each injected rater randomly selects one rating
-    from anywhere in the data -- any rater, any subject. This preserves
+    from anywhere in the data (any rater, any subject). This preserves
     the empirical global prevalences but destroys all subject-level
     structure.
 
-    With smoothing > 0, I blend the empirical pool distribution with a
-    uniform distribution over categories. At smoothing=0.0 you get the
-    pure empirical marginals; at smoothing=1.0 the rater draws uniformly
-    regardless of the data.
+    With smoothing > 0, the pooled injector blends the empirical pool
+    distribution with a uniform distribution over categories. At
+    smoothing=0.0 you get the pure empirical marginals; at smoothing=1.0
+    the rater draws uniformly regardless of the data.
 
-    With exclude_raters, I leave specific raters out of the pool before
-    sampling. Useful for leave-one-out sensitivity analysis.
+    With exclude_raters, the pooled injector leaves specific raters out
+    of the pool before sampling. Useful when a rater should not shape the
+    injected one, e.g. an outlier.
 
     "What if we added someone who uses the right categories at the right
     rates but doesn't actually look at the subjects?"
@@ -37,14 +38,19 @@ class PooledInjectorConfig(InjectorConfig):
         over categories (1.0). Default 0.0 means pure empirical.
     exclude_raters : tuple of int
         Rater indices to exclude from the pool. Empty tuple means
-        use all raters. Bounds checking happens at generate time
-        in the injector, not here.
+        use all raters. Bounds checking happens at the constructor of
+        the injector, and not here.
     n_new_raters : int
         Inherited from InjectorConfig.
     random_state : int, default 42
         Inherited from InjectorConfig.
     """
 
+    # Attribute declarations
+    # Inherited from parent class InjectorConfig
+    n_new_raters: int
+    random_state: int
+    # Populated at this level
     smoothing: float = 0.0
     exclude_raters: tuple[int, ...] = ()
 

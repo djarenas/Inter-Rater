@@ -15,18 +15,17 @@ class InjectorConfig:
     I am the base configuration for rater injection strategies.
 
     I hold parameters that every injector needs. Leaf configs inherit me
-    and add strategy-specific fields (prevalences, source rater index,
+    and add strategy-specific fields (prevalences, source raters,
     noise rate, etc.).
 
-    I am frozen -- once built, nothing changes. The injector reads me
+    I am frozen. Once built, nothing changes. The injector reads me
     but never writes me.
 
-    Every analysis includes package version in its audit trail for
-    reproducibility.
+    My summary includes the package version, for audit purposes.
 
     Attributes
     ----------
-    n_new_raters : int
+    n_new_raters : int, default 1
         How many synthetic raters to inject. Each draws independently.
     random_state : int, default 42
         Seed for reproducibility, as in every other config. None is refused,
@@ -78,9 +77,9 @@ class InjectorConfig:
         Build a config from a plain dictionary.
 
         I validate the dict, and delegate to ``cls(**data_dict)`` so
-        subclass constructors handle their own fields. Child classes
-        override me to hydrate nested sub-dicts, calling
-        ``super().build_from_dict(data_dict)`` after their hydration.
+        subclass constructors handle their own fields. Child classes with
+        tuple fields override this method to convert lists to tuples, then
+        call ``super().build_from_dict``.
 
         Parameters
         ----------
@@ -166,8 +165,9 @@ class InjectorConfig:
         """
         Return configuration as a dictionary for documentation and audit.
 
-        Child classes override me, calling ``super().summary()`` to get
-        the base dict and extending it with their own fields.
+        Child classes may override this method, calling
+        ``super().summary()`` to get the base dict and extending it with
+        their own fields.
 
         Returns
         -------

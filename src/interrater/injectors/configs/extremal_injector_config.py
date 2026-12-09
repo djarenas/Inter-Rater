@@ -14,7 +14,8 @@ _VALID_STRATEGIES = ("majority", "minority", "median", "contrarian")
 @dataclass(frozen=True, kw_only=True)
 class ExtremalInjectorConfig(InjectorConfig):
     """
-    I configure a deterministic rater who picks an extremal category.
+    I configure a rater who picks each subject's category by how often
+    it was chosen.
 
     At each subject, the injected rater looks at how the real raters
     voted and picks a category based on prevalence rank:
@@ -24,13 +25,14 @@ class ExtremalInjectorConfig(InjectorConfig):
     - ``"minority"``: the least common category that was actually
       used. Simulates a dissenter who picks the unpopular option
       someone did choose.
-    - ``"median"``: the category with middle-ranked prevalence among
-      the categories that appeared at this subject. Works for nominal
-      (unordered) data -- it ranks by count, not by category index.
+    - ``"median"``: ranks the used categories by count and picks the
+      one in the middle (the lower middle when their number is even).
+      Ranks by count, not category index, so it works for nominal
+      data. Same as the minority unless three or more categories were
+      used.
     - ``"contrarian"``: a category that no real rater used at this
-      subject. The true contrarian -- picks where nobody went. When
-      all categories were used (no unused category available), falls
-      back to minority behavior.
+      subject. When all categories were used, falls back to minority
+      behavior.
 
     Ties are broken randomly using ``random_state``.
 
@@ -48,6 +50,11 @@ class ExtremalInjectorConfig(InjectorConfig):
         Inherited from InjectorConfig. Used for tie-breaking.
     """
 
+    # Attribute declarations
+    # Inherited from parent class InjectorConfig
+    n_new_raters: int
+    random_state: int
+    # Populated at this level
     strategy: str = "majority"
 
     # Constructor ------------------------------------------------------------ #
