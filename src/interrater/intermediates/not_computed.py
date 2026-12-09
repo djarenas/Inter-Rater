@@ -10,12 +10,13 @@ _ERROR_PREFIX = "[NotComputed] Error"
 @dataclass(frozen=True, kw_only=True)
 class NotComputed:
     """
-    I stand in for a value that does not apply here, and say why.
+    I stand in for a value that does not apply to a specific situation, and say
+    why.
 
-    ``None`` cannot tell "does not apply" from "was never filled in", so a
-    field that is legitimately absent holds me instead, with a reason a
-    reader can act on -- for example, that the prevalence and bias indices
-    are defined only for two raters and two categories.
+    ``None`` cannot tell "does not apply" from "was never filled in";
+    therefore, a field that is legitimately absent holds me instead. I also
+    hold a reason a reader can act on; for example, that the prevalence and
+    bias indices are defined only for two raters and two categories.
 
     Three states, kept apart:
 
@@ -23,7 +24,7 @@ class NotComputed:
     - NaN: computed, but undefined for this data (kappa when Pe = 1);
     - NotComputed: not applicable here, with the reason.
 
-    I refuse to be used as a truth value. ``if result.kappa_max:`` would be
+    I cannot be used as a truth value. ``if result.kappa_max:`` would be
     true for me and false for a computed 0.0, which is wrong both ways; check
     ``isinstance(value, NotComputed)`` instead.
 
@@ -35,6 +36,7 @@ class NotComputed:
 
     reason: str
 
+    # Constructor
     def __post_init__(self) -> None:
         if not isinstance(self.reason, str):
             raise TypeError(
