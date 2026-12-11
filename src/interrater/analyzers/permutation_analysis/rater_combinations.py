@@ -12,13 +12,13 @@ because these run inside resampling loops.
 
 **Each subset may be computed on fewer subjects.** Within a subset, a subject
 left with fewer than two ratings in the subset drops out, and on sparse data
-how many varies by subset. In SR1 main (1,617 subjects, nearly all rated by
-two of the four reviewers), removing one rater leaves 650 to 861 subjects
-with a single rating, depending on which rater. A difference between two
-subsets can therefore reflect how much data each kept rather than how the
-raters agree. This is the purpose of ``subjects_per_subset``: it gives each
-subset's subject count, keyed like ``estimate_subsets``, so an analyzer can
-report the two side by side.
+how many varies by subset. In SR1 (``example_data/SR1_OSF2018``; 1,617
+subjects, nearly all rated by two of the four reviewers), removing one rater
+leaves 650 to 861 subjects with a single rating, depending on which rater.
+A difference between two subsets can therefore reflect how much data each
+kept rather than how the raters agree. This is the purpose of
+``subjects_per_subset``: it gives each subset's subject count, keyed like
+``estimate_subsets``, so an analyzer can report the two side by side.
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ def subjects_per_subset(
     data: EstimatorInput, size: int
 ) -> dict[tuple[int, ...], int]:
     """
-    How many subjects each subset keeps: those rated at least twice by its
+    How many subjects each subset keeps: those rated by at least two of its
     raters.
 
     Same keys as ``estimate_subsets`` at the same size, so each count lines up
@@ -202,7 +202,7 @@ def estimate_pairs(
     which the two-rater coefficients -- Cohen's kappa, Scott's pi -- are
     defined at all.
 
-    Each pair is analysed on the subjects both raters rated, which the
+    Each pair is analyzed on the subjects both raters rated, which the
     estimator handles. On sparse data that is a different set of subjects for
     every pair, which is what ``subjects_per_subset`` is for.
     """

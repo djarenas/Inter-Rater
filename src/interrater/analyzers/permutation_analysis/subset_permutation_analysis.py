@@ -10,8 +10,8 @@ Runs the three computations described in README.md, once per k:
   the same draw) or independent (sample from B's per-subset distributions,
   picked while B runs; see IndependentMeanDraws).
 
-Each k is independent -- "average agreement among pairs" and "average
-agreement among triples" are different quantities, so each gets its own
+Each k is independent. Since "average agreement among pairs" and "average
+agreement among triples" are different quantities, each gets its own
 SubsetPermutationResult with its own mean bootstrap.
 
 All three computations use the same estimator callable
@@ -35,6 +35,9 @@ from .permutation_analysis import PermutationAnalysis
 
 if TYPE_CHECKING:
     from ...data_objects.ratings import Ratings
+    from ...intermediates.data_profiles.balance_profile import BalanceProfile
+    from ...intermediates.data_profiles.rater_profile import RaterProfile
+    from ...intermediates.estimator_parts.estimator_input import EstimatorInput
     from ...intermediates.results.permutation_results.multi_k_subset_result import (
         MultiKSubsetResult,
     )
@@ -42,6 +45,7 @@ if TYPE_CHECKING:
         SubsetPermutationResult,
     )
     from ..configs.subset_permutation_config import SubsetPermutationConfig
+    from .rater_combinations import Estimator
 
 _ERROR_PREFIX = "[SubsetPermutationAnalysis] Error"
 
@@ -68,7 +72,17 @@ class SubsetPermutationAnalysis(PermutationAnalysis):
         "all" -> range(2, n_raters + 1).
     """
 
-    # Attribute declaration
+    # Attribute declarations
+
+    # Inherited from parent class PermutationAnalysis
+    ratings: Ratings
+    config: SubsetPermutationConfig
+    balance_profile: BalanceProfile
+    rater_profile: RaterProfile
+    estimator_input: EstimatorInput
+    estimator: Estimator
+
+    # Populated at this level
     ks: list[int]
 
     # Constructor -------------------------------------------------------- #
@@ -391,7 +405,7 @@ class SubsetPermutationAnalysis(PermutationAnalysis):
         k: int,
         subset_values: dict,
         independent: IndependentMeanDraws | None,
-    ) -> tuple[dict | None, dict]:
+    ) -> dict:
         """
         Computation B: per-subset bootstrap.
 
@@ -561,8 +575,6 @@ class SubsetPermutationAnalysis(PermutationAnalysis):
         -------
         BootstrapCIResult
             The mean's interval, holding its draws.
-            distribution: shape (n_resamples,)
-            ci: the interval of the mean
         """
         # The mean uses the coefficient's draw count, interval method, level
         # and seed. The per-combination draws use child streams spawned from

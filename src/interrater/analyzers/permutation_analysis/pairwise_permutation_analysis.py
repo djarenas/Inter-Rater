@@ -31,10 +31,14 @@ from .permutation_analysis import PermutationAnalysis
 
 if TYPE_CHECKING:
     from ...data_objects.ratings import Ratings
+    from ...intermediates.data_profiles.balance_profile import BalanceProfile
+    from ...intermediates.data_profiles.rater_profile import RaterProfile
+    from ...intermediates.estimator_parts.estimator_input import EstimatorInput
     from ...intermediates.results.permutation_results.pairwise_permutation_result import (
         PairwisePermutationResult,
     )
     from ..configs.pairwise_permutation_config import PairwisePermutationConfig
+    from .rater_combinations import Estimator
 
 _ERROR_PREFIX = "[PairwisePermutationAnalysis] Error"
 
@@ -52,6 +56,16 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
     A and B run always (the analyzer config requires n_resamples >= 1).
     C runs if ``bootstrap_mean_config`` is not None.
     """
+
+    # Attribute declarations
+
+    # Inherited from parent class PermutationAnalysis
+    ratings: Ratings
+    config: PairwisePermutationConfig
+    balance_profile: BalanceProfile
+    rater_profile: RaterProfile
+    estimator_input: EstimatorInput
+    estimator: Estimator
 
     # Constructor -------------------------------------------------------- #
 
@@ -215,7 +229,7 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         self,
         pairwise_values: dict,
         independent: IndependentMeanDraws | None,
-    ) -> tuple[dict | None, dict]:
+    ) -> dict:
         """
         Computation B: per-pair bootstrap.
 
@@ -228,8 +242,10 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         pair from ``config_of_coefficient.random_state``, so each pair
         gets a reproducible but independent RNG stream.
 
-        Pairs with fewer than 2 shared subjects cannot be bootstrapped
-        and receive NaN distributions and CIs.
+        Pairs with fewer than 2 shared subjects have nothing to resample.
+        They receive a NaN distribution and an interval whose
+        ``method_used`` is None: no method ran, which is a different
+        statement from an interval that could not be computed.
 
         Each pair's draws are used for its interval and, for the
         independent mean, picked from; then they are kept only if
@@ -373,8 +389,6 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         -------
         BootstrapCIResult
             The mean's interval, holding its draws.
-            distribution: shape (n_resamples,)
-            ci: the interval of the mean
         """
         # The mean uses the coefficient's draw count, interval method, level
         # and seed. The per-combination draws use child streams spawned from

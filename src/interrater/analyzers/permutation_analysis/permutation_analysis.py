@@ -89,12 +89,12 @@ class PermutationAnalysis:
       subset enumeration
     - Building the BalanceProfile and EstimatorInput (with resolved weights)
     - Resolution of the estimator callable (EstimatorInput -> float),
-      used by all three computations (A observed, B per-pair bootstrap,
+      used by all three computations (A observed, B per-unit bootstrap,
       C mean bootstrap)
     - CI computation helpers shared by children
 
-    I do NOT have a run() method -- child classes define their own,
-    returning the result type they produce (PairwisePermutationResult,
+    I do NOT have a run() method. Child classes must define their own run(),
+    returning the specific result type (PairwisePermutationResult,
     SubsetPermutationResult).
 
     Attributes
@@ -119,7 +119,8 @@ class PermutationAnalysis:
         analyzers.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
 
     ratings: Ratings
     config: PermutationConfig
@@ -324,7 +325,7 @@ class PermutationAnalysis:
 
         The analyzer is built on the unit's usable subjects (rated by at least
         two of its raters; for a pair, both) with injection off, since the
-        panel's injection already ran. It is handed this analysis's point,
+        panel's injection already ran. It is handed this analysis's point and
         interval through its ``_result``, so each unit gets the same
         result type ``estimate()`` returns. The point is checked against the
         analyzer's own; the interval and draws are this analysis's.
@@ -564,7 +565,8 @@ class PermutationAnalysis:
         jackknife_fn : Callable[[], np.ndarray] | None
             Produces leave-one-out estimates when called. A callable rather
             than an array because only BCa needs them, and here they are
-            expensive -- per pair, one coefficient evaluation per subject.
+            expensive -- per pair or subset, one coefficient evaluation per
+            subject.
 
             The jackknife must leave out the subjects that were resampled:
             a pair's shared subjects for a per-pair interval (see README.md,
