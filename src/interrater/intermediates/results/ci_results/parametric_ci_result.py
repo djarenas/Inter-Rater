@@ -68,7 +68,9 @@ class ParametricCIResult(CIResult):
     # The method I can report
     _METHODS: ClassVar[frozenset[str]] = frozenset({"parametric_null"})
 
-    # Inherited from and populated at CIResult parent class
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
     lower: float
     upper: float
     alpha: float
@@ -106,7 +108,7 @@ class ParametricCIResult(CIResult):
         if self.variance_source == "null":
             warnings.warn(
                 f"{_WARNING_PREFIX}: this interval is centred on your "
-                f"estimate but scaled as though that estimate were zero -- "
+                f"estimate but scaled as though that estimate were zero; "
                 f"its width comes from the variance under H0: coefficient "
                 f"= 0. Treat it as a reproduction of "
                 f"the published formula, not as this estimate's uncertainty.",
@@ -124,7 +126,7 @@ class ParametricCIResult(CIResult):
         documentation, because the number is what gets copied into a table:
 
             [0.401, 0.639] (95% CI, method: parametric null, null variance
-                            of Fleiss, Nee & Landis (1979), Eq. 12 -- width
+                            of Fleiss, Nee & Landis (1979), Eq. 12; width
                             assumes coefficient = 0, reproduction only)
 
         I stay on one line. Whoever holds me prints me inside their own
@@ -137,7 +139,7 @@ class ParametricCIResult(CIResult):
             if self.is_defined else "[undefined]"
         )
         caveat = (
-            f"null variance of {self.variance_reference} -- width assumes "
+            f"null variance of {self.variance_reference}; width assumes "
             f"coefficient = 0, reproduction only"
             if self.variance_source == "null"
             else f"{self.variance_source} variance of {self.variance_reference}"

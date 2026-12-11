@@ -1,10 +1,10 @@
 # CI Results
 
-CI intervals with the information that helps them be more interpretable.
+Confidence intervals, with the information needed for interpretation.
 
-Every class here descends from `CIResult`, which
-holds the two bounds and the level they were taken at. The subclasses differ
-in what can go wrong on the way to them.
+Every class here descends from `CIResult`, which holds the two bounds and
+the level they were taken at. The subclasses differ in what can go wrong on
+the way to them.
 
 ```
 CIResult (ABC)                      lower, upper, alpha, methods
@@ -20,17 +20,18 @@ CIResult (ABC)                      lower, upper, alpha, methods
 | `CIResult`           | lower, upper, alpha, method_intended, method_used; properties `is_defined`, `degraded`, `confidence_level`; method `as_tuple()` | What every interval has, whatever produced it.                            |
 | `BootstrapCIResult`  | n_resamples, n_failed, draws; properties `n_usable`, `recommended_resamples`, `below_recommended_resamples`; methods `compute_draw_moments()`, `notes()` | A resampled interval, with its draws, what failed, and how many draws it ran on. Checks the draws against its counts. |
 | `PercentileBootstrapCIResult` | method `compute_bounds()` | Percentile ran (asked for, or BCa fell back). Checks its bounds are the quantiles of its draws. |
-| `BCABootstrapCIResult` | point_estimate, jackknife_estimates, acceleration, bias_correction; methods `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point and draws. |
-| `EmptyBootstrapCIResult` | -- | Every draw failed, so no method ran and there are no bounds. |
+| `BCABootstrapCIResult` | point_estimate, jackknife_estimates, acceleration, bias_correction; methods `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point estimate and draws. |
+| `EmptyBootstrapCIResult` | | Every draw failed, so no method ran and there are no bounds. |
 | `ParametricCIResult` | variance_source, variance_reference                                           | A closed-form interval. Nothing to fall back to.                          |
 
 ## Not panel results
 
 `CIResult` does not descend from `PanelResult`. An interval holds no
 coefficient name; a `PointEstimateResult` holds the interval. Only a BCa
-interval holds a point, the one its z0 was measured against. No interval
-checks that the point lies inside it: a strongly bias-corrected BCa interval
-can sit entirely to one side of the estimate, correctly. `PointEstimateResult` reports that case as
+interval holds a point estimate, the one its z0 was measured against. No
+interval checks that the point estimate lies inside it: a strongly
+bias-corrected BCa interval can sit entirely to one side of the estimate,
+correctly. `PointEstimateResult` reports that case as
 `point_outside_interval`.
 
 ## How an interval prints
@@ -44,7 +45,7 @@ including anything that qualifies its bounds. Real output examples:
 [0.481, 0.565] (95% CI, method: bca, n=1200, 12 failed)
 [0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
 [undefined] (95% CI, method: none [bca requested], n=200, all 200 failed)
-[0.401, 0.639] (95% CI, method: parametric null, null variance of Fleiss, Nee & Landis (1979), Eq. 12 -- width assumes coefficient = 0, reproduction only)
+[0.401, 0.639] (95% CI, method: parametric null, null variance of Fleiss, Nee & Landis (1979), Eq. 12; width assumes coefficient = 0, reproduction only)
 ```
 
 Each stays on one line, because the holder prints it inside its own line.
@@ -96,10 +97,10 @@ warns earlier, about the setting itself. The warning is raised after the
 bounds are validated, so an interval that cannot exist raises instead of
 being explained.
 
-`BootstrapCIResult` and the analyzers do not use warnings for few draws. This is to prevent
-warning burnout. For example, a pairwise run builds one per pair, and fifteen
-identical warnings teach people to switch warnings off. A note about too few
-draws is instead in the result object printed line and `summary()`.
+`BootstrapCIResult` and the analyzers do not warn about too few draws, to
+prevent warning burnout: a pairwise run builds one interval per pair, and
+fifteen identical warnings teach people to switch warnings off. Instead, a
+note about too few draws goes in the printed line and in `summary()`.
 
 ## Checked against known answers
 
@@ -132,9 +133,12 @@ reach into this package.
 
 ## Dependencies
 
-- `numpy` throughout; `scipy.stats.norm` in `bca_bootstrap_ci_result.py`.
-  The formulas live in the interval classes, and `analyzers/ci_methods.py`
-  calls them.
+- `not_computed` (NotComputed)
+- `numpy`
+- `scipy.stats.norm`, imported inside the BCa methods
+
+The formulas live in the interval classes, and `analyzers/ci_methods.py`
+calls them.
 
 ## References
 

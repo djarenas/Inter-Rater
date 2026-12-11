@@ -49,14 +49,16 @@ class BCABootstrapCIResult(BootstrapCIResult):
     CIResult; n_resamples, n_failed and draws from BootstrapCIResult.)
     """
 
-    # Inherited from and populated at CIResult parent class
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
     lower: float
     upper: float
     alpha: float
     method_intended: str
     method_used: str | None
 
-    # Inherited from and populated at BootstrapCIResult parent class
+    # Inherited from parent class BootstrapCIResult
     n_resamples: int
     n_failed: int
     draws: np.ndarray | NotComputed = field(compare=False, repr=False)
@@ -90,8 +92,8 @@ class BCABootstrapCIResult(BootstrapCIResult):
                 "interval is an EmptyBootstrapCIResult"
             )
 
-        # point, acceleration and bias_correction must be numbers; the two
-        # corrections must also be finite, or BCa could not have run
+        # point_estimate, acceleration and bias_correction must be numbers;
+        # the two corrections must also be finite, or BCa could not have run
         for name, value in (
             ("point_estimate", self.point_estimate),
             ("acceleration", self.acceleration),
@@ -137,7 +139,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
         if not np.isclose(self.bias_correction, bias_correction, rtol=0, atol=_TOL):
             raise ValueError(
                 f"bias_correction {self.bias_correction} is not the one my "
-                f"draws and point give, {bias_correction}"
+                f"draws and point estimate give, {bias_correction}"
             )
         bounds = self.compute_bounds(
             self.draws, self.alpha, self.bias_correction, self.acceleration
@@ -173,8 +175,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
         ----------
         jackknife_estimates : np.ndarray
             Leave-one-subject-out values of the coefficient, one per subject.
-            Non-finite entries are dropped -- a leave-one-out dataset can be
-            degenerate for the same reason a resample can.
+            Non-finite entries are dropped.
 
         Returns
         -------
@@ -216,9 +217,8 @@ class BCABootstrapCIResult(BootstrapCIResult):
         """
         Compute the bias correction z0 over the usable draws.
 
-        Taking it over every draw would count each failed draw as lying above
-        the point estimate, since ``np.nan <= point`` is False -- a bias
-        rather than an error, and so one nothing downstream would catch.
+        Only usable draws since ``np.nan <= point`` is False; the
+        bias would be missed downstream.
 
         Draws equal to the point estimate count as half below and half above.
         Counting them all as below (``<=``) shifts the interval up, counting

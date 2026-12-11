@@ -19,16 +19,15 @@ class CIResult(ABC):
     I hold what every confidence interval has and is useful for
     interpretation: (1) two bounds, (2) the confidence level they were taken
     at, (3) the method asked for and the method that ran. How that method
-    works (resampling, a variance formula, etc...) belongs to my subclasses;
+    works (resampling, a variance formula, etc.) belongs to my subclasses;
     they also extend by giving an account of what could go wrong on the way.
 
     **I may have no bounds.** When something tried to compute bounds but
-    could not run, both bounds are populated as NaN. My property
-    `is_defined` would return False. This package treats undefined bounds as
-    an outcome, worth documenting in a result object, instead of just an
-    error thrown or ignored. This is due to the possibility that the point
-    estimate an interval accompanies is well defined even when the interval
-    is not.
+    could not run, both bounds are NaN and ``is_defined`` is False. This
+    package treats undefined bounds as an outcome, worth documenting in a
+    result object, instead of just an error thrown or ignored. This is due
+    to the possibility that the point estimate an interval accompanies is
+    well defined even when the interval is not.
 
     I do not check my bounds against the point estimate. A
     strongly bias-corrected interval can sit entirely to one side of it,
@@ -50,10 +49,22 @@ class CIResult(ABC):
         The method that actually produced my bounds, or None when no method
         could be applied, so there are no bounds. Otherwise equal to
         method_intended, unless a method fell back to another.
+
+    Properties
+    ----------
+    is_defined : bool
+        Whether there is an interval at all.
+    degraded : bool
+        Whether a different method ran than the one asked for. False when
+        nothing ran at all.
+    confidence_level : float
+        1 - alpha, for display. 0.05 reads as 0.95.
     """
 
     # The methods my class can report. Each subclass names its own.
     _METHODS: ClassVar[frozenset[str]] = frozenset()
+
+    # Attribute declarations
 
     # Populated at this level
     lower: float

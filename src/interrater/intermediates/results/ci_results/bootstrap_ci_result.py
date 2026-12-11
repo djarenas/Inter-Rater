@@ -42,26 +42,25 @@ class BootstrapCIResult(CIResult):
     number of resamples that failed in the bootstrap (e.g. a resample fails
     when its coefficient is undefined). Those draws arrive as NaN and are
     excluded from my bounds. How much that matters depends on whether failing
-    correlates with the coefficient's value, which no count can tell you;
-    therefore, I report the count and leave the judgement to whoever holds
-    me.
+    correlates with the coefficient's value; I report the count and
+    leave the judgement to the user.
 
     I record both the method that was asked for and the method that ran. They
-    differ when BCa could not apply its own correction and fell back. That is
-    a real fallback, not a relabelling: when I say ``percentile`` the bias
-    correction was discarded too, and my bounds are plain quantiles.
+    differ when BCa could not apply its own correction and an analyzer
+    had to fall back to percentile method.
 
-    I hold the draws themselves -- the point estimate computed on each
-    resample of the bootstrap -- and check them against my counts: one draw
+    I hold the draws themselves (the point estimate computed on each
+    resample of the bootstrap) and check them against my counts: one draw
     per resample, and as many non-finite draws as I counted failed.
-    Percentile and BCa recompute their bounds from the draws when the draws
-    were kept; Empty checks that every draw failed.
+    Percentile and BCa child classes recompute their bounds from the draws
+    when the draws were kept; Empty child class checks that every draw
+    failed.
 
     My printed form, summary() and my below_recommended_resamples property
     say when my bounds rest on fewer usable draws than my method is normally
-    given -- 1000 for BCa, 250 for percentile, from Efron & Tibshirani (1986)
-    section 9. I compare against the usable count rather than the requested
-    one (e.g. 1000 draws with 900 failures leaves 100).
+    given. The recommended numbers are 1000 for BCa, 250 for percentile,
+    suggested by Efron & Tibshirani (1986) section 9. I compare against the
+    usable count (e.g. 1000 draws with 950 failures leaves 50).
 
     I hold no coefficient name and no opinion about the data. Only my BCa
     child holds a point estimate, the one its bias correction was measured
@@ -72,7 +71,7 @@ class BootstrapCIResult(CIResult):
     n_resamples : int
         How many draws were handed to the CI method, failures included.
     n_failed : int
-        How many of those were unusable -- NaN, which is how an undefined
+        How many of those were unusable: NaN, which is how an undefined
         coefficient arrives, or infinite.
     draws : np.ndarray | NotComputed
         The point estimate computed on each resample of the bootstrap,
@@ -82,6 +81,17 @@ class BootstrapCIResult(CIResult):
     (method_intended and method_used are inherited from CIResult; mine are
     'percentile' or 'bca', and BCa can fall back to percentile.)
 
+    Properties
+    ----------
+    n_usable : int
+        How many draws my bounds were actually computed from.
+    recommended_resamples : int | None
+        How many usable draws the method that ran is normally given. None
+        when no method ran.
+    below_recommended_resamples : bool
+        Whether my bounds rest on fewer usable draws than my method
+        expects. False when no method ran.
+
     See Also
     --------
     CIResult : my base, which holds the bounds and the level.
@@ -90,7 +100,9 @@ class BootstrapCIResult(CIResult):
     # The methods I can report
     _METHODS: ClassVar[frozenset[str]] = frozenset({"percentile", "bca"})
 
-    # Inherited from and populated at CIResult parent class
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
     lower: float
     upper: float
     alpha: float
@@ -220,9 +232,7 @@ class BootstrapCIResult(CIResult):
     def recommended_resamples(self) -> int | None:
         """
         How many usable draws the method that ran is normally given.
-
-        None when no method ran -- there is no recommendation for a thing
-        that did not happen, and the failure count already says everything.
+        None when no method ran.
         """
         if self.method_used is None:
             return None
@@ -241,12 +251,8 @@ class BootstrapCIResult(CIResult):
 
     def notes(self) -> list[str]:
         """
-        What a row in a table of intervals needs said beside my bounds.
-
-        The method that ran, when it is not the one asked for, and my failed
-        draws: e.g. ["method: percentile [bca requested]", "12 failed"].
-        Empty when neither applies. My level, method and draw count are left
-        out, since a table of intervals shares them and says them once.
+        Additional information about the intervals in a list format
+        e.g. ["method: percentile [bca requested]", "12 failed"].
         """
         notes = []
         if self.method_used is None or self.degraded:
@@ -256,7 +262,10 @@ class BootstrapCIResult(CIResult):
         return notes
 
     def _method_phrase(self) -> str:
-        """'method: bca', or with the method asked for when another ran or none did."""
+        """
+        'method: bca', or with the method asked for when another ran or
+        none did.
+        """
         if self.method_used is None:
             return f"method: none [{self.method_intended} requested]"
         if self.degraded:
@@ -273,21 +282,12 @@ class BootstrapCIResult(CIResult):
         """
         Return a compact string representation of the interval.
 
-        Format: [0.481, 0.565] (95% CI, method: bca, n=1000)
-
-        A fallback is named rather than hidden, and so is a failure count,
-        a method that never ran at all, and bounds resting on fewer usable
-        draws than the method is normally given:
-
+        Examples:
             [0.481, 0.565] (95% CI, method: bca, n=1000)
             [0.481, 0.565] (95% CI, method: percentile [bca requested], n=1000)
             [0.481, 0.565] (95% CI, method: bca, n=1200, 12 failed)
             [0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
             [undefined] (95% CI, method: none [bca requested], n=200, all 200 failed)
-
-        The third line is n=1200 rather than n=1000 deliberately. BCa asked
-        for exactly 1000 with any failure at all has fewer than 1000 usable,
-        so it would carry the recommendation clause too.
         """
         bounds = (
             f"[{self.lower:.3f}, {self.upper:.3f}]"
@@ -310,7 +310,8 @@ class BootstrapCIResult(CIResult):
 
     def summary(self) -> dict:
         """
-        Return my bounds, level, counts, methods, and diagnostics in plain types.
+        Return my bounds, level, counts, methods, and diagnostics in plain
+        types.
 
         Returns
         -------

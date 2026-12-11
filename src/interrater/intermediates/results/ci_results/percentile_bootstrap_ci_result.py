@@ -21,15 +21,15 @@ class PercentileBootstrapCIResult(BootstrapCIResult):
     I am a percentile bootstrap interval: my bounds are the alpha/2 and
     1 - alpha/2 quantiles of my usable draws.
 
-    I am also what BCa returns when it cannot apply its corrections: then
-    method_intended is 'bca', method_used is 'percentile', and my bounds are
-    plain quantiles: the bias correction is dropped as well as the
-    acceleration.
-
     When my draws are kept, I recompute my bounds from them and refuse to be
     built if they differ. When they were not kept, I cannot check my bounds.
-    The package always builds me with my draws and drops them afterwards, so
-    the intervals it builds were checked once.
+    The package should build me with my draws (and if chosen, only drop
+    them afterwards); this allows the intervals built to be checked at least
+    once.
+
+    When BCa corrections cannot be applied, the analyzer may fall
+    back to the percentile method and return one of my objects marked with
+    method_intended as 'bca', and method_used as 'percentile'.
 
     Attributes
     ----------
@@ -37,14 +37,16 @@ class PercentileBootstrapCIResult(BootstrapCIResult):
     CIResult; n_resamples, n_failed and draws from BootstrapCIResult.)
     """
 
-    # Inherited from and populated at CIResult parent class
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
     lower: float
     upper: float
     alpha: float
     method_intended: str
     method_used: str | None
 
-    # Inherited from and populated at BootstrapCIResult parent class
+    # Inherited from parent class BootstrapCIResult
     n_resamples: int
     n_failed: int
     draws: np.ndarray | NotComputed = field(compare=False, repr=False)

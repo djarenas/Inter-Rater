@@ -2,8 +2,7 @@
 
 Every class here descends from ``CIResult``, which holds the two bounds and
 the level they were taken at. The subclasses differ in what can go wrong on
-the way to them, and each describes itself completely -- so whatever holds an
-interval can print it without knowing which kind it is.
+the way to them, and each describes itself with its necessary details.
 
 ``BootstrapCIResult`` comes from resampling, and so has failures to report and
 a method that may not be the one that was asked for. ``ParametricCIResult``

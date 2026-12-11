@@ -37,14 +37,16 @@ class EmptyBootstrapCIResult(BootstrapCIResult):
     CIResult; n_resamples, n_failed and draws from BootstrapCIResult.)
     """
 
-    # Inherited from and populated at CIResult parent class
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
     lower: float
     upper: float
     alpha: float
     method_intended: str
     method_used: str | None
 
-    # Inherited from and populated at BootstrapCIResult parent class
+    # Inherited from parent class BootstrapCIResult
     n_resamples: int
     n_failed: int
     draws: np.ndarray | NotComputed = field(compare=False, repr=False)
