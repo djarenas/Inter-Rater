@@ -1,4 +1,13 @@
-"""Subject-level resampling: bootstrap and jackknife."""
+"""Subject-level resampling: bootstrap and jackknife.
+
+References
+----------
+Efron, B. (1979). Bootstrap methods: another look at the jackknife.
+    The Annals of Statistics, 7(1), 1-26.
+Efron, B., & Tibshirani, R. (1986). Bootstrap methods for standard errors,
+    confidence intervals, and other measures of statistical accuracy.
+    Statistical Science, 1(1), 54-77.
+"""
 
 from __future__ import annotations
 
@@ -19,14 +28,14 @@ def subject_bootstrap(
     """
     Resample subjects (rows) with replacement, yielding one at a time.
 
-    Draws subject rows (with replacement) from data,
-    yielding n_resamples new datasets one at a time. Due to the EstimatorInput
-    structure, the number of categories (K) and the weights are preserved every
-    draw. This is relevant for coefficients that use K, since a draw that misses
-    a category would otherwise be computed against a smaller K.
+    Draws subject rows (with replacement) from data, yielding n_resamples new
+    datasets one at a time. Due to the EstimatorInput structure, the number of
+    categories (K) and the weights are preserved every draw. This is relevant
+    for coefficients that use K, since a draw that misses a category would
+    otherwise be computed against a smaller K.
 
-    The iterator keeps memory low:
-    only one resample exists in memory at any moment, even for 10,000 draws.
+    The iterator keeps memory low: only one resample exists in memory at any
+    moment, even for 10,000 draws.
 
     The resampling is subject-level, never rater-level.
 

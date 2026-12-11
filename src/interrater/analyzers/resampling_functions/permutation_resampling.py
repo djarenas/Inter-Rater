@@ -2,7 +2,8 @@
 
 This module holds generators that produce permuted versions of the ratings
 data. Each scheme shuffles the data differently and therefore stands for a
-different null hypothesis.
+different null hypothesis. Functions return Python iterators so that only
+one permuted array is in memory at a time.
 
 "within_rater_shuffle" and "pool_and_redistribute"
 are nulls of no agreement. They are used to test H0: coefficient = 0.
@@ -16,8 +17,7 @@ no answer lands on a subject its rater was not shown, every rater keeps their
 workload, and every subject keeps its number of ratings.
 
 All three schemes operate on category_index (the raw ratings array,
-shape n_subjects × n_raters, integer-coded). They yield one permuted
-array at a time for memory efficiency.
+shape n_subjects × n_raters, integer-coded).
 
 These are conceptually different from bootstrap resampling:
 - Bootstrap: resample WITH replacement from observed data →
@@ -53,9 +53,8 @@ def within_rater_shuffle(
     rater's marginal distribution (how often they use each category), while
     still breaking the subject-rater pairing.
 
-    Important note: Cells the rater did not rate stay empty -> each
-    rater keeps their workload and hypotheses are not tested on made-up
-    distributions of rated subjects.
+    Cells the rater did not rate stay empty, so each rater keeps their
+    workload and no answer lands on a subject the rater was not shown.
 
     **Null hypothesis tested:** "Raters agree no more than expected given
     their individual category-usage biases."
@@ -240,7 +239,7 @@ def pool_and_redistribute(
     deals them back out only into cells that were rated. No answer lands in a
     cell that was not rated, so every rater keeps their workload and every
     subject its number of ratings. Beyond that, this preserves only the
-    global category proportions -- all other structure is destroyed.
+    global category proportions; all other structure is destroyed.
 
     **Null hypothesis tested:** "There is no structure in the data beyond
     the overall category proportions." This is the strongest null. It

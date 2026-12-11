@@ -2,33 +2,79 @@
 
 Bootstrap, jackknife, and permutation resampling for confidence intervals, null hypothesis testing, and diagnostics.
 
-## Why resampling, not formulas
+## Why resampling
 
-Published variance formulas for kappa exist, but they have problems:
+Every coefficient in the interrater package gets its bootstrap interval by
+resampling the subjects, recomputing the coefficient on each draw, and
+calculating the interval from the draws.
 
-- **They answer the wrong question.** Fleiss 1971 Eq. 16 and the 1979 correction are both derived under the hypothesis of no agreement beyond chance. Using them to put an interval around a *non-zero* kappa is a category error, and the interval comes out too narrow.
+- **One procedure for every coefficient.** Fleiss, Scott, AC1,
+  Brennan-Prediger, Krippendorff, Cohen, Conger and Light all use the same
+  subject bootstrap. No coefficient needs a variance formula of its own.
+- **An interval around the estimate.** The bootstrap describes how the
+  coefficient varies around the value observed. The published large-sample
+  variance for Fleiss' kappa (Fleiss, Nee & Landis 1979) is derived under the
+  hypothesis of no agreement beyond chance, which suits a test of zero rather
+  than an interval around a non-zero kappa.
+- **Few assumptions.** Subjects must be independent and drawn from the same
+  population. The ratings need not be multinomial, and the panel need not be
+  balanced.
 
-- **They assume more than your data holds.** Analytic variances assume multinomial ratings and independent subjects. If your subjects cluster or your subjects are not exchangeable, the formula is wrong and nothing says so.
-
-- **They need different derivations per coefficient.** Getting it right took three papers and a decade for Cohen's kappa alone.
-
-**Resampling gives one procedure for all coefficients.** Subject bootstrap works the same way for every coefficient. The cost is computation; the benefit is correctness, and one framework that applies to all of them.
+The cost is computation: a thousand draws means a thousand coefficients.
 
 ## The rule that governs every function here
 
-**Resample the subjects the estimate was computed from, and leave out from that same set.**
+**An empty cell is part of the design.** A cell is empty because that rater
+was not shown that subject. Every function here keeps those cells empty:
+nothing is drawn into them, shuffled into them, or left out because of them.
 
-Stated that plainly it sounds like a tautology. It is not: "the subjects the estimate was computed from" is a narrower set than it looks, and a resampler pointed at the wrong set returns a plausible-looking number rather than an error. Therefore some rules must be enforced when resampling:
+Five subjects and three raters (· = not rated):
 
-- **Which subjects a coefficient is computed from depends on the raters involved.** A subject contributes to agreement only if at least two of the raters in question rated it -- fewer than two ratings is not disagreement, it is absence. Fleiss makes this explicit: the per-subject term `(sum_j n_ij^2 - n_i) / (n_i (n_i - 1))` is 0/0 at `n_i = 1`.
+```
+            A   B   C
+  subj 1    0   1   ·
+  subj 2    1   1   1
+  subj 3    ·   0   0
+  subj 4    1   ·   0
+  subj 5    0   0   ·
+```
 
-- **So a rater subset's pool is "at least two of the k".** At k=2 that means both raters, which is the complete-case pairing Cohen's kappa requires. Above k=2 it permits unbalanced subsets rather than demanding a complete rectangle. One rule at every k, not a special case for pairs.
+What that means for each function:
 
-- **The bootstrap must draw from that pool**, because an interval has to be around the thing the point estimate measured. Draw from the complete cases of a 3-rater subset instead and you have quietly switched estimands; on partially crossed data the mistake surfaces as an interval that does not contain its own point estimate.
+- **The bootstrap and jackknife use only the subjects the coefficient used.**
+  Cohen's kappa for A and C uses subjects 2 and 4, the only ones both rated.
+  Its bootstrap draws from those two, and its jackknife leaves out one of
+  those two. Leaving out subject 1 would change nothing, because subject 1
+  was never part of the A-C comparison, and BCa would read that zero change
+  as information.
+- **`within_rater_shuffle` moves each rater's answers only among the subjects
+  that rater rated.** A's four answers are shuffled among subjects 1, 2, 4
+  and 5; subject 3 stays empty for A:
 
-- **The jackknife must leave out from that same pool.** A subject that contributes nothing to the coefficient cannot influence it, so including it in the jackknife contributes a deviation representing no influence at all -- and acceleration is a function of those deviations.
+  ```
+            A before   A after
+  subj 1       0          1
+  subj 2       1          0
+  subj 3       ·          ·      stays empty
+  subj 4       1          0
+  subj 5       0          1
+  ```
 
-## The seven functions
+- **`within_subject_shuffle` moves each subject's answers only among the
+  raters who rated it.** Subject 1's answers can swap between A and B; C
+  stays empty.
+- **`pool_and_redistribute` deals the pooled answers back only into the
+  eleven rated cells.**
+
+In general, the subjects a coefficient uses are the ones rated by at least two
+of its raters: both raters for a pair, at least two of k for a subset. A
+subject with one rating has nothing to agree or disagree with.
+
+The functions here do not check this; the callers do. `Ratings` refuses
+subjects rated once, and subset permutation restricts each subset to its pool
+before resampling.
+
+## The five functions
 
 ### Subject-Level Resampling
 
@@ -42,7 +88,7 @@ not by a function here.
 
 **Use for:** Confidence intervals around point estimates.
 
-**Why this works:** Subjects are the unit of independence. Resampling them preserves the correlation structure between raters across subjects. Works at any sample size.
+**Why this works:** Subjects are the unit of independence. Resampling them preserves the correlation structure between raters across subjects.
 
 #### `subject_jackknife(data)`
 
@@ -52,7 +98,7 @@ Leave-one-subject-out. Takes an `EstimatorInput` and yields n_subjects of them, 
 
 **Use for:** BCa acceleration, first and foremost. Also bias diagnostics and stability analysis -- how much does the estimate change when we drop each subject?
 
-**Why BCa needs it:** acceleration is the standardised skewness of these leave-one-out values (Efron & Tibshirani 1986, eq. 8.5). It measures how fast the coefficient's standard error changes as the coefficient itself changes, which is a property of the data and cannot be recovered from a bootstrap distribution -- that describes the spread at one value only.
+**Why BCa needs it:** acceleration is the standardized skewness of these leave-one-out values (Efron & Tibshirani 1986, eq. 8.5). It measures how fast the coefficient's standard error changes as the coefficient itself changes, which is a property of the data and cannot be recovered from a bootstrap distribution -- that describes the spread at one value only.
 
 ### Permutation Resampling
 
@@ -76,7 +122,7 @@ Shuffle category assignments within each subject's row. Preserves per-subject ca
 
 **Null hypothesis:** "The pattern of which rater chose which category within a subject is random."
 
-**Note:** This shuffle keeps each subject's set of answers, and with it the agreement, so it cannot test H₀: coefficient = 0. For group coefficients that discard rater identity (Fleiss, Scott, AC1) the coefficient does not change at all; for Cohen, Conger and Light the null distribution sits at the observed value. It was removed as a `HypothesisTestConfig` scheme in 2.1.0. Its null is about the raters: it suits statistics the shuffle can move, such as the spread of coefficients across rater pairs or subsets, or the gap between an individual-marginal and a pooled coefficient (Cohen − Scott).
+**Note:** This shuffle keeps each subject's set of answers, and with it the agreement, so it cannot test H₀: coefficient = 0. For group coefficients that discard rater identity (Fleiss, Scott, AC1, Brennan-Prediger, Krippendorff) the coefficient does not change at all; for Cohen, Conger and Light the null distribution sits near the pooled coefficient (Scott, Fleiss). It was removed as a `HypothesisTestConfig` scheme in 2.1.0. Its null is about the raters: it suits statistics the shuffle can move, such as the spread of coefficients across rater pairs or subsets, or the gap between an individual-marginal and a pooled coefficient (Cohen − Scott).
 
 #### `pool_and_redistribute(category_index, n_resamples=5000, random_state=42)`
 
@@ -88,7 +134,7 @@ Pool all non-missing ratings and redistribute them randomly into the cells that 
 
 ## Generator Design (Iterators)
 
-All seven functions return **generators** (Iterators), not lists. Each time you iterate, the function yields one resampled array.
+All five functions return **generators** (Iterators), not lists. Each time you iterate, the function yields one resample.
 
 **Why generators?**
 
@@ -96,9 +142,9 @@ Memory efficiency at scale:
 
 ```python
 # List approach (stores everything in RAM):
-resamples = list(subject_bootstrap(data, n_resamples=10000))  # 10,000 arrays in memory
+resamples = list(subject_bootstrap(data, n_resamples=10000))  # 10,000 resamples in memory
 
-# Generator approach (one array at a time):
+# Generator approach (one resample at a time):
 for resample in subject_bootstrap(data, n_resamples=10000):
     compute_coefficient(resample)  # Process one, discard, get next
 ```
@@ -126,8 +172,8 @@ resampling_functions/
 
 New resampling functions should:
 
-1. **Return a generator** (Iterator[np.ndarray])
-2. **Yield modified category_index arrays** (same shape or subset shape)
+1. **Return a generator**: `Iterator[np.ndarray]` (permutations) or `Iterator[EstimatorInput]` (subject resampling)
+2. **Yield modified data** (same shape or subset shape)
 3. **Document what they yield and when to use them**
 4. **Add to __all__ in __init__.py**
 
@@ -148,8 +194,15 @@ Analyzers decide how to use it. No coupling to coefficients or contracts.
 
 ## References
 
-- Efron, Bradley. 1979. "Bootstrap Methods: Another Look at the Jackknife." *The Annals of Statistics* 7(1): 1--26.
-- Efron, B. & Tibshirani, R. J. 1993. *An Introduction to the Bootstrap.* Chapman & Hall. Chapter 15: Permutation tests.
-- Fleiss, Joseph L. 1971. "Measuring nominal scale agreement among many raters." *Psychological Bulletin* 76(5): 378--382.
-- Fleiss, Joseph L., Jacob Cohen, and Brian S. Everitt. 1969. "Large sample standard errors of kappa and weighted kappa." *Psychological Bulletin* 72(5): 323--325.
-- Fleiss, Joseph L., Jacob B. Nee, and J. Richard Landis. 1979. "The large sample standard error of kappa and weighted kappa." *Journal of the American Statistical Association* 74(365): 30--35.
+- Efron, B. (1979). Bootstrap methods: another look at the jackknife.
+  *The Annals of Statistics*, 7(1), 1-26.
+- Efron, B., & Tibshirani, R. (1986). Bootstrap methods for standard errors,
+  confidence intervals, and other measures of statistical accuracy.
+  *Statistical Science*, 1(1), 54-77.
+- Efron, B., & Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*.
+  Chapman & Hall. Chapter 15: Permutation tests.
+- Fleiss, J. L. (1971). Measuring nominal scale agreement among many raters.
+  *Psychological Bulletin*, 76(5), 378-382.
+- Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample variance
+  of kappa in the case of different sets of raters. *Psychological Bulletin*,
+  86(5), 974-977.

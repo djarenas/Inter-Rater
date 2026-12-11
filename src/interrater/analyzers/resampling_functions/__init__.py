@@ -1,15 +1,19 @@
 """Resampling functions for confidence intervals, null tests, and diagnostics.
 
 Subject bootstrap and jackknife work for all coefficients. Permutation
-functions generate null distributions
-for hypothesis testing. See README.md for rationale and developer workflow.
+functions generate null distributions for hypothesis testing. See README.md
+for rationale and developer workflow.
 """
 
 from .subject_resampling import (
     subject_bootstrap,
     subject_jackknife,
 )
-from .permutation_resampling import within_rater_shuffle, within_subject_shuffle, pool_and_redistribute
+from .permutation_resampling import (
+    within_rater_shuffle,
+    within_subject_shuffle,
+    pool_and_redistribute,
+)
 
 __all__ = [
     "subject_bootstrap",
