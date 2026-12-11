@@ -189,10 +189,14 @@ class PermutationAnalysis:
 
         # Conger's kappa is for complete data only, checked after injection
         if config.coefficient_to_compute == "conger_kappa":
-            from ..individual_marginal_analyzer import check_complete
+            from ..individual_marginal_analyzer import (
+                IndividualMarginalAnalyzer,
+            )
 
             try:
-                check_complete(self.ratings.category_index, "Conger's kappa")
+                IndividualMarginalAnalyzer.check_complete(
+                    self.ratings.category_index, "Conger's kappa"
+                )
             except ValueError as exc:
                 raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
 

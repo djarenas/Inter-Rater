@@ -26,7 +26,7 @@ class Analyzer(ABC):
     BalanceProfile that describes the data structure, and provides an
     estimate() method that returns a PanelResult.
 
-    I am responsible for:
+    As the base class, I am responsible for:
     - Storing valid Ratings and Config objects
     - Applying the injection pipeline (if config.injection is set),
       which adds synthetic raters to Ratings before any analysis
@@ -36,10 +36,10 @@ class Analyzer(ABC):
     - Providing the public estimate() interface
     - Delegating to subclasses for coefficient-specific logic
 
-    Subclasses override __init__ to add their own validation
-    (e.g., GroupAnalyzer checks balanced_data_only, FleissKappaAnalyzer
-    validates ratings type). But their constructor can utilize the parent
-    constructors using super __init__.
+    Subclasses override __init__: they use my constructor (calls
+    super().__init__() first) and add their own validation (e.g.,
+    GroupAnalyzer checks balanced_data_only, FleissKappaAnalyzer checks its
+    config type).
 
     Attributes
     ----------
@@ -65,7 +65,7 @@ class Analyzer(ABC):
         coefficient is computed from, and what every resample is drawn from.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Populated at this level
     ratings: Ratings
@@ -177,9 +177,10 @@ class Analyzer(ABC):
         Test the null hypothesis that the agreement coefficient equals zero.
 
         The method, scheme and alternative come from
-        ``config.hypothesis_test_config``, as everything else about a run
-        comes from the config. Each leaf class implements this with the
-        methods available for its coefficient:
+        ``config.hypothesis_test_config``.
+
+        Each leaf class implements this method with the
+        methods that are available for its coefficient:
         - "permutation": every coefficient, through ``_permutation_test``
         - "parametric_null": only Fleiss, Scott and Cohen, which have a
           published null variance, each in its own ``_parametric_null_test``
@@ -197,7 +198,7 @@ class Analyzer(ABC):
             If config.hypothesis_test_config is None.
         """
         raise NotImplementedError(
-            f"[Analyzer] Error: hypothesis_test() must be implemented by subclass, "
+            f"{_ERROR_PREFIX}: hypothesis_test() must be implemented by subclass, "
             f"got {type(self).__name__}"
         )
 
@@ -208,10 +209,10 @@ class Analyzer(ABC):
         Iterate through each injection step in ``self.config.injection``,
         instantiate the corresponding injector, and call ``inject()`` to
         produce a new Ratings with synthetic raters appended. Each step
-        chains -- the output Ratings of one step becomes the input to the
+        chains: the output Ratings of one step becomes the input to the
         next. The new Ratings validates itself through its own constructor.
 
-        Updates ``self.ratings`` in place. Does nothing if
+        Replaces ``self.ratings``. Does nothing if
         ``self.config.injection`` is None.
 
         Called automatically in ``__init__`` before BalanceProfile is built,
@@ -229,7 +230,7 @@ class Analyzer(ABC):
                 self.ratings = injector.inject()
             except Exception as e:
                 raise type(e)(
-                    f"[Analyzer] Error in apply_injection: "
+                    f"{_ERROR_PREFIX} in apply_injection: "
                     f"injection step {type(step).__name__} failed: {e}"
                 ) from e
 
@@ -242,8 +243,7 @@ class Analyzer(ABC):
 
         It takes an EstimatorInput rather than a Ratings because its callers
         may pass resamples. K and the weights come with an EstimatorInput
-        object, taken from ``self.estimator_input``, so that the methods do
-        not have to infer K from a resampled array.
+        object, taken from ``self.estimator_input``.
 
         Parameters
         ----------
@@ -254,9 +254,7 @@ class Analyzer(ABC):
         Returns
         -------
         float
-            The coefficient, or NaN when it is undefined on this array (e.g.
-            Fleiss' kappa when every rating is in one category, so chance
-            agreement is 1).
+            The coefficient, or NaN when it is undefined on this array.
         """
         # Just an extra precaution to ensure proper inheritance of the abstract method.
         raise NotImplementedError(
@@ -285,8 +283,8 @@ class Analyzer(ABC):
         -------
         np.ndarray
             Shape (n_resamples,). NaN entries mark resamples whose
-            coefficient was undefined; they are kept rather than dropped, so
-            that whatever computes an interval can count them.
+            coefficient was undefined; they are not dropped so that they
+            can be counted later.
         """
         from .resampling_functions import subject_bootstrap
 
@@ -310,11 +308,11 @@ class Analyzer(ABC):
         -------
         np.ndarray
             Shape (n_subjects,). NaN entries mark leave-one-out subsets whose
-            coefficient was undefined, for the same reason a resample can be.
+            coefficient was undefined.
 
         References
         ----------
-        Efron, B., & Tibshirani, R. 1986. *Statistical Science*, 1(1), 54-77.
+        Efron, B., & Tibshirani, R. (1986). *Statistical Science*, 1(1), 54-77.
         Equation (8.5), p. 71.
         """
         from .resampling_functions import subject_jackknife
@@ -335,7 +333,7 @@ class Analyzer(ABC):
 
         ``jackknife_fn`` is called only for BCa, whose acceleration needs the
         leave-one-out estimates; percentile never pays for them.
-        ``parametric_null`` does not come here -- it has no draws.
+        ``parametric_null`` does not come here: it has no draws.
         """
         from .ci_methods import bca_ci, percentile_ci
 
@@ -359,9 +357,9 @@ class Analyzer(ABC):
         Package my point and interval (which holds its draws) into my result class.
 
         The last step of ``estimate()``, kept separate so that whatever
-        computed the point and interval -- ``estimate()`` itself, or a
+        computed the point and interval (``estimate()`` itself, or a
         permutation analysis that bootstrapped a pair or subset with its own
-        seeds -- gets the same result, built and checked the same way.
+        seeds) gets the same result, built and checked the same way.
         """
         # Just an extra precaution to ensure proper inheritance of the abstract method.
         raise NotImplementedError(
@@ -374,7 +372,7 @@ class Analyzer(ABC):
 
         Only coefficients with a published null variance override this
         (Cohen, Scott, Fleiss). Their configs and analyzers refuse
-        ``parametric_null`` everywhere else, so reaching here is a bug.
+        ``parametric_null`` everywhere else; reaching here is a bug.
         """
         raise ValueError(
             f"{_ERROR_PREFIX}: {type(self).__name__} has no null variance, "
@@ -385,7 +383,10 @@ class Analyzer(ABC):
     # Private helpers -------------------------------------------------------- #
 
     _COEFFICIENT_KEY: str
-    """How hypothesis test results name the coefficient (e.g. "fleiss_kappa"). Set by each leaf."""
+    """
+    How hypothesis test results name the coefficient (e.g. "fleiss_kappa").
+    Set by each leaf.
+    """
 
     def _hypothesis_test_config(self):
         """
@@ -414,8 +415,8 @@ class Analyzer(ABC):
             within_rater_shuffle,
         )
 
-        # Check that the config object arrives with valid hypothesis test settings
-        # and that you are not running a permutation test when something else was chosen.
+        # Check that the config object arrives with valid hypothesis test
+        # settings, and that the method asked for is permutation.
         ht_config = self._hypothesis_test_config()
         prefix = f"[{type(self).__name__}] Error"
         if ht_config.method != "permutation":
@@ -482,7 +483,10 @@ class Analyzer(ABC):
     # Weights ---------------------------------------------------------------- #
 
     _ACCEPTS_WEIGHTS: bool = False
-    """Whether this coefficient has a weighted form. Fleiss, Gwet's AC1 (as AC2), Brennan-Prediger, Krippendorff and Cohen say yes."""
+    """
+    Whether this coefficient has a weighted form. Fleiss, Gwet's AC1 (as
+    AC2), Brennan-Prediger, Krippendorff and Cohen say yes.
+    """
 
     def _refuse_weights_if_unsupported(self) -> None:
         """
@@ -499,7 +503,8 @@ class Analyzer(ABC):
 
         categories = self.ratings.semantics.categories
         if isinstance(categories, DistanceCategories):
-            # No prefix here: the leaf constructor that called me adds its own.
+            # No prefix here: the leaf constructor that called this method
+            # adds its own.
             raise ValueError(
                 f"this coefficient has no weighted form, but the semantics "
                 f"declares categories of kind {categories._KIND!r}. To "
@@ -519,8 +524,8 @@ class Analyzer(ABC):
         balance of the data and the weights are all known; both the
         interval and the hypothesis test are covered.
 
-        The analyzer object looks at the config and if its coefficient does not
-        allow a parametric null, it shows a clear error.
+        The analyzer object looks at the config and, if the data or the
+        weights do not allow a parametric null, refuses with a clear error.
         """
         asked = []
         if self.config.ci_method == "parametric_null":

@@ -10,6 +10,7 @@ from .analyzer import Analyzer
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
+    from ..intermediates.estimator_parts import EstimatorInput, Weights
     from .configs import GroupCoefficientConfig
 
 _ERROR_PREFIX = "[GroupAnalyzer] Error"
@@ -19,14 +20,16 @@ class GroupAnalyzer(Analyzer, ABC):
     """
     I am the abstract base for analyzers of group coefficients (Fleiss, AC1,
     BP, Scott, Krippendorff). These coefficients use how many raters chose
-    each category for each subject, not which rater chose it.
+    each category for each subject, and not information about which rater chose
+    the category.
 
     My inheritors' coefficient functions take an EstimatorInput and count it
     into an NijMatrix (``data.nij``), which discards rater identity.
 
     At this inheritance level, I check:
     - Config must be GroupCoefficientConfig
-    - If config.balanced_data_only=True, ratings must have constant raters per subject
+    - If config.balanced_data_only=True, ratings must have constant raters
+      per subject
     - If config.balanced_data_only=False, allow unbalanced data
     - Weights in the semantics are refused if my coefficient has no weighted form
 
@@ -48,12 +51,14 @@ class GroupAnalyzer(Analyzer, ABC):
         (FleissKappaConfig, GwetAC1Config, etc.)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
+    weights: Weights | None
+    estimator_input: EstimatorInput
     # Checked at this level
     config: GroupCoefficientConfig
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .individual_marginal_analyzer import IndividualMarginalAnalyzer, check_complete
+from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
 from ..intermediates.results import CongerKappaResult, HypothesisTestResult
@@ -137,7 +137,7 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
         # Complete data only, checked after any injection
         try:
-            check_complete(self.ratings.category_index, "Conger's kappa")
+            self.check_complete(self.ratings.category_index, "Conger's kappa")
         except ValueError as exc:
             raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
 

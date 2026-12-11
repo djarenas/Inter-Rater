@@ -13,6 +13,7 @@ from .analyzer import Analyzer
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
+    from ..intermediates.estimator_parts import Weights
     from ..intermediates.estimator_parts.estimator_input import EstimatorInput
     from .configs import IndividualMarginalConfig
 
@@ -25,54 +26,19 @@ _COMPLETE_DATA_SOURCES = {
 }
 
 
-def check_complete(category_index: np.ndarray, coefficient: str) -> None:
-    """
-    Refuse ratings where some rater did not rate some subject.
-
-    Conger's and Light's kappas are defined for complete data: every rater
-    rates every subject. One place for the rule and its message, used by
-    their analyzers and by the permutation analyses.
-
-    Parameters
-    ----------
-    category_index : np.ndarray
-        The ratings, EMPTY where a rater did not rate a subject.
-    coefficient : str
-        "Conger's kappa" or "Light's kappa", as the message names it.
-
-    Raises
-    ------
-    ValueError
-        If any rating is missing, saying how many and what to use instead.
-    """
-    missing = category_index == EMPTY
-    if not missing.any():
-        return
-    raise ValueError(
-        f"{coefficient} needs every rater to rate every subject "
-        f"({_COMPLETE_DATA_SOURCES[coefficient]}); these data have "
-        f"{int(missing.sum()):,} missing ratings in "
-        f"{int(missing.any(axis=1).sum()):,} subjects. For data with missing "
-        f"ratings use Fleiss' kappa (exact when every subject has the same "
-        f"number of ratings, an approximation otherwise with "
-        f"balanced_data_only: false), Gwet's AC1, Brennan-Prediger or "
-        f"Krippendorff's alpha, or Cohen's kappa pair by pair in a pairwise "
-        f"permutation analysis."
-    )
-
-
 class IndividualMarginalAnalyzer(Analyzer, ABC):
     """
-    I am the abstract base for individual marginal coefficients (Cohen, Conger, Light).
+    I am the abstract base for individual marginal coefficients (Cohen,
+    Conger, Light).
 
     Individual marginal coefficients keep rater identity: they read which rater
     said what, and use each rater's own category distribution in the chance
-    term. I am the sibling of GroupAnalyzer, whose inheritors do not need rater identity.
+    term. I am the sibling of GroupAnalyzer, whose inheritors do not need
+    rater identity.
 
-    My inheritors' chance terms use each rater's own category rates, so their
-    coefficient functions read the ratings array, where each column is one
-    rater. Data available only as counts per subject fit a group coefficient
-    instead (Fleiss, Scott, Gwet's AC1, Brennan-Prediger, Krippendorff).
+    My inheritors' chance terms use each rater's own category rates;
+    therefore, their coefficient functions must read the ratings array, where
+    each column is one rater.
 
     Attributes
     ----------
@@ -93,12 +59,13 @@ class IndividualMarginalAnalyzer(Analyzer, ABC):
         Carrying category_index, n_categories, and weights (from Analyzer).
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
+    weights: Weights | None
     estimator_input: EstimatorInput
     # Checked at this level
     config: IndividualMarginalConfig
@@ -121,8 +88,8 @@ class IndividualMarginalAnalyzer(Analyzer, ABC):
         Raises
         ------
         TypeError
-            If ratings is not a Ratings object, or config object is not from an inheritor
-            of IndividualMarginalConfig.
+            If ratings is not a Ratings object, or config object is not from
+            an inheritor of IndividualMarginalConfig.
         ValueError
             If the semantics declares weights and my coefficient has no
             weighted form.
@@ -160,3 +127,39 @@ class IndividualMarginalAnalyzer(Analyzer, ABC):
                 f"LightKappaConfig). "
                 f"Got {type(self.config).__name__}"
             )
+
+    @staticmethod
+    def check_complete(category_index: np.ndarray, coefficient: str) -> None:
+        """
+        Refuse ratings where some rater did not rate some subject.
+
+        Conger's and Light's kappas are defined for complete data: every rater
+        rates every subject. One place for the rule and its message, used by
+        their analyzers and by the permutation analyses.
+
+        Parameters
+        ----------
+        category_index : np.ndarray
+            The ratings, EMPTY where a rater did not rate a subject.
+        coefficient : str
+            "Conger's kappa" or "Light's kappa", as the message names it.
+
+        Raises
+        ------
+        ValueError
+            If any rating is missing, saying how many and what to use instead.
+        """
+        missing = category_index == EMPTY
+        if not missing.any():
+            return
+        raise ValueError(
+            f"{coefficient} needs every rater to rate every subject "
+            f"({_COMPLETE_DATA_SOURCES[coefficient]}); these data have "
+            f"{int(missing.sum()):,} missing ratings in "
+            f"{int(missing.any(axis=1).sum()):,} subjects. For data with missing "
+            f"ratings use Fleiss' kappa (exact when every subject has the same "
+            f"number of ratings, an approximation otherwise with "
+            f"balanced_data_only: false), Gwet's AC1, Brennan-Prediger or "
+            f"Krippendorff's alpha, or Cohen's kappa pair by pair in a pairwise "
+            f"permutation analysis."
+        )

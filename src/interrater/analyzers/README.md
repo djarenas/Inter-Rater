@@ -2,8 +2,10 @@
 
 Each analyzer takes a Ratings object and a config, validates both, and
 provides `estimate()`, which returns a result object. An analyzer is built
-once: what it works out at construction (the ratings after any injection,
-the profiles, the weights) is what `estimate()` and `hypothesis_test()` read.
+once: its constructor validates, applies any injection, and builds the
+profiles and the weights. That is what `estimate()` and `hypothesis_test()`
+read.
+
 The data objects it consumes (Ratings, configs) are frozen.
 
 
@@ -28,7 +30,8 @@ Analyzer (ABC)
   │
   └── IndividualMarginalAnalyzer (ABC)
       │   Coefficients that keep rater identity.
-      │   Read an EstimatorInput: each rater's own category distribution
+      │   Read the ratings array column by column (from the
+      │   EstimatorInput): each rater's own category distribution
       │   enters the chance term separately.
       │
       ├── CohenKappaAnalyzer         (weighted form)
@@ -36,10 +39,10 @@ Analyzer (ABC)
       └── LightKappaAnalyzer
 ```
 
-The splits are meant to be conceptual: Group coefficients treat all raters
-as interchangeable; they pool the raters into one distribution; individual marginal coefficients 
-use marginal rates. Therefore, the former read only counts (a NijMatrix), while the latter
-need the full ratings array, column by column. 
+The splits are conceptual and not just code organization: Group
+coefficients treat all raters as interchangeable; they pool the raters into
+one distribution; individual marginal coefficients use each rater's own
+rates. Therefore, each branch requires some tweaks in its logic.
 
 
 ## What each level does
@@ -80,40 +83,27 @@ need the full ratings array, column by column.
 
 ## The estimate() flow
 
-`estimate()` is the same for every coefficient, so it is written once, on
-`Analyzer`:
+`estimate()` has the same flow for every coefficient; it is written once in the
+`Analyzer` base class:
 
-1. **Point estimate.** `_estimate_from_input(self.estimator_input)`.
+1. **Point estimate.** Use helper method
+   `_estimate_from_input(self.estimator_input)`.
 2. **Bootstrap loop.** Resample subjects with replacement
    (`estimator_input.take_subjects`) and call `_estimate_from_input` on each
-   resample. Every resample keeps K and the weights. The bootstrap uses the same
-   function as the point, so the two cannot drift apart.
+   resample. Every resample keeps K and the weights. The bootstrap uses the
+   same function as the point, so the two cannot drift apart.
 3. **Confidence interval.** Percentile or BCa from the draws; for
    `parametric_null`, `_parametric_null_interval` instead, with no draws.
-4. **Return result.** `_result(point, ci, draws)` packages everything into
-   the coefficient's frozen result object.
+4. **Return result.** `_result(point, ci)` packages everything (the interval
+   holds the draws) into the coefficient's frozen result object.
 
-A leaf analyzer writes only the coefficient-specific pieces: steps 2 and 3
-need nothing from it beyond `_estimate_from_input`. `_result` is separate
-from the rest so that a permutation analysis, which bootstraps each pair or
-subset with its own seeds, can package a unit's point, interval and draws
-through the same method and get a result built and checked the same way.
+Since a leaf analyzer writes only the coefficient-specific pieces, steps 2
+and 3 need only `_estimate_from_input` from it.
 
-
-## The hypothesis_test() flow
-
-`hypothesis_test()` is abstract on `Analyzer`, so each leaf states which
-methods its coefficient supports:
-
-- **Permutation**, every coefficient: `_permutation_test`, written once on
-  `Analyzer`. It shuffles the ratings with the scheme in the config, calls
-  `_estimate_from_input` on each shuffle, and counts the shuffles at or
-  beyond the observed value.
-- **Parametric null**, Fleiss, Scott and Cohen only: each leaf's
-  `_parametric_null_test`, with its published null variance.
-
-A leaf without a parametric null calls `_permutation_test` and nothing else;
-its config has already refused `parametric_null`.
+`_result` is separate from the rest so that a permutation analysis, which
+bootstraps each pair or subset with its own seeds, can package a unit's
+point, interval and draws through the same method and get a result built and
+checked the same way.
 
 ```python
 analyzer = FleissKappaAnalyzer(ratings, config)
@@ -129,6 +119,22 @@ print(result.confidence_interval)
 ```
 
 
+## The hypothesis_test() flow
+
+`hypothesis_test()` is abstract on `Analyzer`; each leaf states which
+methods its coefficient supports:
+
+- **Permutation**, every coefficient: `_permutation_test`, written once on
+  `Analyzer`. It shuffles the ratings with the scheme in the config, calls
+  `_estimate_from_input` on each shuffle, and counts the shuffles at or
+  beyond the observed value.
+- **Parametric null**, Fleiss, Scott and Cohen only: each leaf's
+  `_parametric_null_test`, with its published null variance.
+
+A leaf without a parametric null calls `_permutation_test` and nothing else;
+its config has already refused `parametric_null`.
+
+
 ## Confidence interval methods
 
 The intervals are computed in `ci_methods.py` and returned as a
@@ -140,7 +146,7 @@ were enough of them.
   quantiles of the usable bootstrap draws. No correction. If percentile
   cannot run, there is no interval.
 - **BCa** (`ci_method="bca"`): Efron & Tibshirani (1986). Percentile with two
-  corrections: `z0` for a bootstrap distribution not centred on the point,
+  corrections: `z0` for a bootstrap distribution not centered on the point,
   and the acceleration `a` for a standard error that changes with the
   coefficient. `a` is computed from the leave-one-subject-out estimates, not
   from the draws. When either correction is unavailable, BCa steps down to
@@ -179,22 +185,22 @@ See `agreement_functions/README.md`.
 
 ### `resampling_functions/`
 
-Generators that yield modified arrays: subject bootstrap and jackknife (on
-ratings or on a counts matrix) and the three permutation shuffles. All return
-iterators, so one resampled array is held in memory at a time.
+Generators that yield resamples: subject bootstrap and jackknife (yielding
+EstimatorInputs) and the three permutation shuffles (yielding arrays). All
+return iterators; this saves memory during resamples (one held at a time).
 
 See `resampling_functions/README.md`.
 
 ### `permutation_analysis/`
 
-Orchestrators that run a coefficient across subsets of the rater panel.
+Permutation analyses run a coefficient across subsets of the rater panel.
 They are standalone, not in the Analyzer tree. An Analyzer computes one
-coefficient on one data slice. An Orchestrator enumerates subsets (pairs,
-leave-one-out, arbitrary k) and calls an Analyzer or estimator on each,
-then assembles the results.
+coefficient on one data slice. A permutation analysis enumerates subsets
+(pairs, leave-one-out, arbitrary k), calls an estimator on each, and builds
+each unit's result with the coefficient's own analyzer.
 
-Leave-one-rater-out is subset permutation at k = n_raters - 1: `subset_k: 3` on a
-4-rater panel gives the coefficient without each rater in turn, with its
+Leave-one-rater-out is subset permutation at k = n_raters - 1: `subset_k: 3`
+on a 4-rater panel gives the coefficient without each rater in turn, with its
 interval and its subject count. The `rater_jackknife` config flag, which
 would report this on the analyzer's own result, is refused for now.
 
@@ -236,18 +242,17 @@ profiles and weights in its constructor. After that nothing changes it;
 analyzer that injects raters builds a new Ratings; the one it was given is
 never changed.
 
-**Validation flows upward.** A leaf class validates its own constraints and
-calls `super().__init__()`, which validates the intermediate class's, up to
-the base. Each level trusts that its parent has validated what it is
-responsible for.
+**Validation flows upward.** Each class calls `super().__init__()` first
+and wraps it, so a parent's error carries every prefix above it. Each level
+trusts that its parent has validated what it is responsible for.
 
 **Agreement functions are hot-path code.** They run inside bootstrap loops
 (thousands of calls), so they do no validation. All checking happens once,
 before the loop, in the analyzer.
 
 **Resampling is separated from computation.** Resampling functions yield
-modified arrays. Agreement functions compute coefficients on arrays. The
-analyzer composes them.
+resamples (EstimatorInputs or arrays). Agreement functions compute
+coefficients from an EstimatorInput. The analyzer composes them.
 
 **A step that drops raters measures only what is left.** A pair, a subset,
 or the panel without one rater computes its point, and resamples, only on

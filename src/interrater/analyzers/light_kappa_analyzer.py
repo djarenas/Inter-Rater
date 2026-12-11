@@ -6,7 +6,7 @@ from math import comb
 
 import numpy as np
 
-from .individual_marginal_analyzer import IndividualMarginalAnalyzer, check_complete
+from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
 from ..intermediates.results import LightKappaResult, HypothesisTestResult
@@ -147,7 +147,7 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
 
         # Complete data only, checked after any injection
         try:
-            check_complete(self.ratings.category_index, "Light's kappa")
+            self.check_complete(self.ratings.category_index, "Light's kappa")
         except ValueError as exc:
             raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
 
