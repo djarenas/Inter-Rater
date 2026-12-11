@@ -1,6 +1,6 @@
 # agreement_functions/
 
-Coefficient arithmetic. They should only be called by the analyzers, and not manually by users.
+Coefficient arithmetic, called only by the analyzers, not by users.
 
 | module | holds | input |
 | --- | --- | --- |
@@ -12,7 +12,9 @@ Coefficient arithmetic. They should only be called by the analyzers, and not man
 ## Contract
 
 - Each function returns a float, NaN when the coefficient is undefined.
-- They are not meant to be called manually because nothing here validates. There is no validation because these functions run inside bootstrap loops. Analyzers check data before calling these functions.
+- They are not meant to be called manually because nothing here validates.
+  There is no validation because these functions run inside bootstrap
+  loops. Analyzers check data before calling these functions.
 - **One input.** Every coefficient takes an ``EstimatorInput``, so all of
   them are the same ``Callable[[EstimatorInput], float]``.
 - **K** comes from ``data.n_categories``. Group coefficients count the data
@@ -66,11 +68,27 @@ Brennan-Prediger's weighted Pe is the one in Gwet's R package irrCAC 1.4
 (``bp.coeff.raw``). The package matches irrCAC on every weighted case in
 ``analyses/external_validation/``.
 
-**p<sub>j</sub> is averaged per subject**, (1/*N*) Sum_i *n<sub>ij</sub>* / *n<sub>i</sub>*,
-not pooled per rating. Po is a mean over subjects, so Pe is too. On balanced
-data the two are identical. On unbalanced data they can differ a lot;
+**Unbalanced data: by subject, not by rating.** Fleiss (1971) assumes every
+subject is rated the same number of times; Fleiss, Nee and Landis (1979)
+leave the varying case to Landis and Koch (1977), whose model is built for
+unbalanced designs. With varying numbers of raters, Po and *p<sub>j</sub>*
+can each be averaged per subject or pooled per rating:
+
+```
+       per subject                 per rating
+Po     mean_i P_i                  Sum_i agreeing_i / Sum_i n_i (n_i - 1)
+p_j    (1/N) Sum_i n_ij / n_i      Sum_i n_ij / Sum_i n_i
+```
+
+The package averages both per subject, so both the agreement and chance
+parts of the formula use the same definition of average.
+
+On balanced data the per-subject and per-rating choices are identical. On
+unbalanced data they can differ a lot;
 ``test_agreement_functions.py::TestCategoryProportions`` pins a case where
-kappa is 0.35 one way and 0.88 the other.
+kappa is 0.35 one way and 0.88 the other. Krippendorff's alpha is the
+per-rating choice. The guide explains this for users in
+``guide/statistical_background.md``.
 
 Subjects rated once form no pair and are left out of both Po and
 *p<sub>j</sub>*. Gwet (2016, Appendix A) averages per subject too, but
@@ -103,7 +121,7 @@ gives them as an n_raters x K array, optionally on some rows only.
 | --- | --- | --- |
 | Cohen's kappa | two raters, subjects both rated (``shared_rows``); Pe = *p<sub>a</sub>* . *W* . *p<sub>b</sub>*; NaN on fewer than 2 shared subjects | yes |
 | Conger's kappa | Fleiss' Po; Pe = Sum *p̄<sub>j</sub>*^2 - Sum var<sub>r</sub>(*p<sub>rj</sub>*) / n_raters, sample variance | no, NotImplementedError |
-| Light's kappa | mean of the pairwise Cohen's kappas | no |
+| Light's kappa | mean of the pairwise Cohen's kappas | no, ValueError |
 
 Conger's and Light's assume complete data; the analyzer refuses anything
 else.
@@ -135,11 +153,12 @@ Light's, not for Conger's at three or more raters.
   raters. *Psychological Bulletin*, 88(2), 322-328.
 - Fleiss, J. L. (1971). Measuring nominal scale agreement among many raters.
   *Psychological Bulletin*, 76(5), 378-382.
+- Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample variance
+  of kappa in the case of different sets of raters. *Psychological Bulletin*,
+  86(5), 974-977.
 - Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
   the presence of high agreement. *British Journal of Mathematical and
   Statistical Psychology*, 61(1), 29-48.
-- Gwet, K. L. (2014). *Handbook of Inter-Rater Reliability* (4th ed.).
-  Advanced Analytics.
 - Gwet, K. L. (2016). Testing the difference of correlated agreement
   coefficients for statistical significance. *Educational and Psychological
   Measurement*, 76(4), 609-637.
@@ -150,9 +169,8 @@ Light's, not for Conger's at three or more raters.
   https://CRAN.R-project.org/package=irrCAC
 - Krippendorff, K. (2004). *Content Analysis: An Introduction to Its
   Methodology.* 2nd ed., Sage, chapter 11.
-- Krippendorff, K. (2011). Computing Krippendorff's alpha-reliability.
-  Departmental Papers, Annenberg School for Communication, University of
-  Pennsylvania.
+- Landis, J. R., & Koch, G. G. (1977). A one-way components of variance model
+  for categorical data. *Biometrics*, 33(4), 671-679.
 - Light, R. J. (1971). Measures of response agreement for qualitative data:
   some generalizations and alternatives. *Psychological Bulletin*, 76(5),
   365-377.

@@ -21,26 +21,19 @@ so the coefficient is higher. When the rates match, both chance terms give
 the same value. This package takes the stand that neither is more correct and that different coefficients
 may be more appropriate in different situations.
 
-Like every coefficient function, these take an ``EstimatorInput``; unlike
-the group functions, they read the array column by column, because which
-rater said what matters here.
-
 Nothing in this module validates. The contracts are that the analyzers perform
 the validation so that these functions do not have to redo it. This is relevant
 for bootstrapping and keeping the speed manageable. Therefore, the function here for Cohen's kappa 
 assumes it was handed exactly two rater columns and will return a number for any other shape;
-the analyser that calls it is responsible for the extraction. That is a mistake
+the analyzer that calls it is responsible for the extraction. That is a mistake
 only a developer of this package can make, not a user, because nothing in this
 module is exported at the package top level.
 
 References
-- Cohen1960: Cohen, Jacob. "A coefficient of agreement for nominal scales."
-  Educational and Psychological Measurement 20.1 (1960): 37-46.
-- Cohen1968: Cohen, Jacob. "Weighted kappa: nominal scale agreement with
-  provision for scaled disagreement or partial credit." Psychological Bulletin
-  70.4 (1968): 213-220.
-- Conger1980: Conger, Anthony J. "Integration and generalization of kappas for
-  multiple raters." Psychological Bulletin 88.2 (1980): 322-328.
+- Cohen, J. (1960). Educational and Psychological Measurement, 20(1), 37-46.
+- Cohen, J. (1968). Psychological Bulletin, 70(4), 213-220.
+- Conger, A. J. (1980). Psychological Bulletin, 88(2), 322-328.
+- Light, R. J. (1971). Psychological Bulletin, 76(5), 365-377.
 """
 
 from __future__ import annotations
@@ -52,7 +45,7 @@ import numpy as np
 from ...contracts import EMPTY
 from ...intermediates.estimator_parts import Weights
 from ...intermediates.estimator_parts.estimator_input import EstimatorInput
-from .group_agreement import agreement_corrected_by_chance
+from .group_agreement import agreement_corrected_by_chance, observed_agreement
 
 # Shared parts -----------------------------------------------------------  #
 # Marginals are the thing this family has and the other does not. Everything
@@ -61,12 +54,11 @@ from .group_agreement import agreement_corrected_by_chance
 
 def rater_marginals(data: EstimatorInput, rows: np.ndarray | None = None) -> np.ndarray:
     """
-    Calculates p_rj.
     p_rj: how often each rater chose each category, as a proportion.
 
     p_rj is a numpy array of size n_raters by K. Row r is rater r's own distribution
     over the categories, summing to one across the categories they actually
-    used.
+    used. A rater with no ratings on these rows gets a row of zeros.
 
     ``rows`` restricts the calculation to a subset of subjects, which is what a
     pairwise coefficient needs: Cohen's kappa is defined on the subjects both
@@ -158,7 +150,7 @@ def chance_conger(marginals: np.ndarray, weights: Weights | None = None) -> floa
     """
     if weights is not None and not weights.is_identity:
         raise NotImplementedError(
-            "[chance_conger] weighted Conger's kappa is not implemented in the package."
+            "[chance_conger] Error: weighted Conger's kappa is not implemented in the package."
         )
 
     n_raters = marginals.shape[0]
@@ -222,7 +214,7 @@ def max_observed_agreement(
     )
     if not solved.success:
         raise RuntimeError(
-            f"[max_observed_agreement] the linear program did not solve: "
+            f"[max_observed_agreement] Error: the linear program did not solve: "
             f"{solved.message}"
         )
     return float(-solved.fun)
@@ -255,7 +247,7 @@ def cohen_kappa(data: EstimatorInput) -> float:
     subjects both raters rated; subjects only one of them saw are dropped
     before anything is computed.
 
-    **Assumes exactly two rater columns and does not check.** An analyser
+    **Assumes exactly two rater columns and does not check.** An analyzer
     extracts the pair -- ``EstimatorInput.select_raters`` does it -- and is
     responsible for handing over the right shape. Given three columns this
     reads the first two and returns a number for a question nobody asked.
@@ -311,7 +303,7 @@ def conger_kappa(data: EstimatorInput) -> float:
     nothing in this module does. Conger (1980) defines the coefficient for
     that design: each rater's marginals must come from the same subjects, or
     their spread measures who saw which subjects rather than how the raters
-    differ. The analysers refuse incomplete data before calling this. On two
+    differ. The analyzers refuse incomplete data before calling this. On two
     raters it is exactly Cohen's kappa.
 
     **Takes no weights**, because its weighted form is not implemented.
@@ -320,7 +312,7 @@ def conger_kappa(data: EstimatorInput) -> float:
     """
     if data.is_weighted:
         raise NotImplementedError(
-            "[conger_kappa] weighted Conger's kappa is not implemented; "
+            "[conger_kappa] Error: weighted Conger's kappa is not implemented; "
             f"data carries {data.weights.kind} weights."
         )
     return agreement_corrected_by_chance(*conger_parts(data))
@@ -334,8 +326,6 @@ def conger_parts(data: EstimatorInput) -> tuple[float, float]:
     can carry the two terms and check that they rebuild the coefficient;
     ``conger_kappa`` is built from this, so the two cannot drift.
     """
-    from .group_agreement import observed_agreement
-
     return observed_agreement(data.nij), chance_conger(rater_marginals(data))
 
 
@@ -355,7 +345,7 @@ def light_kappa(data: EstimatorInput) -> float:
     **Assumes every rater rated every subject, and does not check**, as
     nothing in this module does. Light (1971) defines the coefficient for that
     design; with missing ratings, pairs would be averaged over different
-    subjects. The analysers refuse incomplete data before calling this.
+    subjects. The analyzers refuse incomplete data before calling this.
 
     A pair whose kappa is undefined (every rating in one category, or fewer
     than two subjects) is NaN and left out of the mean.
@@ -369,7 +359,7 @@ def light_kappa(data: EstimatorInput) -> float:
     ----------
     Light, R. J. (1971). Measures of response agreement for qualitative
         data: Some generalizations and alternatives. Psychological
-        Bulletin, 76(5), 365--377.
+        Bulletin, 76(5), 365-377.
     """
     if data.is_weighted:
         raise ValueError(
@@ -400,7 +390,7 @@ def light_pair_parts(data: EstimatorInput) -> dict[tuple[int, int], tuple[float,
     }
 
 
-# Helper methods ---------------------------------------------------------  #
+# Helper functions -------------------------------------------------------  #
 
 
 def _observed_pairwise(

@@ -386,6 +386,38 @@ with one rating has no agreement to average.
 That is the whole of the difference. Alpha is not more tolerant of missing
 data; it is counting something that missing data does not disturb.
 
+### Counting by subject or by rating
+
+Fleiss' kappa was defined for panels where every subject is rated the same
+number of times ([Fleiss, 1971](#ref-fleiss1971)), and Fleiss, Nee and Landis
+([1979](#ref-fleiss1979)) leave the varying case to Landis and Koch
+([1977](#ref-landis1977)). A kappa computed on an incomplete panel therefore
+uses a generalization Fleiss did not give, and there are two natural ones:
+
+- **By subject.** Every subject counts once, however many raters saw it.
+- **By rating.** Every rating counts once, so a subject rated four times
+  weighs twice as much as one rated twice.
+
+The choice comes up twice in the formula. P_o can be the mean of each
+subject's agreement, or all agreeing pairs over all pairs. The category
+proportions p_j behind P_e can be the mean of each subject's proportions, or
+all ratings in category j over all ratings. On a complete panel both readings
+give the same numbers.
+
+This package counts **by subject**, for both halves. P_o is a mean over
+subjects, so P_e averages over the same thing; weighting one half by subject
+and the other by rating would have one formula disagree with itself. Gwet
+([2016](#ref-gwet2016)) also averages p_j by subject when ratings are missing.
+Krippendorff's alpha is, in effect, the by-rating choice: it pools pairs of
+ratings across subjects.
+
+The choice changes the answer only when the number of raters varies a lot
+**and** the heavily rated subjects were rated differently from the thinly
+rated ones. A constructed case shows how far apart the two can get: 1,000
+subjects rated by two raters (950 agreeing on A, 50 split) and 20 subjects
+rated by fifty (5 A and 45 B each). With the same P_o, Fleiss' kappa is 0.35
+with p_j by subject and 0.88 with p_j by rating.
+
 ## Reproducing these numbers
 
 Every table on this page is in
@@ -470,11 +502,23 @@ Fleiss, J. L. (1971). Measuring nominal scale agreement among many raters.
 *Psychological Bulletin*, 76(5), 378–382.
 <https://doi.org/10.1037/h0031619>
 
+<a id="ref-fleiss1979"></a>
+Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample variance of
+kappa in the case of different sets of raters. *Psychological Bulletin*, 86(5),
+974–977.
+<https://doi.org/10.1037/0033-2909.86.5.974>
+
 <a id="ref-gwet2008"></a>
 Gwet, K. L. (2008). Computing inter-rater reliability and its variance in the
 presence of high agreement. *British Journal of Mathematical and Statistical
 Psychology*, 61, 29–48.
 <https://doi.org/10.1348/000711006X126600>
+
+<a id="ref-gwet2016"></a>
+Gwet, K. L. (2016). Testing the difference of correlated agreement coefficients
+for statistical significance. *Educational and Psychological Measurement*,
+76(4), 609–637.
+<https://doi.org/10.1177/0013164415596420>
 
 <a id="ref-kraemer1992"></a>
 Kraemer, H. C. (1992). Measurement of reliability for categorical data in
@@ -490,6 +534,11 @@ medical research. *Statistics in Medicine*, 21(14), 2109–2129.
 Krippendorff, K. (2013). *Computing Krippendorff's alpha-reliability.*
 Technical report, University of Pennsylvania.
 <https://www.asc.upenn.edu/sites/default/files/2021-03/Computing%20Krippendorff%27s%20Alpha-Reliability.pdf>
+
+<a id="ref-landis1977"></a>
+Landis, J. R., & Koch, G. G. (1977). A one-way components of variance model for
+categorical data. *Biometrics*, 33(4), 671–679.
+<https://www.jstor.org/stable/2529465>
 
 <a id="ref-light1971"></a>
 Light, R. J. (1971). Measures of response agreement for qualitative data: Some

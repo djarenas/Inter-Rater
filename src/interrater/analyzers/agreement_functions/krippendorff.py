@@ -1,5 +1,6 @@
 """
-Krippendorff's alpha, which is built the other way up.
+Krippendorff's alpha, which is built differently than the coefficients
+in group_agreement and individual_marginals.
 
 Alpha measures *disagreement* and compares it with the disagreement chance
 would produce:
@@ -22,15 +23,12 @@ would produce:
   confusing a with b, 1 - W_ab, zero on the diagonal.
 
 Two differences from the kappa family. Pairs are pooled across subjects, so
-a subject with more ratings weighs more. And De draws without replacement,
-which is where the n - 1 comes from.
+a subject with more ratings weighs more (see README). And De draws without
+replacement, which is where the n - 1 comes from.
 
 References
-- Krippendorff2004: Krippendorff, Klaus. *Content Analysis: An Introduction to
-  Its Methodology.* 2nd ed., Sage, 2004, chapter 11.
-- Krippendorff2011: Krippendorff, Klaus. "Computing Krippendorff's
-  alpha-reliability." Departmental Papers, Annenberg School for Communication,
-  University of Pennsylvania, 2011.
+- Krippendorff, K. (2004). Content Analysis: An Introduction to Its
+  Methodology (2nd ed.), chapter 11. Sage.
 """
 
 from __future__ import annotations
@@ -78,7 +76,7 @@ def observed_disagreement(nij: NijMatrix, weights: Weights | None = None) -> flo
     pairable ratings, which is what weights subjects by how many pairs they
     offered instead of equally. That is the pooling described in the module
     docstring, and it is the first of the two places alpha parts company with
-    Fleiss.
+    the kappa family.
 
     Identity weights make d_ab one for every disagreement and zero on the
     diagonal, which is the unweighted case.
@@ -158,9 +156,9 @@ def krippendorff_alpha(data: EstimatorInput) -> float:
     and goes negative when raters disagree more than chance.
 
     Counts ``data`` once (``data.nij``, K wide) and reads ``data.weights``.
-    Unlike the AC1 family it has a published weighted form:
-    the cost of confusing two categories is one minus their weight, entering
-    both terms identically. Identity weights give the nominal case.
+    It has a published weighted form: the cost of confusing two categories is
+    one minus their weight, entering both terms identically. Identity weights
+    give the nominal case.
 
     Returns NaN when expected disagreement is zero, which happens when every
     pairable rating went to one category. Bootstrap
