@@ -6,6 +6,11 @@ coefficient on one data slice. A PermutationAnalysis enumerates subsets
 (pairs, leave-one-out, any size), calls an estimator on each, and assembles
 the results.
 
+Pairwise results show which pairs agree more or less than others. A rater
+whose pairs disagree more is not necessarily wrong: they may have more
+training or more context. Low agreement suggests the raters are not
+interchangeable, not which of them is right.
+
 
 ## Hierarchy
 
