@@ -38,18 +38,18 @@ class PermutationResult(PanelResult):
 
     I am the permutation-branch counterpart of PointEstimateResult. Where
     PointEstimateResult holds one number for one coefficient, my children
-    hold C(n_raters, k) numbers (one per subset or pair) -- plus summary
+    hold C(n_raters, k) numbers (one per subset or pair), plus summary
     statistics and bootstrap intervals. The two branches share
     PanelResult as their root but are otherwise independent.
 
-    I hold only what both children genuinely share: which coefficient was
+    I hold only what all my child classes share: which coefficient was
     computed. The panel's profiles, the interval method and the weighting
     are held and checked by my parent, PanelResult, as for a
     PointEstimateResult.
 
-    All statistical substance -- observed values, means, bootstrap
-    distributions, per-pair or per-subset CIs -- lives on the children,
-    where the vocabulary and semantics belong. Pairwise talks about
+    All statistical substance (observed values, means, bootstrap
+    distributions, per-pair or per-subset CIs) lives on the child
+    classes, where the vocabulary and semantics belong. Pairwise talks about
     "pairs," subset talks about "subsets." The parent does not impose
     either vocabulary.
 
@@ -74,9 +74,14 @@ class PermutationResult(PanelResult):
     the weighting every pair or subset was computed with, always
     "identity" for a coefficient with no weighted form; and random_state,
     the seed every pair's or subset's bootstrap stream was spawned from.)
+
+    Properties
+    ----------
+    rater_names : tuple[str, ...]
+        The raters in position order, read from rater_profile.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
@@ -260,8 +265,7 @@ class PermutationResult(PanelResult):
 
         Each unit is the coefficient's own result class or NotComputed, keyed
         by a sorted tuple of k rater indices, built with my interval method.
-        The mean must be the mean of the units' points that are defined: a
-        mean that disagrees with its own units was built from something else.
+        The mean must be the average of point_estimates that are defined.
         """
         from ...not_computed import NotComputed
         from ..analyzer_results.point_estimate_result import PointEstimateResult
@@ -365,7 +369,7 @@ class PermutationResult(PanelResult):
             agree = math.isclose(theirs, mean, rel_tol=1e-12, abs_tol=1e-12)
         if not agree:
             raise ValueError(
-                f"the mean is {mean!r}, but the {word}s' defined points "
+                f"the mean is {mean!r}, but the {word}s' defined point estimates "
                 f"average {theirs!r}"
             )
 
@@ -392,8 +396,8 @@ class PermutationResult(PanelResult):
         The mean's interval prints itself, so its fallbacks and failures
         travel with it. The seed ends the data line: every pair's or subset's
         bootstrap stream was spawned from it. Up to MAX_ROWS_PRINTED rows are
-        listed; above that,
-        a line points to to_frame(), which holds them all.
+        listed; above that, a line points to to_frame(), which holds them
+        all.
         """
         from ....contracts import MAX_ROWS_PRINTED
 

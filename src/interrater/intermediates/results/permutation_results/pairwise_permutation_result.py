@@ -1,4 +1,3 @@
-
 """Result for pairwise permutation analysis."""
 
 from __future__ import annotations
@@ -33,15 +32,14 @@ class PairwisePermutationResult(PermutationResult):
     I hold two kinds of statistics, and the field names make them unmistakable:
 
     **Each pair (rater heterogeneity):**
-    pair_results holds, for every pair, the coefficient's own result -- a
-    pair of Cohen's kappa is a CohenKappaResult, with its point, interval,
-    draws, parts and profiles, printed and checked like any single run --
-    or NotComputed saying why the pair has none (raters 0 and 4 share 1
-    subject). They answer "how do the raters compare to each other?"
+    pair_results holds, for every pair, the coefficient's own result (e.g.
+    CohenKappaResult) or NotComputed saying why the pair has none (e.g.
+    "raters 0 and 4 share 1 subject"). They answer "how do the raters
+    compare to each other?"
 
     - pair_results: each pair's result, or NotComputed
     - n_pairs: C(n_raters, 2)
-    - mean_over_pairs: the mean of the pairs' defined points
+    - mean_over_pairs: the mean of the pairs' defined point estimates
 
     **The mean's bootstrap (over draws, sampling uncertainty):**
     Fields prefixed with ``bootstrap_``. Each pair's own interval and draws
@@ -59,10 +57,9 @@ class PairwisePermutationResult(PermutationResult):
       a pair), but the mean is computed across independently-drawn pair
       values, breaking the within-draw correlations.
 
-    The per-pair bootstrap is the same regardless of method -- resampling
+    The per-pair bootstrap is the same regardless of method: resampling
     subjects within a pair. The method only affects how per-pair draws are
-    combined into the mean. The analyzer can produce two result objects
-    (one per method) when both are wanted.
+    combined into the mean.
 
     Fields:
 
@@ -71,8 +68,8 @@ class PairwisePermutationResult(PermutationResult):
 
     Observed spread and bootstrap width answer different questions with
     different remedies. High spread across pairs means raters disagree
-    differently -- maybe train one of them. Wide bootstrap CIs means not
-    enough subjects to pin the numbers down -- maybe collect more data.
+    differently. Wide bootstrap CIs means not enough subjects to pin the
+    numbers down.
 
     Pairs are tuples of rater indices (0-based, sorted). The raters' names
     are in rater_profile.rater_names.
@@ -111,11 +108,11 @@ class PairwisePermutationResult(PermutationResult):
         are NotComputed when the analysis ran with keep_draws false. A pair
         with fewer than 2 shared subjects holds NotComputed instead,
         naming the count. A pair whose coefficient is undefined (all
-        ratings in one category) has a result with a NaN point.
+        ratings in one category) has a result with a NaN point estimate.
     n_pairs : int
         Number of pairs: C(n_raters, 2).
     mean_over_pairs : float
-        Mean of the pairs' defined points. Checked against them.
+        Mean of the pairs' defined point estimates. Checked against them.
     bootstrap_mean_method : str | None
         Which procedure produced the mean-level bootstrap:
         "correlated" (same resampled subjects across all pairs in each
@@ -124,13 +121,12 @@ class PairwisePermutationResult(PermutationResult):
         requested.
     bootstrap_ci_of_mean : BootstrapCIResult | None
         Bootstrap CI on the mean, carrying which method ran and how many
-        draws failed. None means no bootstrap of the mean was requested,
-        which is a different statement from an interval whose
-        ``method_used`` is None -- that one was attempted and every draw
-        failed.
+        draws failed. None means no bootstrap of the mean was requested.
+        (this double meaning of None is a problem, we may need to do a new
+        small class)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
@@ -191,7 +187,7 @@ class PairwisePermutationResult(PermutationResult):
             )
 
         # Each pair is its coefficient's result or NotComputed, and the mean
-        # is the mean of their defined points
+        # is the mean of their defined point estimates
         try:
             self._check_unit_results(
                 self.pair_results, 2, self.n_pairs, self.mean_over_pairs, "pair",

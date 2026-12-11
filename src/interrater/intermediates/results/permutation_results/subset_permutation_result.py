@@ -32,17 +32,17 @@ class SubsetPermutationResult(PermutationResult):
     I hold two kinds of statistics, and the field names make them unmistakable:
 
     **Each subset (rater heterogeneity):**
-    subset_results holds, for every subset, the coefficient's own result --
-    a subset of Fleiss' kappa is a FleissKappaResult, with its point,
-    interval, draws, parts and profiles, printed and checked like any single
-    run -- or NotComputed saying why the subset has none. They answer "how
-    does agreement scale with panel size, and which subgroups agree more or
-    less?"
+    subset_results holds, for every subset, the coefficient's own result
+    (a subset of Fleiss' kappa is a FleissKappaResult, with its point
+    estimate, interval, draws, parts and profiles, printed and checked like
+    any single run) or NotComputed saying why the subset has none. They
+    answer "how does agreement scale with panel size, and which subgroups
+    agree more or less?"
 
     - subset_results: each subset's result, or NotComputed
     - n_subsets: C(n_raters, k)
     - subset_k: the size of each subset
-    - mean_over_subsets: the mean of the subsets' defined points
+    - mean_over_subsets: the mean of the subsets' defined point estimates
 
     **The mean's bootstrap (over draws, sampling uncertainty):**
     Fields prefixed with ``bootstrap_``. Each subset's own interval and
@@ -60,7 +60,7 @@ class SubsetPermutationResult(PermutationResult):
       a subset), but the mean is computed across independently-drawn subset
       values, breaking the within-draw correlations.
 
-    The per-subset bootstrap is the same regardless of method -- resampling
+    The per-subset bootstrap is the same regardless of method: resampling
     subjects within a subset. The method only affects how per-subset draws
     are combined into the mean.
 
@@ -71,8 +71,8 @@ class SubsetPermutationResult(PermutationResult):
 
     Observed spread and bootstrap width answer different questions with
     different remedies. High spread across subsets means agreement depends
-    on which raters are in the panel -- maybe some raters need calibration.
-    Wide bootstrap CIs means not enough subjects to pin the numbers down --
+    on which raters are in the panel; maybe some raters need calibration.
+    Wide bootstrap CIs means not enough subjects to pin the numbers down;
     maybe collect more data.
 
     Subsets are tuples of rater indices (0-based, sorted). The raters' names
@@ -113,13 +113,13 @@ class SubsetPermutationResult(PermutationResult):
         keep_draws false. A subset with fewer than 2 such subjects, or with
         a rater who rated none of them, holds NotComputed instead, saying
         which. A subset whose coefficient is undefined (all ratings in one
-        category) has a result with a NaN point.
+        category) has a result with a NaN point estimate.
     n_subsets : int
         Number of subsets: C(n_raters, k).
     subset_k : int
         The size of each subset. Must be >= 2.
     mean_over_subsets : float
-        Mean of the subsets' defined points. Checked against them.
+        Mean of the subsets' defined point estimates. Checked against them.
     bootstrap_mean_method : str | None
         Which procedure produced the mean-level bootstrap:
         "correlated" (same resampled subjects across all subsets in each
@@ -130,11 +130,11 @@ class SubsetPermutationResult(PermutationResult):
         Bootstrap CI on the mean, carrying which method ran and how many
         draws failed. None means no bootstrap of the mean was requested,
         which is a different statement from an interval whose
-        ``method_used`` is None -- that one was attempted and every draw
+        ``method_used`` is None: that one was attempted and every draw
         failed.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
@@ -211,7 +211,7 @@ class SubsetPermutationResult(PermutationResult):
             )
 
         # Each subset is its coefficient's result or NotComputed, and the
-        # mean is the mean of their defined points
+        # mean is the mean of their defined point estimates
         try:
             self._check_unit_results(
                 self.subset_results, self.subset_k, self.n_subsets,

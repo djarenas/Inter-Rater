@@ -31,9 +31,8 @@ class MultiKSubsetResult(PermutationResult):
 
     I wrap one SubsetPermutationResult per k value. Whether the user
     requested subset_k=3, subset_k=[2, 3, 4], or subset_k="all", the
-    analysis always produces me. A single k produces a dict with one key --
-    the structure is identical either way, so the visualizer has one code
-    path.
+    analysis always produces me. A single k produces a dict with one key;
+    the structure is consistent to ease digestion by visualizers.
 
     Each per-k result is a complete SubsetPermutationResult with its own
     subset_results, mean_over_subsets, and (optionally) its own bootstrap
@@ -41,9 +40,9 @@ class MultiKSubsetResult(PermutationResult):
     agreement among triples" are different quantities, so each k gets
     its own mean bootstrap.
 
-    I carry the shared metadata (coefficient_name, ci_method,
-    balance_profile) once at my level. Every per-k result shares these
-    values -- I validate that on construction.
+    I carry the shared metadata once at my level, and validate that every
+    per-k result has the same coefficient_name, ci_method, profiles,
+    weighting and random_state.
 
     Attributes
     ----------
@@ -80,7 +79,7 @@ class MultiKSubsetResult(PermutationResult):
         per_k_results keys.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile

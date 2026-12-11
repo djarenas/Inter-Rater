@@ -563,7 +563,7 @@ class TestPointEstimateResultConstruction:
             PointEstimateResult(
                 point_estimate=0.75,
                 confidence_interval=None,
-                
+
                 balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
                 **_NOT_UNDER_TEST,
             )
@@ -574,7 +574,7 @@ class TestPointEstimateResultConstruction:
             PointEstimateResult(
                 point_estimate=0.75,
                 confidence_interval=_ci_around(0.75),
-                
+
                 balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
                 **_NOT_UNDER_TEST,
             )
@@ -585,7 +585,7 @@ class TestPointEstimateResultConstruction:
         r = PointEstimateResult(
             point_estimate=0.5,
             confidence_interval=ci,
-            
+
             balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         )
@@ -609,7 +609,7 @@ class TestPointEstimateResultConstruction:
         r = PointEstimateResult(
             point_estimate=0.5,
             confidence_interval=_ci_around(0.5),
-            
+
             balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         )
@@ -655,7 +655,7 @@ class TestPointEstimateResultConstruction:
         """A result that says bca cannot hold an interval asked for as percentile."""
         with pytest.raises(ValueError, match="ci_method is 'bca' but confidence_interval was asked for with 'percentile'"):
             FleissKappaResult(
-                point_estimate=0.6, confidence_interval=_ci_around(0.6), 
+                point_estimate=0.6, confidence_interval=_ci_around(0.6),
                 balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_pooled(0.6),
             )
@@ -1919,7 +1919,7 @@ class TestPairwisePermutationResultValidation:
 
     def test_mean_must_be_the_pairs_mean(self):
         """A mean that disagrees with its own pairs was built from something else."""
-        with pytest.raises(ValueError, match="the mean is 0.6, but the pairs' defined points average 0.5"):
+        with pytest.raises(ValueError, match="the mean is 0.6, but the pairs' defined point estimates average 0.5"):
             PairwisePermutationResult(**_pairwise_kwargs(mean_over_pairs=0.6))
 
     def test_not_computed_pair_left_out_of_the_mean(self):
@@ -2256,7 +2256,7 @@ class TestSubsetPermutationResultValidation:
             SubsetPermutationResult(**_subset_kwargs(subset_results=units))
 
     def test_mean_must_be_the_subsets_mean(self):
-        with pytest.raises(ValueError, match="the subsets' defined points average 0.5"):
+        with pytest.raises(ValueError, match="the subsets' defined point estimates average 0.5"):
             SubsetPermutationResult(**_subset_kwargs(mean_over_subsets=0.6))
 
     def test_not_computed_subset_left_out_of_the_mean(self):
@@ -2746,7 +2746,7 @@ class TestMultiKSubsetResultStr:
             mean_over_subsets=SUBSET_K2_MEAN,
             bootstrap_mean_method="correlated",
             bootstrap_ci_of_mean=_ci(0.45, 0.55, n_resamples=3),
-            
+
         )
         result_k3 = SubsetPermutationResult(
             coefficient_name="fleiss_kappa",
@@ -2786,7 +2786,7 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             bootstrap_mean_method="correlated",
             bootstrap_ci_of_mean=_undefined_ci(method_intended="percentile"),
-            
+
         ))
         r = MultiKSubsetResult(
             coefficient_name="fleiss_kappa",
@@ -2807,7 +2807,7 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             bootstrap_mean_method="correlated",
             bootstrap_ci_of_mean=_ci(0.45, 0.55, n_failed=312),
-            
+
         ))
         r = MultiKSubsetResult(
             coefficient_name="fleiss_kappa",
