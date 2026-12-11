@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
-    from ...injectors import InjectorConfig
+    from ...injectors.configs import InjectorConfig
     from .hypothesis_test_config import HypothesisTestConfig
     from .convergence_test_config import ConvergenceTestConfig
 
@@ -53,7 +53,7 @@ class FleissKappaConfig(GroupCoefficientConfig):
     (all other fields inherited from GroupCoefficientConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int
@@ -65,7 +65,7 @@ class FleissKappaConfig(GroupCoefficientConfig):
     injection: tuple[InjectorConfig, ...] | None
     # Inherited from parent class GroupCoefficientConfig
     rater_jackknife: bool
-    # Override parent default: Fleiss prefers balance by default
+    # Inherited from parent class GroupCoefficientConfig, with a different default
     balanced_data_only: bool = True
 
     # Constructor ------------------------------------------------------------ #
@@ -80,7 +80,7 @@ class FleissKappaConfig(GroupCoefficientConfig):
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         # Fleiss has a published closed-form null variance (Fleiss, Nee &
-        # Landis 1979, Eq. 12), so parametric_null is permitted here -- and
+        # Landis 1979, Eq. 12), so parametric_null is permitted here, and
         # warned about, since the variance it uses is the right one for a
         # test and the wrong one for an interval. Called last, and from here
         # rather than from the base class: the five configs that reject this

@@ -18,10 +18,8 @@ _ERROR_PREFIX = "[PermutationConfig] Error"
 @dataclass(frozen=True, kw_only=True)
 class PermutationConfig(ABC):
     """
-    I am the abstract base configuration for permutation analysis. Build
-    PairwisePermutationConfig or SubsetPermutationConfig; I cannot be built
-    myself, since only they know how to turn config_of_coefficient into its
-    config.
+    I am the abstract base configuration for permutation analysis, and am
+    extended by PairwisePermutationConfig or SubsetPermutationConfig.
 
     Permutation analysis computes a coefficient across multiple rater
     combinations (pairs, subsets). I hold three things:
@@ -36,9 +34,11 @@ class PermutationConfig(ABC):
     coefficients. Subclasses (PairwisePermutationConfig,
     SubsetPermutationConfig) further validate that the coefficient is
     appropriate for their specific permutation mode, and that
-    config_of_coefficient is the right type. I check the "independent"
-    mean against config_of_coefficient, since it draws from the
-    per-combination bootstrap that config controls.
+    config_of_coefficient is the right type.
+
+    If bootstrap_mean_config asks for the "independent" mean, I check that
+    config_of_coefficient allows it: at least 2 draws per combination, and
+    ci_method "percentile" (BCa not implemented for this choice).
 
     Attributes
     ----------
@@ -73,16 +73,14 @@ class PermutationConfig(ABC):
     keep_draws : bool, default True
         Whether the result keeps each pair's or subset's bootstrap draws.
         False tosses each unit's draws once its interval is built and its
-        share of the mean added, so memory does not grow with the number of
-        units. Every value and interval is the same either way.
+        share of the mean added, to save memory.
     max_evaluations : int, default GUARD_MAX_EVALUATIONS (2,000,000)
         The most times the run may compute the coefficient. The analysis
-        counts them before anything runs and refuses a run above this, so a
-        run far longer than expected stops at once with the reason. Raise it
-        to run larger analyses on purpose.
+        counts them before anything runs and refuses a run above this.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
 
     # Required (no defaults)
     coefficient_to_compute: str
@@ -217,10 +215,10 @@ class PermutationConfig(ABC):
                         f"config_of_coefficient.ci_method='percentile', got "
                         f"'{coc.ci_method}'. BCa's acceleration needs a "
                         f"jackknife that leaves out the units the bootstrap "
-                        f"resamples; the independent mean resamples each "
-                        f"combination separately and mixes the draws, so no "
-                        f"jackknife matches it. Use 'percentile', or method "
-                        f"'correlated'."
+                        f"resamples. The independent mean resamples each "
+                        f"combination separately and mixes the draws; "
+                        f"therefore, the jackknife does not work the same way "
+                        f"here. Use 'percentile', or method 'correlated'."
                     )
 
     # Private helpers -------------------------------------------------------- #
@@ -235,7 +233,7 @@ class PermutationConfig(ABC):
         and hydrates bootstrap_mean_config from a sub-dict into a
         PermutationBootstrapMeanConfig object.
 
-        Does NOT hydrate config_of_coefficient -- that requires knowing
+        Does NOT hydrate config_of_coefficient: that requires knowing
         which AnalyzerConfig subclass to use, which is the child's job.
 
         Parameters
@@ -292,9 +290,8 @@ class PermutationConfig(ABC):
         The AnalyzerConfig subclass for a coefficient name, or None if
         unknown.
 
-        The one map both children use, to check config_of_coefficient and to
-        build it from a dict. The leaf configs are imported inside, so
-        importing this module does not import all of them.
+        The leaf configs are imported here; this prevents
+        importing all of the leaf config modules when this module is imported.
         """
         from .brennan_prediger_config import BrennanPredigerConfig
         from .cohen_kappa_config import CohenKappaConfig
@@ -324,7 +321,7 @@ class PermutationConfig(ABC):
 
         Abstract: each child calls ``cls._prepare_dict(data_dict)`` for the
         shared work, then turns config_of_coefficient into the right
-        AnalyzerConfig subclass, which only the child knows.
+        AnalyzerConfig subclass (which only the child class knows).
 
         Parameters
         ----------
@@ -369,9 +366,12 @@ class PermutationConfig(ABC):
         ------
         FileNotFoundError
             If the YAML file does not exist.
+        TypeError
+            If the file does not hold a mapping, or configuration values have
+            the wrong type.
         ValueError
-            If the YAML contains unknown keys, or configuration values fail
-            validation.
+            If the file is empty, contains unknown keys, or configuration
+            values fail validation.
         """
         import yaml
 

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
-    from ...injectors import InjectorConfig
+    from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
@@ -21,15 +21,17 @@ class KrippendorffAlphaConfig(GroupCoefficientConfig):
     I am the configuration for Krippendorff's alpha analysis.
 
     Krippendorff's alpha measures disagreement rather than agreement
-    (Krippendorff 2011):
+    (Krippendorff 2004, chapter 11):
 
         alpha = 1 - Do / De
 
     where Do is the observed disagreement pooled across all pairable rating
     pairs, and De is the expected disagreement under random permutation of
-    the same ratings. Written with Po = 1 - Do and Pe = 1 - De, this is the
-    kappa family's ``(Po - Pe) / (1 - Pe)``, but the two compute Po and Pe
-    differently.
+    the same ratings.
+
+    Using the terminology of other coefficients, Do = 1 - Po and De = 1 - Pe;
+    however, the equations are not identical to any of the group or marginal
+    coefficients.
 
     Alpha handles missing data natively. There is no assumption that every
     subject was rated the same number of times or by the same raters. A
@@ -49,9 +51,8 @@ class KrippendorffAlphaConfig(GroupCoefficientConfig):
 
     References
     ----------
-    - Krippendorff, K. (2011). Computing Krippendorff's alpha-reliability.
-      Departmental Papers, Annenberg School for Communication, University
-      of Pennsylvania.
+    - Krippendorff, K. (2004). Content Analysis: An Introduction to Its
+      Methodology (2nd ed.), chapter 11. Sage.
 
     Attributes
     ----------
@@ -60,7 +61,7 @@ class KrippendorffAlphaConfig(GroupCoefficientConfig):
     (all other fields inherited from GroupCoefficientConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

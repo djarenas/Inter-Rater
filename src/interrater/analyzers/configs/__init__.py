@@ -2,8 +2,8 @@
 
 Every analyzer is configured via a frozen dataclass that declares all
 analytical decisions upfront: bootstrap resamples, confidence level, CI method,
-random seed, and optional convergence diagnostics. Configurations load from
-YAML and are fully auditable.
+random seed, and optional hypothesis test and injection. Configurations load
+from YAML and are fully auditable.
 
 Hierarchy:
   AnalyzerConfig (base)
@@ -14,14 +14,14 @@ Hierarchy:
     │   ├── BrennanPredigerConfig
     │   └── KrippendorffAlphaConfig
     │
-    ├── IndividualMarginalConfig
-    │   ├── CohenKappaConfig
-    │   ├── CongerKappaConfig
-    │   └── LightKappaConfig
-    │
-    └── PermutationConfig (abstract; holds nested AnalyzerConfig)
-        ├── PairwisePermutationConfig
-        └── SubsetPermutationConfig
+    └── IndividualMarginalConfig
+        ├── CohenKappaConfig
+        ├── CongerKappaConfig
+        └── LightKappaConfig
+
+  PermutationConfig (abstract; holds a nested AnalyzerConfig)
+    ├── PairwisePermutationConfig
+    └── SubsetPermutationConfig
 
 Supporting types:
   HypothesisTestConfig (hypothesis testing against H₀: coefficient = 0)

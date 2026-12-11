@@ -20,10 +20,10 @@ class CongerKappaConfig(IndividualMarginalConfig):
     """
     I am the configuration for Conger's kappa analysis.
 
-    Conger's kappa (Conger 1980) generalises Cohen's kappa to two or more
+    Conger's kappa (Conger 1980) generalizes Cohen's kappa to two or more
     raters while preserving individual marginals. Where Fleiss' kappa
     pools marginal distributions across raters, Conger's kappa keeps each
-    rater's own category distribution in the chance term -- the same principle
+    rater's own category distribution in the chance term: the same principle
     as Cohen's, extended beyond a single pair.
 
     This makes Conger's kappa the multi-rater member of the individual-marginal
@@ -42,7 +42,7 @@ class CongerKappaConfig(IndividualMarginalConfig):
     References
     ----------
     Conger, A. J. (1980). Integration and generalization of kappas for
-        multiple raters. Psychological Bulletin, 88(2), 322--328.
+        multiple raters. Psychological Bulletin, 88(2), 322-328.
 
     Attributes
     ----------
@@ -56,7 +56,7 @@ class CongerKappaConfig(IndividualMarginalConfig):
     (all other fields inherited from IndividualMarginalConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

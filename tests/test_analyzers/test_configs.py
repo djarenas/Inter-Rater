@@ -717,7 +717,7 @@ class TestPairwisePermutationConfig:
         """No jackknife matches the independent mean, so BCa has no
         acceleration to use. Refused when the config is built."""
         coc_cls = CohenKappaConfig if coefficient == "cohen_kappa" else FleissKappaConfig
-        with pytest.raises(ValueError, match="no jackknife matches it"):
+        with pytest.raises(ValueError, match="jackknife does not work the same way"):
             config_cls(
                 coefficient_to_compute=coefficient,
                 config_of_coefficient=coc_cls(ci_method="bca"),

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
-    from ...injectors import InjectorConfig
+    from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
@@ -29,7 +29,7 @@ class ScottsConfig(GroupCoefficientConfig):
     Scott's pi is historically important. It is defined only for two raters.
     Fleiss (1971) generalized it to many raters by keeping the same observed
     agreement and chance formulas. At two raters, Fleiss' kappa *is* Scott's
-    pi -- they are algebraically identical.
+    pi; they are algebraically identical.
 
     This class exists to:
     - Honor Scott's contribution and the many papers citing him
@@ -47,24 +47,24 @@ class ScottsConfig(GroupCoefficientConfig):
 
     Because Scott's pi is algebraically identical to Fleiss' kappa at two
     raters, the parametric null variance formula (Fleiss, Nee & Landis 1979,
-    Eq. 12) is available here -- ci_method='parametric_null' is allowed.
+    Eq. 12) is available here: ci_method='parametric_null' is allowed.
 
     References
     ----------
     Scott, W. A. (1955). Reliability of content analysis: The case of
-        nominal scale coding. Public Opinion Quarterly, 19(3), 321--325.
+        nominal scale coding. Public Opinion Quarterly, 19(3), 321-325.
     Fleiss, J. L. (1971). Measuring nominal scale agreement among many
-        raters. Psychological Bulletin, 76(5), 378--382.
+        raters. Psychological Bulletin, 76(5), 378-382.
     Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
         variance of kappa in the case of different sets of raters.
-        Psychological Bulletin, 86(5), 974--977.
+        Psychological Bulletin, 86(5), 974-977.
 
     Attributes
     ----------
     (all fields inherited from GroupCoefficientConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int
@@ -92,6 +92,6 @@ class ScottsConfig(GroupCoefficientConfig):
         # Scott's pi equals Fleiss' kappa at two raters, so it inherits the
         # same closed-form null variance and the same caveat about using it
         # for an interval. Called last, and from here rather than from the
-        # base class -- see AnalyzerConfig._warn_parametric_null.
+        # base class; see AnalyzerConfig._warn_parametric_null.
         if self.ci_method == "parametric_null":
             self._warn_parametric_null()

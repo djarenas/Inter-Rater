@@ -23,30 +23,38 @@ class PairwisePermutationConfig(PermutationConfig):
     I am the configuration for pairwise permutation analysis.
 
     I configure a coefficient computed for each of the C(n_raters, 2) pairs
-    of raters. This shows which pairs agree less than others, which can point
-    to raters who are not interchangeable. A rater whose pairs disagree more
-    is not necessarily wrong: they may have more training or more context.
-    Low agreement suggests the raters are not interchangeable, not which of
-    them is right.
+    of raters. This can show which pairs agree more/less than others.
 
     I enforce that:
-    - coefficient_to_compute is in PAIRWISE_PERMUTATION_COEFFICIENTS
+    - coefficient_to_compute is in ``contracts.PAIRWISE_PERMUTATION_COEFFICIENTS``
     - config_of_coefficient is the correct config type for that coefficient
     - subset_k must be None (pairwise is fixed at k=2)
-    """
-    # Attribute declaration
 
-    # Inherited from PermutationConfig
+    Attributes
+    ----------
+    coefficient_to_compute : str
+        Must be one of ``contracts.PAIRWISE_PERMUTATION_COEFFICIENTS``.
+    config_of_coefficient : AnalyzerConfig
+        The nested config matching the coefficient
+        (CohenKappaConfig, FleissKappaConfig, etc.)
+    subset_k : None, default None
+        Must be None; pairwise is fixed at k = 2.
+    (bootstrap_mean_config, balanced_data_only, keep_draws and
+    max_evaluations as in PermutationConfig)
+    """
+    # Attribute declarations
+
+    # Inherited from parent class PermutationConfig
     coefficient_to_compute: str
     # Checked against coefficient_to_compute
     config_of_coefficient: AnalyzerConfig
-    # Must be None: pairwise is k = 2 (a leftover from a subset config is
-    # refused)
-    subset_k: int | None
     bootstrap_mean_config: PermutationBootstrapMeanConfig | None
     balanced_data_only: bool
     keep_draws: bool
     max_evaluations: int
+    # Must be None: pairwise is k = 2 (a leftover from a subset config is
+    # refused)
+    subset_k: int | None
 
     # Constructor ------------------------------------------------------------ #
 

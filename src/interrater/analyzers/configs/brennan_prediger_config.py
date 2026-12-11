@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
-    from ...injectors import InjectorConfig
+    from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
@@ -43,7 +43,7 @@ class BrennanPredigerConfig(GroupCoefficientConfig):
     ----------
     - Brennan, R. L., & Prediger, D. J. (1981). Coefficient kappa: Some
       uses, misuses, and alternatives. Educational and Psychological
-      Measurement, 41(3), 687--699.
+      Measurement, 41(3), 687-699.
     - Gwet, K. L. (2026). irrCAC: Computing the Extent of Agreement among
       Raters with Chance-Corrected Agreement Coefficient (CAC). R package
       version 1.4.
@@ -56,7 +56,7 @@ class BrennanPredigerConfig(GroupCoefficientConfig):
     (all other fields inherited from GroupCoefficientConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

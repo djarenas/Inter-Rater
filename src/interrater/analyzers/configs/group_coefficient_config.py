@@ -46,7 +46,7 @@ class GroupCoefficientConfig(AnalyzerConfig):
         numbers meanwhile.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

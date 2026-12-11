@@ -38,7 +38,7 @@ class IndividualMarginalConfig(AnalyzerConfig):
     (all other fields inherited from AnalyzerConfig)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

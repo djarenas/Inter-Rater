@@ -10,7 +10,7 @@ from .group_coefficient_config import GroupCoefficientConfig
 if TYPE_CHECKING:
     from .hypothesis_test_config import HypothesisTestConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from ...injectors import InjectorConfig
+    from ...injectors.configs import InjectorConfig
 
 _ERROR_PREFIX = "[GwetAC1Config] Error"
 
@@ -27,8 +27,8 @@ class GwetAC1Config(GroupCoefficientConfig):
 
         Pe = sum_j p_j (1 - p_j) / (K - 1)
 
-    When prevalence is skewed (one category dominates), Pe is small, so AC1
-    stays close to Po.
+    When prevalence is skewed (one category dominates), Pe gets smaller, so
+    AC1 stays close to Po.
 
     With ordered or weighted categories in the semantics, the analyzer
     computes AC2, the weighted AC1. Weights are not configured here.
@@ -39,7 +39,7 @@ class GwetAC1Config(GroupCoefficientConfig):
     ----------
     - Gwet, K. L. (2008). Computing inter-rater reliability and its variance
       in the presence of high agreement. British Journal of Mathematical and
-      Statistical Psychology, 61(1), 29--48.
+      Statistical Psychology, 61(1), 29-48.
     - Gwet, K. L. (2021). Handbook of Inter-Rater Reliability (5th ed.),
       Vol. 1: Analysis of Categorical Ratings. AgreeStat Analytics.
       Chapter 4, AC2.
@@ -53,7 +53,7 @@ class GwetAC1Config(GroupCoefficientConfig):
     AnalyzerConfig)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

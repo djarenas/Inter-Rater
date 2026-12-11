@@ -10,7 +10,7 @@ from .individual_marginal_config import IndividualMarginalConfig
 if TYPE_CHECKING:
     from .hypothesis_test_config import HypothesisTestConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from ...injectors import InjectorConfig
+    from ...injectors.configs import InjectorConfig
 
 _ERROR_PREFIX = "[CohenKappaConfig] Error"
 
@@ -27,7 +27,7 @@ class CohenKappaConfig(IndividualMarginalConfig):
 
     I support weighting for ordinal data (Cohen 1968). When the semantics of
     the ratings declares ordered categories ("linear" or "quadratic") or a
-    weight matrix, disagreements between adjacent categories are penalised
+    weight matrix, disagreements between adjacent categories are penalized
     less than disagreements between distant ones. Unordered categories give
     the unweighted form, which treats all disagreements equally.
 
@@ -37,13 +37,13 @@ class CohenKappaConfig(IndividualMarginalConfig):
     References
     ----------
     Cohen, J. (1960). A coefficient of agreement for nominal scales.
-        Educational and Psychological Measurement, 20(1), 37--46.
-    Cohen, J. (1968). Weighted kappa: Nominal scale agreement provision
+        Educational and Psychological Measurement, 20(1), 37-46.
+    Cohen, J. (1968). Weighted kappa: Nominal scale agreement with provision
         for scaled disagreement or partial credit. Psychological Bulletin,
-        70(4), 213--220.
+        70(4), 213-220.
     Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample
         standard errors of kappa and weighted kappa. Psychological
-        Bulletin, 72(5), 323--327.
+        Bulletin, 72(5), 323-327.
 
     Attributes
     ----------
@@ -56,7 +56,7 @@ class CohenKappaConfig(IndividualMarginalConfig):
     (all other fields inherited from IndividualMarginalConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int
@@ -97,10 +97,10 @@ class CohenKappaConfig(IndividualMarginalConfig):
             )
 
         # Cohen has a published closed-form null variance (Fleiss, Cohen &
-        # Everitt 1969), so parametric_null is permitted here -- and warned
+        # Everitt 1969), so parametric_null is permitted here, and warned
         # about, since that variance is the right one for a test and the
         # wrong one for an interval. Called last, and from here rather than
-        # from the base class -- see AnalyzerConfig._warn_parametric_null.
+        # from the base class; see AnalyzerConfig._warn_parametric_null.
         if self.ci_method == "parametric_null":
             self._warn_parametric_null()
 

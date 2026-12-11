@@ -1,216 +1,243 @@
-# Analyzer Configurations
+# Permutation Analysis
 
-Every analyzer is configured by a frozen dataclass that declares its
-decisions up front. One of their utilities is that they can be built from
-a YAML file that can be easily archived, modified, and/or shown to collaborators (or your future self).
+Permutation analyses run a coefficient across subsets of the rater panel.
+They are standalone, not in the Analyzer tree. An Analyzer computes one
+coefficient on one data slice. A PermutationAnalysis enumerates subsets
+(pairs, leave-one-out, any size), calls an estimator on each, and assembles
+the results.
 
-The decisions are such as: number of bootstrap resamples, confidence level, CI method, random
-seed, hypothesis testing, injection, and convergence diagnostics.
+Pairwise results show which pairs agree more or less than others. A rater
+whose pairs disagree more is not necessarily wrong: they may have more
+training or more context. Low agreement suggests the raters are not
+interchangeable, not which of them is right.
 
-Configurations were designed to load from YAML (`build_from_yaml`), but the plain dicts
-(`build_from_dict`) option is also availble. `summary()` reports them.
-
-## Principles taking advantage of the OOP
-
-**Refuse nonsensical choices at construction.** A setting a coefficient cannot use (e.g.
-`parametric_null` for a coefficient with no null variance) is refused when
-the config is built, with a message saying why. Requirements that depend on
-the data, such as weights from the semantics, are checked by the analyzer. More obvious mistakes
-such as strings in numbers, or negative numbers of bootstraps, are also refused this early
-with easily traceable errors. The object is not built if mistakes are found.
-
-**Validation flows upward in the inheritance** Leaf, then intermediate, then base: each class
-calls `super().__post_init__()` and wraps it so its own name prefixes any
-error.
-
-**Versioned.** Every `summary()` includes `_package_version`.
 
 ## Hierarchy
 
 ```
-AnalyzerConfig (base)
-  ├── GroupCoefficientConfig
-  │   ├── FleissKappaConfig
-  │   ├── ScottsConfig
-  │   ├── GwetAC1Config
-  │   ├── BrennanPredigerConfig
-  │   └── KrippendorffAlphaConfig
-  │
-  ├── IndividualMarginalConfig
-  │   ├── CohenKappaConfig
-  │   ├── CongerKappaConfig
-  │   └── LightKappaConfig
-  │
-  └── PermutationConfig (holds a nested AnalyzerConfig)
-      ├── PairwisePermutationConfig
-      └── SubsetPermutationConfig
-
-Supporting types:
-  HypothesisTestConfig
-  PermutationBootstrapMeanConfig
+PermutationAnalysis                (parent: shared validation, estimator resolution)
+  ├── PairwisePermutationAnalysis  (every C(n_raters, 2) pair)
+  └── SubsetPermutationAnalysis    (every C(n_raters, k) subset)
 ```
 
-Weights are not configured here. They are declared in the semantics of the
-ratings (categories of kind `ordered` with a `weighting`, or kind `weighted`
-with a matrix), and the analyzer reads them from there; whether a
-coefficient accepts them is the analyzer's decision. `weights_type` and
-`custom_weights_path` were removed in 2.1.0; a config that still has them is
-refused with a message saying so.
+Scott's pi is pairwise only. It is defined for two raters; on three or more
+it is Fleiss' kappa, so subset permutation refuses it and points to
+`fleiss_kappa`.
 
-## AnalyzerConfig
+Weights come from the semantics, as in the analyzers. Every pair or subset
+is computed with them, and the result records them (`weights_type`,
+`weight_matrix`). It also records the seed (`random_state`) that every
+pair's or subset's bootstrap stream was spawned from.
 
-Fields every analyzer shares:
 
-- `n_resamples` (int, default 1000): bootstrap draws
-- `alpha` (float, default 0.05): 0.05 gives a 95% interval
-- `random_state` (int, default 42): seed; None is refused, so every run can be reproduced
-- `ci_method` (str, default "percentile"): "percentile", "bca", or "parametric_null"
-- `convergence_test_config` (ConvergenceTestConfig | None, default None; `convergence_test` in YAML also works): not supported yet, so anything but `null` is refused. `ConvergenceTestConfig` (in `convergence_test_config.py`) is a stub with no fields
-- `hypothesis_test_config` (HypothesisTestConfig | None, default None): test against H₀: coefficient = 0
-- `injection` (tuple[InjectorConfig, ...] | None, default None): injection steps applied to the ratings before analysis; a single config or a list is normalised to a tuple
+## rater_combinations.py
 
-## GroupCoefficientConfig
+The helpers both analyses use to enumerate subsets and run a coefficient
+on each. The coefficient is an ``Estimator = Callable[[EstimatorInput], float]``.
 
-Coefficients that read a counts matrix. Adds:
+- ``rater_subsets(n_raters, size)``: every combination, as sorted index tuples.
+- ``estimate_subsets(data, estimator, size)``, ``estimate_pairs(data, estimator)``:
+  the estimator on each.
+- ``subset_problem(present, names)``: the one rule for when a subset has no
+  coefficient (see *When a pair or subset has no number*).
+- ``subjects_per_subset(data, size)``: the subjects each subset's value was
+  computed on.
+- ``mean_over_subsets(values)``: the mean, skipping NaN.
+  ``mean_over_same_subsets(values, subsets)``: the mean over exactly the
+  subsets defined at the point estimate, NaN if any is undefined in a draw.
+- ``GUARD_MAX_SUBSETS`` (in ``contracts``, 10,000) caps how many subsets one
+  call may compute.
 
-- `balanced_data_only` (bool, default False): require the same number of raters on every subject
-- `rater_jackknife` (bool, default False): leave-one-rater-out; not supported yet, so `true` is refused. Use `SubsetPermutationAnalysis` with `subset_k: n_raters - 1` meanwhile
+## independent_mean_draws.py
 
-Both must be a real `bool` (`balanced_data_only=1` is refused).
+``IndependentMeanDraws`` builds the independent mean's draws (Computation C,
+method "independent") while B runs: it picks from each unit's draws as the
+unit is made, so B can discard them when ``keep_draws`` is false.
 
-## IndividualMarginalConfig
 
-Coefficients that keep rater identity. Adds `rater_jackknife` (default
-False; `true` is refused).
+## Three computations
 
-## Leaf configs: parametric null and balance
+### A: observed values (always, no bootstrap)
 
-Only coefficients with a published null variance accept `parametric_null`,
-as `ci_method` or as the hypothesis test's method. The others refuse it when
-the config is built.
+Each unit's value on the actual data (`estimate_pairs` or
+`estimate_subsets`), its subject count (`subjects_per_subset`), and their mean
+(`mean_over_subsets`).
 
-| Config | Weights | parametric_null | balanced_data_only |
-|---|---|---|---|
-| FleissKappaConfig | yes | yes (Fleiss, Nee & Landis 1979, Eq. 12) | default **True** |
-| ScottsConfig | no | yes (= Fleiss at n = 2) | default False |
-| GwetAC1Config | yes (AC2) | no | default False |
-| BrennanPredigerConfig | yes | no | default False |
-| KrippendorffAlphaConfig | yes | no | default False |
-| CohenKappaConfig | yes | yes (Fleiss, Cohen & Everitt 1969) | **True**; `false` refused |
-| CongerKappaConfig | no | no | **True**; `false` refused |
-| LightKappaConfig | no | no | **True**; `false` refused |
+Cost: C(n_raters, k) estimator calls. Needs nothing from the config beyond the
+coefficient.
 
-Cohen is always computed on the subjects both raters rated, and Conger and
-Light need complete data, so `balanced_data_only: false` does not apply to
-them and is refused with a message saying why.
+### B: per-subset bootstrap (always)
 
-## Permutation configs
+For each subset: keep the subjects it can be measured on, resample within
+them, compute the coefficient each draw. Gives each subset's draws and
+interval: how stable is this subset's coefficient?
 
-`PermutationConfig` wraps a nested coefficient config to compute that
-coefficient over rater combinations. Fields:
+Cost: C(n_raters, k) x n_resamples estimator calls. Set by
+`config_of_coefficient` (n_resamples, alpha, ci_method); it always runs, since
+n_resamples >= 1.
 
-- `coefficient_to_compute` (str): e.g. "cohen_kappa", "fleiss_kappa"
-- `config_of_coefficient` (AnalyzerConfig): the nested config
-- `subset_k` (int | list[int] | str | None, default None): subset size(s), for subset permutation
-- `bootstrap_mean_config` (PermutationBootstrapMeanConfig | None, default None): bootstrap of the mean
-- `balanced_data_only` (bool, default False): `true` refuses an unbalanced panel before anything runs
-- `keep_draws` (bool, default True): keep each pair's or subset's draws; `false` discards them after use, with the same values and intervals
-- `max_evaluations` (int, default `GUARD_MAX_EVALUATIONS`, 2,000,000): the most coefficient evaluations a run may make; a larger run is refused before it starts
+#### Which subjects a subset can be measured on
 
-`ci_method: parametric_null` in `config_of_coefficient` is refused:
-combinations sharing a rater are correlated, so no closed-form variance
-describes them.
+A pair or subset uses the subjects at least two of its raters rated (for a
+pair, both). Its bootstrap and jackknife use that same pool;
+`resampling_functions/README.md` explains why, with an example.
 
-- **PairwisePermutationConfig**: `subset_k` must be None. The coefficient
-  must be one of `PAIRWISE_PERMUTATION_COEFFICIENTS`, with a matching config.
-- **SubsetPermutationConfig**: `subset_k` is required: an int >= 2, a
-  non-empty list of distinct ints >= 2, or "all". The coefficient must be
-  one of `SUBSET_PERMUTATION_COEFFICIENTS` (Scott's pi is not), with a
-  matching config.
+#### BCa for a pair: Use only the subjects shared by the pair
 
-Both check that the independent mean has at least 2 draws per combination
-and `ci_method: percentile`.
+BCa's acceleration term is computed from a jackknife: the coefficient is
+recomputed with one subject left out at a time (see ``ci_methods.py``). For
+a pair, the code here leaves out only the subjects both raters rated, the
+same subjects the pair's bootstrap resamples. For a subset, it leaves out
+only subjects in its pool.
 
-## Supporting types
+If the jackknife also left out subjects the pair did not rate, each of those
+would return the full-data coefficient unchanged. Those repeated values
+still enter the acceleration and shift it, so the BCa interval would depend
+on how many subjects the pair did not rate. For example, leave-one-out
+values 0.50, 0.51, 0.52 and 0.60 with a full-data value of 0.52 give an
+acceleration of -0.087; adding 4 unchanged values makes it -0.118.
 
-### HypothesisTestConfig
+#### When a pair or subset has no number
 
-- `method` (str, default "permutation"): "permutation" or "parametric_null"
-- `scheme` (str, default "within_rater_shuffle"): "within_rater_shuffle" or "pool_and_redistribute". Both keep the missing-data structure: answers move only between rated cells. `"within_subject"` (cannot test coefficient = 0) is refused with a message saying so
-- `alternative` (str, default "greater"): "greater", "two-sided" or "less". "greater" asks whether agreement is above chance. "two-sided" exists because below-chance agreement (a scale read backwards, two labels swapped) is a real finding a one-sided test misses
-- `n_resamples` (int, default 5000)
-- `alpha` (float, default 0.05)
-- `random_state` (int, default 42): None is refused, so every test can be rerun
+One rule, written once, in `subset_problem` in
+`permutation_analysis/rater_combinations.py`. A pair or subset has no
+coefficient when:
 
-Numeric fields check for `bool` first, since `True` is an `int` in Python.
+- fewer than two of its subjects are usable (rated by at least two of its
+  raters), or
+- one of its raters rated none of the usable subjects. The subset is really
+  a smaller one.
 
-### PermutationBootstrapMeanConfig
+Every place that measures a unit goes through `estimate_subset`, which returns
+NaN when the rule says no: the observed value (A), every bootstrap draw and
+jackknife value (B), and every draw of the mean (C). A resample that leaves a
+rater idle fails like any other draw. The unit's result is `NotComputed` with
+the reason, and the mean leaves it out.
 
-- `method` (str): "correlated" (resample subjects, recompute every
-  combination) or "independent" (one value from each combination's draws)
+### C: bootstrap of the mean (if `bootstrap_mean_config` is set)
 
-Its only setting. The draw count, interval method, level and seed are those
-in `config_of_coefficient`. Any other key is refused.
+Gives the mean's draws and interval: how stable is the average across pairs
+or subsets?
 
-## Using configurations
+**Correlated:** resample subjects once per draw, compute every pair or subset
+on the same resample, average. Units sharing a rater move together, and this
+keeps that correlation, so the interval is wider than if the units were
+independent. Cost: n_resamples x C(n_raters, k) estimator calls.
 
-```python
-config = FleissKappaConfig.build_from_yaml("fleiss_config.yaml")
-config = FleissKappaConfig.build_from_dict({"n_resamples": 2000, "alpha": 0.05})
-config = FleissKappaConfig(n_resamples=2000, alpha=0.05)
-```
+**Independent:** pick one value from each unit's draws (from B) and average.
+This treats the units as independent, so the interval is narrower, usually
+too narrow on real data. Cost: no estimator calls; it is built during B (see
+*Keeping the draws*).
 
-YAML:
+Set by `bootstrap_mean_config` (method only). The draw count, interval
+method, level and seed come from `config_of_coefficient`, so the mean and the
+per-unit intervals are built the same way. The independent mean needs
+`ci_method: percentile`.
 
-```yaml
-n_resamples: 2000
-alpha: 0.05
-random_state: 42
-ci_method: percentile
-balanced_data_only: true
-hypothesis_test:                     # alias for hypothesis_test_config
-  method: permutation
-  scheme: within_rater_shuffle
-  alternative: greater
-  n_resamples: 5000
-```
+#### Keeping the draws
 
-`build_from_dict` resolves key aliases and turns nested dicts into config
-objects. Unknown keys are refused, with the nearest match and the valid keys
-listed, from a dict or YAML alike and at every level (a nested
-`config_of_coefficient` or `hypothesis_test` too).
+Each unit's draws are kept by default, for every pair or subset: they can be
+plotted, re-analyzed, or used to see how far the bounds move with another
+seed.
 
-`summary()` is a record of what was decided, for an audit trail. It is not
-an input: it carries `_package_version`, which `build_from_dict` refuses as
-an unknown key.
+`keep_draws: false` is for panels whose draws will not fit. Each unit is
+bootstrapped, its interval built, its share of the mean added, and its draws
+discarded, so memory holds one unit's draws at a time. Every value and
+interval is the same; each unit's interval holds
+`NotComputed(reason="draws not kept: keep_draws false")` in place of its draws
+(and, for BCa, its jackknife estimates).
 
-```python
-FleissKappaConfig().summary()
-# {'n_resamples': 1000, 'alpha': 0.05, 'random_state': 42,
-#  'ci_method': 'percentile', '_package_version': '2.1.0',
-#  'balanced_data_only': True, 'rater_jackknife': False}
-```
+The same seed gives the same numbers under either setting. The mean's own
+draws are always kept.
 
-## Design notes
+#### Every draw averages the same pairs or subsets
 
-- **Frozen dataclasses.** A config cannot change after validation.
-  `__post_init__` uses `object.__setattr__` only to normalise `injection` to
-  a tuple.
-- **`_ERROR_PREFIX`** in every module (e.g. `"[CohenKappaConfig] Error"`)
-  starts every error message.
-- **TypeError vs ValueError.** Wrong type raises TypeError; a wrong value of
-  the right type raises ValueError. An unknown key is a ValueError.
-- **Warnings.** The only warning is for `parametric_null`, raised with
-  `warnings.warn(..., UserWarning, stacklevel=2)` so it can be caught or
-  silenced.
+The point averages the pairs or subsets defined on the real data. Each draw of
+the mean, correlated or independent, averages exactly those; a draw in which
+any is undefined is NaN and counted as failed, as for a single coefficient. The
+correlated jackknife follows the same rule (`mean_over_same_subsets` in
+`rater_combinations.py`).
 
-## Krippendorff's interval alpha
+#### BCa is available for the correlated mean only
 
-Krippendorff's papers name versions of alpha by scale: nominal, interval,
-ratio, ordinal. Here they are chosen through the semantics instead. Interval
-alpha is alpha with `kind: ordered, weighting: quadratic` (for equally
-spaced categories); nominal alpha is alpha with `kind: unordered`. Ratio and
-ordinal distances can be given as a `weighted` matrix.
+BCa's acceleration comes from leave-one-out estimates, and the unit left out
+must be the unit that was resampled.
 
-Gwet's AC2 is AC1 with weights from the semantics, as for Fleiss' kappa.
-Its chance term is from Gwet (2021), Chapter 4; see `agreement_functions/README.md`.
+- **Per-unit intervals:** see "BCa for a pair: Use only the subjects shared
+  by the pair".
+- **The correlated mean** resamples subjects globally, so its jackknife is
+  global: drop one subject, recompute every subset, average.
+- **The independent mean** never resamples subjects, so there is nothing to
+  leave out and no acceleration. `ci_method="bca"` for it is refused.
+
+
+## Each pair or subset is a result
+
+Each unit becomes the result its coefficient's own analyzer gives on the
+unit's usable subjects: the analyzer is built on those subjects with
+injection off (the panel's injection already happened), and handed the
+point, interval and draws computed here, through the same `_result` its
+`estimate()` uses. The analysis checks that the analyzer computes the same
+point; a different number is a bug.
+
+The point matches a direct run; the interval does not. Run the analyzer
+alone on a pair's subjects and the point, Po and Pe, kappa_max and profiles
+are identical. The interval and draws differ because each unit draws from its
+own child seed (`np.random.SeedSequence(random_state).spawn(n_units)`), so
+the units' draws are independent of each other.
+
+See `intermediates/results/permutation_results/README.md` for what the
+result holds and checks.
+
+
+## Why B is separate from C
+
+The correlated mean computes every pair in every draw, so per-pair
+distributions come out of it too. They are not the same as B's on sparse
+data:
+
+- **B (per pair):** pair (0,1) shares 170 subjects; each draw resamples 170
+  from those 170. How would this pair's kappa vary if we re-drew its own
+  subjects?
+- **C (global):** each draw resamples all 1,617 subjects, and pair (0,1)
+  gets however many of them both raters rated, maybe 155, maybe 185. How
+  would it vary if we re-drew the whole study?
+
+On balanced data the two are the same. On sparse data their variances
+differ, and per-pair resampling is the standard choice for per-pair
+intervals. The global draws are for the mean.
+
+
+## Total cost
+
+| Configuration                   | Estimator calls                        |
+|---------------------------------|----------------------------------------|
+| A + B, or A + B + C independent | C(n_raters, 2) x (1 + n_resamples)     |
+| A + B + C correlated            | C(n_raters, 2) x (1 + 2 x n_resamples) |
+
+| n_raters | C(n_raters, 2) | A + B (n_resamples = 4,000) | A + B + C correlated |
+|----------|----------------|-----------------------------|----------------------|
+| 2        | 1              | 4,001                       | 8,001                |
+| 4        | 6              | 24,006                      | 48,006               |
+| 6        | 15             | 60,015                      | 120,015              |
+| 10       | 45             | 180,045                     | 360,045              |
+| 20       | 190            | 760,190                     | 1,520,190            |
+
+For subsets, replace C(n_raters, 2) with C(n_raters, k), summed over every k
+requested.
+
+### The cost guard
+
+Before anything runs, the analysis counts these calls and refuses a run above
+`max_evaluations` in the config. The default is `GUARD_MAX_EVALUATIONS` in
+`contracts`, 2,000,000: at the measured 50 to 260 microseconds per call,
+about 2 to 9 minutes. Raise it to run a larger analysis on purpose.
+
+With BCa, each interval also runs a jackknife, counted as one call per
+subject in the panel. That is an upper bound (a unit is jackknifed only over
+its own subjects), so the guard can refuse a little early, never late, and
+its message says "up to".
+
+Subset permutation checks every k before the first one runs: each against
+`GUARD_MAX_SUBSETS` (10,000 subsets), and their total against
+`max_evaluations`.

@@ -23,8 +23,8 @@ class HypothesisTestConfig:
     Two methods are supported:
     - "permutation": build the null distribution by shuffling ratings. The
       scheme controls how they are shuffled.
-    - "parametric_null": use an analytical null variance (e.g. Fleiss 1979
-      Eq. 12 for Fleiss' kappa). Only Fleiss, Scott and Cohen have one.
+    - "parametric_null": use an analytical null variance (e.g. Fleiss, Nee &
+      Landis 1979, Eq. 12 for Fleiss' kappa). Only Fleiss, Scott and Cohen have one.
 
     Two permutation schemes are supported (only used when method="permutation"):
     - "within_rater_shuffle": shuffle each rater's answers across subjects. Preserves
@@ -35,9 +35,10 @@ class HypothesisTestConfig:
       structure in the data?"
 
     "within_subject" was removed in 2.1.0. Shuffling ratings within each
-    subject keeps every subject's set of ratings, and with it the agreement,
-    so its null distribution sits at the observed value and it cannot test
-    H₀: coefficient = 0.
+    subject keeps every subject's set of ratings, and with it the agreement.
+    For the group coefficients its null distribution sits at the observed
+    value; for Cohen, Conger and Light it sits near the pooled coefficient.
+    Either way it cannot test H₀: coefficient = 0.
 
     Three alternatives are supported, for both methods:
     - "greater" (default): agreement is above chance, the question a test of
@@ -49,26 +50,28 @@ class HypothesisTestConfig:
 
     Attributes
     ----------
-    method : str
+    method : str, default "permutation"
         The hypothesis testing method ("permutation" or "parametric_null").
-    scheme : str
+    scheme : str, default "within_rater_shuffle"
         The permutation scheme (only used when method="permutation").
-    alternative : str
+    alternative : str, default "greater"
         "two-sided", "greater" or "less".
-    n_resamples : int
+    n_resamples : int, default 5000
         Number of permutations to generate (only used when method="permutation").
         The same name as the analyzer config's bootstrap draw count; the two
         are set separately.
-    alpha : float
+    alpha : float, default 0.05
         The significance level for the test.
-    random_state : int
+    random_state : int, default 42
         Random seed for reproducibility of permutation tests.
-    n_permutations : None
+    n_permutations : None, default None
         Renamed n_resamples in 2.2.0. Kept as a field only so that a call or a
         config that still sets it is told the new name, instead of failing on
         an unknown argument. Any value is refused.
     """
 
+    # Attribute declarations
+    # Populated at this level
     method: str = "permutation"
     scheme: str = "within_rater_shuffle"
     alternative: str = "greater"
@@ -129,7 +132,7 @@ class HypothesisTestConfig:
                     f"got {type(getattr(self, name)).__name__}"
                 )
 
-        # Validate number of permutations
+        # Validate n_resamples
         if not isinstance(self.n_resamples, int):
             raise TypeError(
                 f"{_ERROR_PREFIX}: n_resamples must be int, "

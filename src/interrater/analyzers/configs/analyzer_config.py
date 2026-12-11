@@ -54,15 +54,17 @@ class AnalyzerConfig:
         parametric_null), permutation scheme, and number of permutations.
         None means no hypothesis test.
     injection : tuple[InjectorConfig, ...] | None, default None
-        Injection pipeline -- a sequence of injection steps applied to
+        Injection pipeline: a sequence of injection steps applied to
         the Ratings before analysis. Each step adds synthetic raters.
         Steps are applied in order (chaining). None means no injection.
-        Accepts a single InjectorConfig, a list, or a tuple -- all are
+        Accepts a single InjectorConfig, a list, or a tuple; all are
         normalized to a tuple in __post_init__.
         In YAML, this is a list of dicts, each with a ``type`` key that
         dispatches to the appropriate injector config class.
     """
 
+    # Attribute declarations
+    # Populated at this level
     n_resamples: int = 1000
     alpha: float = 0.05
     random_state: int = 42
@@ -76,7 +78,7 @@ class AnalyzerConfig:
     def __post_init__(self) -> None:
         """Validate configuration after construction."""
 
-        # Check that integer variables are not fed as booleans.
+        # Check that numeric fields are not fed as booleans.
         # bool is a subclass of int (PEP 285); True would pass the int
         # check
         for name in ("n_resamples", "alpha", "random_state"):
@@ -208,7 +210,7 @@ class AnalyzerConfig:
         Warn that ``ci_method='parametric_null'`` is a reproduction tool.
 
         **Not called from __post_init__.** Only the three configs whose
-        coefficient has a published closed-form null variance call this --
+        coefficient has a published closed-form null variance call this:
         Fleiss, Cohen and Scott. The other five reject ``parametric_null``
         outright, and they do it *after* calling ``super().__post_init__()``.
 
@@ -360,9 +362,12 @@ class AnalyzerConfig:
         ------
         FileNotFoundError
             If the YAML file does not exist.
+        TypeError
+            If the file does not hold a mapping, or it holds a key removed in
+            2.1.0 (weights_type, custom_weights_path).
         ValueError
-            If the YAML contains unknown keys, or configuration values fail
-            validation.
+            If the file is empty, contains unknown keys, or configuration
+            values fail validation.
 
         Examples
         --------

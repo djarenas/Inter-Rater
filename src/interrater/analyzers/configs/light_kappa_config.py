@@ -21,7 +21,7 @@ class LightKappaConfig(IndividualMarginalConfig):
     I am the configuration for Light's kappa analysis.
 
     Light's kappa (Light 1971) is the unweighted mean of all C(n_raters, 2)
-    pairwise Cohen's kappas. It summarises how well raters agree on average
+    pairwise Cohen's kappas. It summarizes how well raters agree on average
     across every possible pair, without pooling marginals as Fleiss' kappa
     does.
 
@@ -50,7 +50,7 @@ class LightKappaConfig(IndividualMarginalConfig):
     ----------
     Light, R. J. (1971). Measures of response agreement for qualitative
         data: Some generalizations and alternatives. Psychological
-        Bulletin, 76(5), 365--377.
+        Bulletin, 76(5), 365-377.
 
     Attributes
     ----------
@@ -64,7 +64,7 @@ class LightKappaConfig(IndividualMarginalConfig):
     (all other fields inherited from IndividualMarginalConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int

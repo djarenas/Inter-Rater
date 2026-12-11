@@ -42,16 +42,19 @@ class PermutationBootstrapMeanConfig:
       interval is too narrow. It needs at least 2 draws per combination and
       ci_method='percentile'; the parent config checks both.
 
+    Note: n_bootstraps, ci_method, alpha and random_state were removed in
+    2.1.0. They are kept as fields only so that a call or a config that still
+    sets one is told where it moved, instead of failing on an unknown
+    argument. Any value is refused.
+
     Attributes
     ----------
     method : str
         Bootstrap procedure: "correlated" or "independent".
-    n_bootstraps, ci_method, alpha, random_state : None
-        Removed in 2.1.0. Kept as fields only so that a call or a config
-        that still sets one is told where it moved, instead of failing on
-        an unknown argument. Any value is refused.
     """
 
+    # Attribute declarations
+    # Populated at this level
     method: str
 
     # Removed in 2.1.0; any value is refused with where it moved

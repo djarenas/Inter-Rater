@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .permutation_config import PermutationConfig
 from ...contracts import SUBSET_PERMUTATION_COEFFICIENTS
+
+if TYPE_CHECKING:
+    from .analyzer_config import AnalyzerConfig
+    from .permutation_bootstrap_mean_config import (
+        PermutationBootstrapMeanConfig,
+    )
 
 _ERROR_PREFIX = "[SubsetPermutationConfig] Error"
 
@@ -24,21 +31,20 @@ class SubsetPermutationConfig(PermutationConfig):
     I am the configuration for subset permutation analysis.
 
     I configure a coefficient computed for all C(n_raters, k) combinations of
-    k raters.
-    This is useful for understanding how agreement scales with panel size or
-    for analyzing specific subgroups of raters.
+    k raters. This is useful for understanding how agreement scales with panel
+    size or for analyzing specific subgroups of raters.
 
     subset_k controls which subset sizes to evaluate:
     - Providing a single integer (e.g. 3) tells the analyzer to run every
       subset of that size.
     - Providing a list of integers (e.g. [2, 3]) signals to run multiple
-      subset sizes.
+      subset permutations.
     - Providing the string "all" tells the analyzer to run every k from 2
       through n_raters (which exact subsets are run is decided by the
       analyzer at run time, when it has the data in front of it).
 
     I enforce that:
-    - coefficient_to_compute is in SUBSET_PERMUTATION_COEFFICIENTS
+    - coefficient_to_compute is in ``contracts.SUBSET_PERMUTATION_COEFFICIENTS``
     - config_of_coefficient is the correct config type for that coefficient
     - subset_k is provided and structurally valid (>= 2 for every k)
 
@@ -60,7 +66,20 @@ class SubsetPermutationConfig(PermutationConfig):
         Must be provided (not None). A single int, a list of ints
         (each >= 2), or "all". The analysis class expands "all" and
         validates each k against n_raters.
+    (bootstrap_mean_config, balanced_data_only, keep_draws and
+    max_evaluations as in PermutationConfig)
     """
+
+    # Attribute declarations
+
+    # Inherited from parent class PermutationConfig
+    coefficient_to_compute: str
+    config_of_coefficient: AnalyzerConfig
+    subset_k: int | list | str | None
+    bootstrap_mean_config: PermutationBootstrapMeanConfig | None
+    balanced_data_only: bool
+    keep_draws: bool
+    max_evaluations: int
 
     # Constructor ------------------------------------------------------------ #
 
