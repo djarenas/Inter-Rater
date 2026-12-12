@@ -58,14 +58,9 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
     al. (2016) recommend, not pairs of ratings as Krippendorff's own
     software does, so its interval differs from that software's.
 
-    I validate that:
-    - Ratings and config pass my parent's checks
-    - Config is KrippendorffAlphaConfig
-
-    I compute:
-    - Point estimate of Krippendorff's alpha
-    - Bootstrap confidence interval (percentile or BCa)
-    - Return a KrippendorffAlphaResult
+    I check that the config is a KrippendorffAlphaConfig. I supply the
+    coefficient (``_estimate_from_input``) and my result (``_result``);
+    Analyzer does the bootstrap and the permutation test.
 
     Attributes
     ----------
@@ -82,6 +77,18 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
         What my coefficient is computed from (from Analyzer).
     config : KrippendorffAlphaConfig
         The analysis configuration for Krippendorff's alpha.
+
+    References
+    ----------
+    Hughes, J. (2021). krippendorffsalpha: An R package for measuring
+        agreement using Krippendorff's alpha coefficient. The R Journal,
+        13(1), 413-425.
+    Krippendorff, K. (2004). Content Analysis: An Introduction to Its
+        Methodology (2nd ed.), chapter 11. Sage.
+    Zapf, A., Castell, S., Morawietz, L., & Karch, A. (2016). Measuring
+        inter-rater reliability for nominal data: which coefficients and
+        confidence intervals are appropriate? BMC Medical Research
+        Methodology, 16, 93.
     """
 
     # Has a weighted form: Analyzer reads the weights from the semantics
@@ -90,9 +97,9 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "krippendorff_alpha"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -136,7 +143,7 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: alpha = 0 by permutation (``_permutation_test``).
+        Test H₀: alpha = 0 by permutation (``_permutation_test``).
 
         The package does not implement a parametric null for Krippendorff's
         alpha.
@@ -166,9 +173,7 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
         """
         Krippendorff's alpha from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples, bootstrap or jackknife, is written once on my base
-        classes in terms of this.
+        The only coefficient-specific step in my resampling.
         """
         from .agreement_functions.krippendorff import krippendorff_alpha
 
@@ -176,10 +181,9 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
 
     def _disagreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Do and De on the counts the point estimate was computed from.
-
-        The same two functions krippendorff_alpha combines, so the result can
-        check that they rebuild the point estimate.
+        Return an object holding Do and De, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         return AgreementParts(
             observed=observed_disagreement(nij, self.weights),

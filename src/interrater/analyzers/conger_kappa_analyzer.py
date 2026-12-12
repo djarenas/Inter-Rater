@@ -31,24 +31,19 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
     I am the analyzer for Conger's kappa, the multi-rater agreement coefficient
     with individual marginals.
 
-    Conger's kappa (Conger 1980) generalises Cohen's kappa to two or more
+    Conger's kappa (Conger 1980) generalizes Cohen's kappa to two or more
     raters while preserving each rater's own category distribution in
     the chance term.
 
     At exactly two raters, Conger's kappa reduces to Cohen's unweighted kappa.
 
-    I validate that:
-    - Ratings and config pass my parent's checks, which refuse ordered or
-      weighted semantics
-    - Config is CongerKappaConfig
-    - Every rater rated every subject, after any injection
+    I check that the config is a CongerKappaConfig and that every rater
+    rated every subject, after any injection; my parent refuses ordered or
+    weighted semantics. I supply the coefficient (``_estimate_from_input``)
+    and my result (``_result``); Analyzer does the bootstrap and the
+    permutation test.
 
-    I compute:
-    - Point estimate of Conger's kappa (always unweighted)
-    - Bootstrap confidence interval (percentile or BCa -- no parametric null)
-    - Return a CongerKappaResult
-
-    Conger's kappa reads rater identity -- who said what -- and counts discard
+    Conger's kappa reads rater identity (who said what), and counts discard
     that. If you have only counts, you want Fleiss'
     kappa, not Conger's.
 
@@ -83,15 +78,15 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
     References
     ----------
     Conger, A. J. (1980). Integration and generalization of kappas for
-        multiple raters. Psychological Bulletin, 88(2), 322--328.
+        multiple raters. Psychological Bulletin, 88(2), 322-328.
     """
 
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "conger_kappa"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -145,7 +140,7 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa = 0 by permutation (``_permutation_test``).
+        Test H₀: kappa = 0 by permutation (``_permutation_test``).
 
         The package does not implement a parametric null for Conger's kappa.
         """
@@ -170,8 +165,9 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def _agreement_parts(self) -> AgreementParts:
         """
-        Po and Pe from the same function conger_kappa is built from, so the
-        result can check that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         po, pe = conger_parts(self.estimator_input)
         return AgreementParts(
@@ -192,8 +188,7 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         Conger's kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples is written once on Analyzer in terms of this. Conger's
+        The only coefficient-specific step in my resampling. Conger's
         chance term is computed from each rater's own marginals, so the
         column positions of data matter.
         """

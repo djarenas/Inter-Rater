@@ -48,12 +48,6 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
     coefficient (``_estimate_from_input``) and my result (``_result``);
     Analyzer does the bootstrap and the permutation test.
 
-    References
-    ----------
-    Brennan, R. L., & Prediger, D. J. (1981). Coefficient kappa: Some
-        uses, misuses, and alternatives. Educational and Psychological
-        Measurement, 41(3), 687-699.
-
     Attributes
     ----------
     ratings : Ratings
@@ -69,6 +63,12 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
         What my coefficient is computed from (from Analyzer).
     config : BrennanPredigerConfig
         The analysis configuration for Brennan-Prediger.
+
+    References
+    ----------
+    Brennan, R. L., & Prediger, D. J. (1981). Coefficient kappa: Some
+        uses, misuses, and alternatives. Educational and Psychological
+        Measurement, 41(3), 687-699.
     """
 
     # Has a weighted form: Analyzer reads the weights from the semantics

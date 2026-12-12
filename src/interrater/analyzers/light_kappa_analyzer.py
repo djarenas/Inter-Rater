@@ -47,18 +47,13 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
     At exactly two raters (n_pairs=1), Light's kappa reduces to Cohen's
     unweighted kappa (there is only one pair).
 
-    I validate that:
-    - Ratings and config pass my parent's checks, which refuse ordered or
-      weighted semantics
-    - Config is LightKappaConfig
-    - Every rater rated every subject, after any injection
+    I check that the config is a LightKappaConfig and that every rater rated
+    every subject, after any injection; my parent refuses ordered or
+    weighted semantics. I supply the coefficient (``_estimate_from_input``)
+    and my result (``_result``, including n_pairs); Analyzer does the
+    bootstrap and the permutation test.
 
-    I compute:
-    - Point estimate of Light's kappa (always unweighted)
-    - Bootstrap confidence interval (percentile or BCa -- no parametric null)
-    - Return a LightKappaResult, including n_pairs
-
-    Light's kappa reads rater identity -- who said what -- and counts discard
+    Light's kappa reads rater identity (who said what), and counts discard
     that.
 
     The package does not implement a weighted form for Light's kappa. Light
@@ -93,15 +88,15 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
     ----------
     Light, R. J. (1971). Measures of response agreement for qualitative
         data: Some generalizations and alternatives. Psychological
-        Bulletin, 76(5), 365--377.
+        Bulletin, 76(5), 365-377.
     """
 
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "light_kappa"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -155,7 +150,7 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa = 0 by permutation (``_permutation_test``).
+        Test H₀: kappa = 0 by permutation (``_permutation_test``).
 
         The package does not implement a parametric null for Light's kappa.
         """
@@ -204,8 +199,7 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         Light's kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples is written once on Analyzer in terms of this. Light's
+        The only coefficient-specific step in my resampling. Light's
         kappa is the mean of the C(n_raters, 2) pairwise Cohen's kappas, so
         every rater pair is re-formed from the column positions of data.
         """

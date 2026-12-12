@@ -40,12 +40,6 @@ class FleissKappaAnalyzer(GroupAnalyzer):
     null interval and test (Fleiss, Nee & Landis 1979). Analyzer does the
     bootstrap and the permutation test.
 
-    References
-    ----------
-    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
-        variance of kappa in the case of different sets of raters.
-        Psychological Bulletin, 86(5), 974-977.
-
     Attributes
     ----------
     ratings : Ratings
@@ -65,6 +59,12 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         Whether every subject has the same number of raters. Fleiss' kappa is
         exact then; on unbalanced data it is an approximation (and the result
         object explicitly states it).
+
+    References
+    ----------
+    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
+        variance of kappa in the case of different sets of raters.
+        Psychological Bulletin, 86(5), 974-977.
     """
 
     # Has a weighted form: Analyzer reads the weights from the semantics
@@ -233,7 +233,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         (Eq. 12), for ``ci_method="parametric_null"``: no bootstrap, so no
         draws.
 
-        The half-width comes from the variance of kappa under H0: kappa = 0,
+        The half-width comes from the variance of kappa under H₀: kappa = 0,
         so the interval is centered on the observed estimate but scaled as
         though the estimate were zero. The returned ParametricCIResult says
         so whenever it is printed; see its docstring for why that matters.

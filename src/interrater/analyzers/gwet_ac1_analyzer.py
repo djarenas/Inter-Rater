@@ -46,15 +46,6 @@ class GwetAC1Analyzer(GroupAnalyzer):
     (``_estimate_from_input``) and my result (``_result``); Analyzer does the
     bootstrap and the permutation test.
 
-    References
-    ----------
-    Gwet, K. L. (2008). Computing inter-rater reliability and its variance
-        in the presence of high agreement. British Journal of Mathematical
-        and Statistical Psychology, 61(1), 29-48.
-    Gwet, K. L. (2021). Handbook of Inter-Rater Reliability (5th ed.),
-        Vol. 1: Analysis of Categorical Ratings. AgreeStat Analytics.
-        Chapter 4, AC2.
-
     Attributes
     ----------
     ratings : Ratings
@@ -70,6 +61,15 @@ class GwetAC1Analyzer(GroupAnalyzer):
         What my coefficient is computed from (from Analyzer).
     config : GwetAC1Config
         The analysis configuration for Gwet's AC1.
+
+    References
+    ----------
+    Gwet, K. L. (2008). Computing inter-rater reliability and its variance
+        in the presence of high agreement. British Journal of Mathematical
+        and Statistical Psychology, 61(1), 29-48.
+    Gwet, K. L. (2021). Handbook of Inter-Rater Reliability (5th ed.),
+        Vol. 1: Analysis of Categorical Ratings. AgreeStat Analytics.
+        Chapter 4, AC2.
     """
 
     # Has a weighted form (AC2): Analyzer reads the weights from the semantics

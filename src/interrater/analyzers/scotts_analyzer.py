@@ -55,14 +55,6 @@ class ScottsAnalyzer(GroupAnalyzer):
     null interval and test, with the null variance of Fleiss' kappa (Fleiss,
     Nee & Landis 1979). Analyzer does the bootstrap and the permutation test.
 
-    References
-    ----------
-    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
-        variance of kappa in the case of different sets of raters.
-        Psychological Bulletin, 86(5), 974-977.
-    Scott, W. A. (1955). Reliability of content analysis: the case of
-        nominal scale coding. Public Opinion Quarterly, 19(3), 321-325.
-
     Attributes
     ----------
     ratings : Ratings
@@ -78,6 +70,14 @@ class ScottsAnalyzer(GroupAnalyzer):
         What my coefficient is computed from (from Analyzer).
     config : ScottsConfig
         The analysis configuration for Scott's pi.
+
+    References
+    ----------
+    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
+        variance of kappa in the case of different sets of raters.
+        Psychological Bulletin, 86(5), 974-977.
+    Scott, W. A. (1955). Reliability of content analysis: the case of
+        nominal scale coding. Public Opinion Quarterly, 19(3), 321-325.
     """
 
     # Label in hypothesis test results
@@ -246,7 +246,7 @@ class ScottsAnalyzer(GroupAnalyzer):
         (Eq. 12), for ``ci_method="parametric_null"``: no bootstrap, so no
         draws.
 
-        The half-width comes from the variance of pi under H0: pi = 0, so the
+        The half-width comes from the variance of pi under H₀: pi = 0, so the
         interval is centered on the observed estimate but scaled as though
         the estimate were zero. The returned ParametricCIResult says so
         whenever it is printed; see its docstring for why that matters.

@@ -37,21 +37,17 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
     weighted form (Cohen 1968) gives partial credit for near misses on ordinal
     data.
 
-    I validate that:
-    - Ratings and config pass my parent's checks
-    - Config is CohenKappaConfig
-    - Data contains exactly two raters (n_raters == 2), after any injection
+    I check that the config is a CohenKappaConfig and that there are exactly
+    two raters, after any injection. I supply the coefficient
+    (``_estimate_from_input``), my result (``_result``), and the parametric
+    null interval and test (Fleiss, Cohen & Everitt 1969). Analyzer does the
+    bootstrap and the permutation test.
 
-    I compute:
-    - Point estimate of Cohen's (weighted) kappa
-    - Confidence interval (bootstrap or parametric null)
-    - Return a CohenKappaResult
-
-    Cohen's kappa reads rater identity -- who said what -- and counts discard
+    Cohen's kappa reads rater identity (who said what), and counts discard
     that. If you have only counts, you want Fleiss'
     kappa or Scott's pi, not Cohen's.
 
-    Unlike Scott's pi, there is no is_exact distinction. Cohen operates on
+    Unlike Fleiss' kappa, there is no is_exact distinction. Cohen operates on
     the subjects both raters rated (shared_rows), so the formula is always
     exact on the pair it was given.
 
@@ -77,13 +73,13 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
     References
     ----------
     Cohen, J. (1960). A coefficient of agreement for nominal scales.
-        Educational and Psychological Measurement, 20(1), 37--46.
-    Cohen, J. (1968). Weighted kappa: Nominal scale agreement provision
+        Educational and Psychological Measurement, 20(1), 37-46.
+    Cohen, J. (1968). Weighted kappa: Nominal scale agreement with provision
         for scaled disagreement or partial credit. Psychological Bulletin,
-        70(4), 213--220.
+        70(4), 213-220.
     Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample
         standard errors of kappa and weighted kappa. Psychological
-        Bulletin, 72(5), 323--327.
+        Bulletin, 72(5), 323-327.
     """
 
     # Has a weighted form: Analyzer reads the weights from the semantics
@@ -92,9 +88,9 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "cohen_kappa"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -140,7 +136,7 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa = 0 by the method in config.hypothesis_test_config:
+        Test H₀: kappa = 0 by the method in config.hypothesis_test_config:
         "parametric_null" (``_parametric_null_test``) or "permutation"
         (``_permutation_test``).
         """
@@ -150,10 +146,11 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def _parametric_null_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa = 0 with the Fleiss, Cohen & Everitt (1969) null
+        Test H₀: kappa = 0 with the Fleiss, Cohen & Everitt (1969) null
         variance.
 
-        No bias correction: the Fleiss (1979) correction +1/(N(n-1)) was
+        No bias correction: the Fleiss, Nee & Landis (1979) correction
+        +1/(N(n-1)) was
         derived for Fleiss' kappa, not for Cohen's.
         """
         from .variance_functions import cohen_null_variance
@@ -173,7 +170,8 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         se_null = np.sqrt(var_null)
 
         # No bias correction.
-        # The +1/(N(n-1)) correction in Fleiss (1979) Eq. 17 was derived
+        # The +1/(N(n-1)) correction in Fleiss, Nee & Landis (1979) Eq. 17
+        # was derived
         # for Fleiss' kappa and does not apply to Cohen's kappa.
         z = point / se_null
 
@@ -267,7 +265,7 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         Returns
         -------
         tuple[np.ndarray, np.ndarray]
-            (p_a, p_b) -- each shape (K,), each summing to 1.
+            (p_a, p_b), each shape (K,), each summing to 1.
         """
         rows = shared_rows(self.estimator_input, 0, 1)
         marginals = rater_marginals(self.estimator_input, rows)
@@ -275,8 +273,9 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def _agreement_parts(self) -> AgreementParts:
         """
-        Po and Pe from the same function cohen_kappa is built from, so the
-        result can check that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         po, pe = cohen_parts(self.estimator_input, self.weights)
         return AgreementParts(
@@ -303,9 +302,8 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         Cohen's kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples is written once on Analyzer in terms of this. Rater
-        identity matters to me, and the column positions of data carry it.
+        The only coefficient-specific step in my resampling. Rater identity
+        matters to me, and the column positions of data carry it.
         """
         return cohen_kappa(data)
 
@@ -313,6 +311,11 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         The interval from the Fleiss, Cohen & Everitt (1969) null variance,
         for ``ci_method="parametric_null"``: no bootstrap, so no draws.
+
+        The half-width comes from the variance of kappa under H₀: kappa = 0,
+        so the interval is centered on the observed estimate but scaled as
+        though the estimate were zero. The returned ParametricCIResult says
+        so whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
         from .variance_functions import cohen_null_variance
