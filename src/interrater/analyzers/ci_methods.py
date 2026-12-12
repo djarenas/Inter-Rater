@@ -1,22 +1,24 @@
 """Confidence interval computation methods for bootstrap distributions.
 
-Two ci methods: percentile_ci and bca_ci
+Two CI methods: percentile_ci and bca_ci.
 
-Both of the ci methods return a :class:`BootstrapCIResult`. This result object records the
-method asked for, the method that ran, and how many draws failed.
+Both of the CI methods return an inheritor of :class:`BootstrapCIResult`.
+This result object records the method asked for, the method that ran, and
+how many draws failed.
 
 **Failed draws.** Coefficients of the form ``(p_o - p_e) / (1 - p_e)`` are
 undefined when a resample has a single category (p_e = 1). The agreement
-functions return NaN there. Both methods take their bounds from the usable
-draws and count the rest. Neither thresholds on that count: whether failures
-matter depends on whether failing correlates with the coefficient's value.
+functions return NaN there. Both functions in this module take their bounds
+from the usable draws and count the rest. Neither thresholds on that count:
+whether failures matter depends on whether failing correlates with the
+coefficient's value.
 
 **Acceleration needs the data.** BCa's ``a`` measures how the coefficient's
-standard error changes with its value (for example, agreement near 1 varies less than
-agreement near 0.5). ``a`` comes from the leave-one-subject-out estimates
-(Efron & Tibshirani 1986, eq. 8.5). These functions never see the ratings, so
-:func:`bca_ci` takes those estimates as a required argument and raises
-without them.
+standard error changes with its value (for example, agreement near 1 varies
+less than agreement near 0.5). ``a`` comes from the leave-one-subject-out
+estimates (Efron & Tibshirani 1986, eq. 8.5). These functions never see the
+ratings, so :func:`bca_ci` takes those estimates as a required argument and
+raises without them.
 
 **When BCa steps down:**
 If the method requested is bca_ci, this package handles three scenarios at
@@ -30,22 +32,22 @@ which the method could fail:
 
 A fallback to percentile drops ``z0`` as well as ``a``, so ``method_used``
 'percentile' means plain quantiles. With z0 = a = 0, BCa reduces to the
-percentile interval, so falling back drops the two corrections and keeps the
+percentile interval; falling back drops the two corrections and keeps the
 method they correct.
 
 ``method_used`` is None only when no draw was usable: there are no bounds.
 
 References
 ----------
-Efron, B., & Tibshirani, R. (1986). "Bootstrap Methods for Standard Errors,
-Confidence Intervals, and Other Measures of Statistical Accuracy."
-*Statistical Science*, 1(1), 54-77. Table 6 (p. 68) for the four methods,
+Efron, B., & Tibshirani, R. (1986). Bootstrap methods for standard errors,
+confidence intervals, and other measures of statistical accuracy.
+Statistical Science, 1(1), 54-77. Table 6 (p. 68) for the four methods,
 each correct under more general assumptions than the one before; eq. (8.5)
 (p. 71) for the acceleration; section 9 (p. 72) for the resample counts each
 method needs.
 
-Efron, B. (1987). "Better Bootstrap Confidence Intervals." *Journal of the
-American Statistical Association*, 82(397), 171-185.
+Efron, B. (1987). Better bootstrap confidence intervals. Journal of the
+American Statistical Association, 82(397), 171-185.
 """
 
 from __future__ import annotations
@@ -54,8 +56,6 @@ import numpy as np
 
 from ..intermediates.results.ci_results.bootstrap_ci_result import (
     BootstrapCIResult,
-    MIN_RESAMPLES_BCA,
-    MIN_RESAMPLES_PERCENTILE,
 )
 from ..intermediates.results.ci_results.bca_bootstrap_ci_result import (
     BCABootstrapCIResult,
@@ -69,23 +69,19 @@ from ..intermediates.results.ci_results.percentile_bootstrap_ci_result import (
 
 _ERROR_PREFIX = "[ci_methods] Error"
 
-# The resample minima live on BootstrapCIResult, because the interval is what
-# reports against them. Re-exported here so that `from ci_methods import
-# MIN_RESAMPLES_BCA` keeps working and so that a reader of this module finds
-# them next to the functions they describe.
 __all__ = [
     "percentile_ci",
     "bca_ci",
-    "MIN_RESAMPLES_BCA",
-    "MIN_RESAMPLES_PERCENTILE",
 ]
 
 
-# -- Shared machinery ------------------------------------------------------- #
+# Private helpers -------------------------------------------------------- #
 
 
 def _checked(bootstrap_distribution: np.ndarray, alpha: float) -> np.ndarray:
-    """Validate the two arguments every method here takes, and return floats."""
+    """
+    Validate the two arguments every method here takes, and return floats.
+    """
     if len(bootstrap_distribution) == 0:
         raise ValueError(
             f"{_ERROR_PREFIX}: bootstrap_distribution cannot be empty"
@@ -98,7 +94,9 @@ def _checked(bootstrap_distribution: np.ndarray, alpha: float) -> np.ndarray:
 
 
 def _nothing_ran(draws: np.ndarray, alpha: float, intended: str) -> EmptyBootstrapCIResult:
-    """The result when no resample was usable, so no method could be applied."""
+    """
+    The result when no resample was usable, so no method could be applied.
+    """
     return EmptyBootstrapCIResult(
         lower=float("nan"),
         upper=float("nan"),
@@ -111,7 +109,7 @@ def _nothing_ran(draws: np.ndarray, alpha: float, intended: str) -> EmptyBootstr
     )
 
 
-# -- The methods ------------------------------------------------------------ #
+# Public API ------------------------------------------------------------- #
 
 
 def percentile_ci(
@@ -142,7 +140,7 @@ def percentile_ci(
     ------
     ValueError
         If bootstrap_distribution is empty or alpha is outside (0, 1). An
-        all-NaN distribution is not an error: it is a result.
+        all-NaN distribution is not an error, it is a result.
     """
     draws = _checked(bootstrap_distribution, alpha)
     usable = BootstrapCIResult.usable_draws(draws)
@@ -170,10 +168,11 @@ def bca_ci(
     jackknife_estimates: np.ndarray,
 ) -> BootstrapCIResult:
     """
-    Bias-corrected and accelerated interval (Efron & Tibshirani 1986, eq. 7.15).
+    Bias-corrected and accelerated interval (Efron 1987; Efron & Tibshirani
+    1986, eq. 7.15).
 
     Two corrections sit on top of the percentile method. The bias correction
-    ``z0`` asks whether the bootstrap distribution sits centred on the point
+    ``z0`` asks whether the bootstrap distribution sits centered on the point
     estimate, and shifts the interval when it does not. The acceleration ``a``
     asks whether the coefficient's standard error changes as the coefficient
     itself changes, and lets the interval lean when it does; it is read from
@@ -222,7 +221,7 @@ def bca_ci(
 
     if jackknife_estimates is None or len(jackknife_estimates) == 0:
         raise ValueError(
-            f"{_ERROR_PREFIX}: bca_ci requires jackknife_estimates -- "
+            f"{_ERROR_PREFIX}: bca_ci requires jackknife_estimates: "
             f"leave-one-subject-out values of the coefficient. Acceleration "
             f"is a property of the data and cannot be recovered from the "
             f"bootstrap distribution."
@@ -237,7 +236,9 @@ def bca_ci(
         return _nothing_ran(draws, alpha, "bca")
 
     def _fall_back_to_percentile() -> PercentileBootstrapCIResult:
-        """A true percentile interval, bias correction discarded with the rest."""
+        """
+        A true percentile interval, bias correction discarded with the rest.
+        """
         lower, upper = PercentileBootstrapCIResult.compute_bounds(draws, alpha)
         return PercentileBootstrapCIResult(
             lower=lower,

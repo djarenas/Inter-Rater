@@ -3,9 +3,9 @@
 This module holds closed-form variance expressions used for parametric
 confidence intervals and hypothesis tests. Each function computes the
 variance of a specific coefficient under a specific assumption. As of
-V2 there are only two formulas and both are for the null assumptions.
-They come from the original statistical literature and
-are cited in the docstrings.
+version 2 there are only two formulas, and both are for the null
+assumptions. They come from the original statistical literature and are
+cited in the docstrings.
 
 These exist for:
 - Parametric null CIs (ci_method="parametric_null")
@@ -13,12 +13,13 @@ These exist for:
 - Reproducing published results that used these formulas
 
 Note on bias correction:
-    Fleiss, Nee & Landis (1979) Eq. 17 includes a bias correction of 1/(N*(n-1)) added
-    to kappa before computing the z-statistic. This corrects for the slight
-    negative bias in kappa under the null. The correction is O(1/N) and
-    negligible for large N, but is included in our hypothesis_test() for
-    exactness. The variance formula itself (Eq. 12) does not include the
-    bias correction. It is applied at the z-test level.
+    Fleiss, Nee & Landis (1979) Eq. 17 includes a bias correction of
+    1/(N*(n-1)) added to kappa before computing the z-statistic. This
+    corrects for the slight negative bias in kappa under the null. The
+    correction is O(1/N) and negligible for large N, but is included in the
+    Fleiss and Scott hypothesis_test() for exactness. The variance formula
+    itself (Eq. 12) does not include the bias correction. It is applied at
+    the z-test level.
 """
 
 from __future__ import annotations
@@ -43,8 +44,8 @@ def fleiss_null_variance(
     Null variance of Fleiss' kappa under H₀: κ = 0.
 
     This is Equation 12 from Fleiss, Nee & Landis (1979), which corrected
-    the incorrect variance formulas published in Fleiss (1971), and checked
-    by Monte Carlo simulation in the same paper.
+    the variance formulas published in Fleiss (1971); the paper checks the
+    new formula by Monte Carlo simulation.
 
     This variance is valid for:
     - Testing H₀: κ = 0 (hypothesis testing)
@@ -57,7 +58,6 @@ def fleiss_null_variance(
       this variance anyway, scaled as if κ = 0; the bootstrap interval is
       the one that does not assume the null.
     - Small N (asymptotic approximation breaks down)
-    - Nonnull κ (the variance is derived under κ = 0)
 
     Parameters
     ----------
@@ -78,16 +78,16 @@ def fleiss_null_variance(
     ValueError
         If pj does not sum to 1 (within tolerance).
         If n_subjects or n_raters are not positive.
+        If denominator is zero (all ratings in a single category).
 
     References
     ----------
-    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). "Large sample
-        variance of kappa in the case of different sets of raters."
-        *Psychological Bulletin*, 86(5), 974-977. Equation 12.
+    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
+        variance of kappa in the case of different sets of raters.
+        Psychological Bulletin, 86(5), 974-977. Equation 12.
 
-    Fleiss, J. L. (1971). "Measuring nominal scale agreement among many
-        raters." *Psychological Bulletin*, 76(5), 378-382.
-
+    Fleiss, J. L. (1971). Measuring nominal scale agreement among many
+        raters. Psychological Bulletin, 76(5), 378-382.
     """
     # Validate inputs
     if n_subjects <= 0:
@@ -141,7 +141,7 @@ def cohen_null_variance(
 
     The large-sample null variance for two raters with individual
     marginals, supporting both unweighted and weighted kappa. Under the null,
-    the two raters are independent, so the joint probability factorises as
+    the two raters are independent, so the joint probability factorizes as
     p_ij = p_a_i * p_b_j.
 
     The formula (weighted case):
@@ -159,19 +159,19 @@ def cohen_null_variance(
         σ₀²(κ) = [Pe + Pe² - Σ_i p_a_i * p_b_i * (p_a_i + p_b_i)]
                / [N * (1 - Pe)²]
 
-    Provenance chain -- the formula has been independently verified:
+    Provenance chain; the formula has been independently verified:
 
         1. Cohen (1960, 1968) published standard error formulas for kappa
-           and weighted kappa. These were shown to be INCORRECT.
-        2. Fleiss, Cohen & Everitt (1969) derived CORRECTED formulas
+           and weighted kappa. These were shown to be incorrect.
+        2. Fleiss, Cohen & Everitt (1969) derived corrected formulas
            (Equations 9 and 14). This is the source of the formula above.
-        3. Landis & Koch (1977a) CONFIRMED the 1969 corrections analytically.
-        4. Cicchetti & Fleiss (1977) and Fleiss & Cicchetti (1978) CONFIRMED
+        3. Landis & Koch (1977a) confirmed the 1969 corrections analytically.
+        4. Cicchetti & Fleiss (1977) and Fleiss & Cicchetti (1978) confirmed
            them by Monte Carlo simulation.
         5. Fleiss, Nee & Landis (1979) explicitly states that the 1969 two-
            rater formulas "have been confirmed analytically by Landis and
            Koch (1977a) and have been confirmed by means of Monte Carlo
-           simulation" (p. 974). The 1979 paper corrects a DIFFERENT formula
+           simulation" (p. 974). The 1979 paper corrects a different formula
            (Fleiss' 1971 multi-rater kappa variance), not the 1969 two-rater
            formula implemented here.
 
@@ -185,7 +185,6 @@ def cohen_null_variance(
     - An interval around a nonnull κ. The ``parametric_null`` interval uses
       this variance anyway, scaled as if κ = 0; the bootstrap interval is
       the one that does not assume the null.
-    - Nonnull κ (the variance is derived under κ = 0)
     - Small N (asymptotic approximation breaks down)
     - More than two raters (use Conger/Fleiss instead)
 
@@ -217,22 +216,33 @@ def cohen_null_variance(
 
     References
     ----------
-    Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). "Large sample
-        standard errors of kappa and weighted kappa." *Psychological
-        Bulletin*, 72(5), 323-327. Equations 9 (weighted) and 14
+    Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample
+        standard errors of kappa and weighted kappa. Psychological
+        Bulletin, 72(5), 323-327. Equations 9 (weighted) and 14
         (unweighted).
 
-    Cohen, J. (1960). "A coefficient of agreement for nominal scales."
-        *Educational and Psychological Measurement*, 20(1), 37-46.
+    Cicchetti, D. V., & Fleiss, J. L. (1977). Comparison of the null
+        distributions of weighted kappa and the C ordinal statistic.
+        Applied Psychological Measurement, 1, 195-201.
 
-    Cohen, J. (1968). "Weighted kappa: nominal scale agreement with
-        provision for scaled disagreement or partial credit."
-        *Psychological Bulletin*, 70(4), 213-220.
+    Cohen, J. (1960). A coefficient of agreement for nominal scales.
+        Educational and Psychological Measurement, 20(1), 37-46.
 
-    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). "Large sample
-        variance of kappa in the case of different sets of raters."
-        *Psychological Bulletin*, 86(5), 974-977. Confirms the 1969
+    Cohen, J. (1968). Weighted kappa: nominal scale agreement with
+        provision for scaled disagreement or partial credit.
+        Psychological Bulletin, 70(4), 213-220.
+
+    Fleiss, J. L., & Cicchetti, D. V. (1978). Inference about weighted
+        kappa in the non-null case. Applied Psychological Measurement, 2,
+        113-117.
+
+    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
+        variance of kappa in the case of different sets of raters.
+        Psychological Bulletin, 86(5), 974-977. Confirms the 1969
         two-rater formulas on p. 974.
+
+    Landis, J. R., & Koch, G. G. (1977a). The measurement of observer
+        agreement for categorical data. Biometrics, 33, 159-174.
     """
     # Validate inputs
     if n_subjects <= 0:
@@ -272,8 +282,8 @@ def cohen_null_variance(
     # w̄·_j  = Σ_i  w_ij * p_a_i       column-weighted average of weights
     # Pe_w   = Σ_ij w_ij * p_a_i * p_b_j   chance agreement under weighting
 
-    w_bar_row = W @ p_b            # shape (K,) -- w̄_i· for each i
-    w_bar_col = W.T @ p_a          # shape (K,) -- w̄·_j for each j
+    w_bar_row = W @ p_b            # shape (K,): w̄_i· for each i
+    w_bar_col = W.T @ p_a          # shape (K,): w̄·_j for each j
     Pe_w = float(p_a @ W @ p_b)    # scalar
 
     # diff_ij = w_ij - w̄_i· - w̄·_j
