@@ -27,29 +27,33 @@ class GwetAC1Analyzer(GroupAnalyzer):
     I am the analyzer for Gwet's AC1, the prevalence-robust agreement
     coefficient, and for AC2, its weighted form.
 
-    AC1 measures chance-corrected agreement among two or more raters
-    on categorical data. It addresses the low values of Fleiss' and Cohen's
-    kappa under skewed prevalence
-    by replacing kappa's marginal-based chance term with one derived from
-    category heterogeneity (Gwet 2008, Equation 38):
+    AC1 measures chance-corrected agreement among two or more raters on
+    categorical data. It addresses the low values of Fleiss' and Cohen's
+    kappa under skewed prevalence by replacing kappa's marginal-based chance
+    term with one derived from category heterogeneity (Gwet 2008, Equation
+    38):
 
         Pe = sum_j p_j (1 - p_j) / (K - 1)
 
-    When prevalence is skewed, Pe is small, so AC1 stays close to Po.
+    When prevalence is skewed, Pe gets smaller, and AC1 does not collapse.
 
     With ordered or weighted categories in the semantics I compute AC2: Po
     credits near misses through the weights, and Pe is multiplied by
     T_w / K, where T_w is the sum of the weights (Gwet 2021, Chapter 4);
     see ``chance_gwet_ac1``.
 
-    I validate that:
-    - Ratings and config pass my parent's checks
-    - Config is GwetAC1Config
+    I check that the config is a GwetAC1Config. I supply the coefficient
+    (``_estimate_from_input``) and my result (``_result``); Analyzer does the
+    bootstrap and the permutation test.
 
-    I compute:
-    - Point estimate of AC1
-    - Bootstrap confidence interval (percentile or BCa)
-    - Return a GwetsAC1Result
+    References
+    ----------
+    Gwet, K. L. (2008). Computing inter-rater reliability and its variance
+        in the presence of high agreement. British Journal of Mathematical
+        and Statistical Psychology, 61(1), 29-48.
+    Gwet, K. L. (2021). Handbook of Inter-Rater Reliability (5th ed.),
+        Vol. 1: Analysis of Categorical Ratings. AgreeStat Analytics.
+        Chapter 4, AC2.
 
     Attributes
     ----------
@@ -74,9 +78,9 @@ class GwetAC1Analyzer(GroupAnalyzer):
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "gwet_ac1"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -119,7 +123,7 @@ class GwetAC1Analyzer(GroupAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: AC1 = 0 by permutation (``_permutation_test``).
+        Test H₀: AC1 = 0 by permutation (``_permutation_test``).
 
         The package does not implement a parametric null for AC1.
         """
@@ -148,9 +152,7 @@ class GwetAC1Analyzer(GroupAnalyzer):
         """
         Gwet's AC1 (AC2 when weighted) from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples, bootstrap or jackknife, is written once on my base
-        classes in terms of this.
+        The only coefficient-specific step in my resampling.
         """
         from .agreement_functions.group_agreement import gwet_ac1
 
@@ -158,10 +160,9 @@ class GwetAC1Analyzer(GroupAnalyzer):
 
     def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Po and Pe on the counts the point estimate was computed from.
-
-        The same two functions gwet_ac1 combines, so the result can check
-        that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         return AgreementParts(
             observed=observed_agreement(nij, self.weights),

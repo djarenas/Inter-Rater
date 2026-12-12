@@ -43,7 +43,8 @@ class ScottsAnalyzer(GroupAnalyzer):
 
     At exactly two raters, Fleiss' kappa equals Scott's pi. This class exists
     to honor Scott's contribution, provide a clear two-rater-only entry
-    point, and refuse weighted semantics: Scott's pi has no weighted form.
+    point, and refuse weighted semantics: Scott's pi has no weighted form in
+    this package.
 
     For more than two raters, use FleissKappaAnalyzer.
 
@@ -82,9 +83,9 @@ class ScottsAnalyzer(GroupAnalyzer):
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "scotts_pi"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -148,7 +149,7 @@ class ScottsAnalyzer(GroupAnalyzer):
 
         Scott's pi equals Fleiss' kappa at two raters, so it uses the same
         null variance: Fleiss, Nee & Landis (1979) Eq. 12, with the bias
-        correction of Eq. 17. The result names the source.
+        correction of Eq. 17. The result object names the parametric choice.
         """
         from ..intermediates.results import HypothesisTestResult
         from .variance_functions import (
@@ -222,18 +223,15 @@ class ScottsAnalyzer(GroupAnalyzer):
         """
         Scott's pi from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples, bootstrap or jackknife, is written once on my base
-        classes in terms of this.
+        The only coefficient-specific step in my resampling.
         """
         return scotts_pi(data)
 
     def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Po and Pe on the counts the point estimate was computed from.
-
-        The same two functions scotts_pi combines, so the result can check
-        that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         return AgreementParts(
             observed=observed_agreement(nij, None),
@@ -247,6 +245,11 @@ class ScottsAnalyzer(GroupAnalyzer):
         The interval from the Fleiss, Nee & Landis (1979) null variance
         (Eq. 12), for ``ci_method="parametric_null"``: no bootstrap, so no
         draws.
+
+        The half-width comes from the variance of pi under H0: pi = 0, so the
+        interval is centered on the observed estimate but scaled as though
+        the estimate were zero. The returned ParametricCIResult says so
+        whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
         from .variance_functions import (

@@ -31,28 +31,22 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
     I am the analyzer for Brennan-Prediger's coefficient.
 
     Brennan and Prediger (1981) defined chance agreement as a uniform guess
-    among K categories: Pe = 1/K, a chance term independent of
-    how the raters actually used the categories; unlike Fleiss' kappa, which
-    derives chance from the pooled category proportions, and unlike Gwet's
-    AC1, which derives it from category heterogeneity.
+    among K categories: Pe = 1/K. The chance term does not depend on how the
+    raters used the categories, unlike Fleiss' kappa (pooled category
+    proportions) and Gwet's AC1 (category heterogeneity).
 
     The weighted form (as in Gwet's irrCAC 1.4, ``bp.coeff.raw``) replaces
     1/K with sum(W) / K^2, where W is the weight matrix. For identity
-    weights sum(I) = K, so Pe = K/K^2 = 1/K -- the unweighted coefficient is
+    weights sum(I) = K, so Pe = K/K^2 = 1/K; the unweighted coefficient is
     the special case.
 
     The package does not implement a parametric null for Brennan-Prediger, so
     confidence intervals use bootstrap (percentile or BCa) and hypothesis
     tests use permutation only.
 
-    I validate that:
-    - Ratings and config pass my parent's checks
-    - Config is BrennanPredigerConfig
-
-    I compute:
-    - Point estimate of Brennan-Prediger's coefficient
-    - Bootstrap confidence interval (percentile or BCa)
-    - Return a BrennanPredigerResult
+    I check that the config is a BrennanPredigerConfig. I supply the
+    coefficient (``_estimate_from_input``) and my result (``_result``);
+    Analyzer does the bootstrap and the permutation test.
 
     References
     ----------
@@ -83,9 +77,9 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "brennan_prediger"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
@@ -129,7 +123,7 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: Brennan-Prediger = 0 by permutation (``_permutation_test``).
+        Test H₀: Brennan-Prediger = 0 by permutation (``_permutation_test``).
 
         The package does not implement a parametric null for Brennan-Prediger.
         """
@@ -158,9 +152,7 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
         """
         Brennan-Prediger's coefficient from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples, bootstrap or jackknife, is written once on my base
-        classes in terms of this.
+        The only coefficient-specific step in my resampling.
         """
         from .agreement_functions.group_agreement import brennan_prediger
 
@@ -168,10 +160,9 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
 
     def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Po and Pe on the counts the point estimate was computed from.
-
-        The same two functions brennan_prediger combines, so the result can
-        check that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         return AgreementParts(
             observed=observed_agreement(nij, self.weights),

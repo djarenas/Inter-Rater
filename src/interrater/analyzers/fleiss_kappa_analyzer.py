@@ -63,8 +63,8 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         What my coefficient is computed from (from Analyzer).
     is_exact : bool
         Whether every subject has the same number of raters. Fleiss' kappa is
-        exact then; on unbalanced data it is an approximation, and my result
-        says so.
+        exact then; on unbalanced data it is an approximation (and the result
+        object explicitly states it).
     """
 
     # Has a weighted form: Analyzer reads the weights from the semantics
@@ -73,13 +73,14 @@ class FleissKappaAnalyzer(GroupAnalyzer):
     # Label in hypothesis test results
     _COEFFICIENT_KEY = "fleiss_kappa"
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
     weights: Weights | None
+    estimator_input: EstimatorInput
     # Checked at this level
     config: FleissKappaConfig
     # Populated at this level
@@ -89,7 +90,8 @@ class FleissKappaAnalyzer(GroupAnalyzer):
 
     def __init__(self, ratings: Ratings, config: FleissKappaConfig) -> None:
         """
-        Run the parent's checks, then check the config type and parametric_null.
+        Run the parent's checks, then check the config type and
+        parametric_null.
 
         Parameters
         ----------
@@ -101,7 +103,8 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         Raises
         ------
         TypeError
-            If ratings is not a Ratings object, or config is not FleissKappaConfig.
+            If ratings is not a Ratings object, or config is not
+            FleissKappaConfig.
         ValueError
             If config.balanced_data_only=True but data is not balanced, or
             parametric_null is asked for on unbalanced or weighted data.
@@ -132,8 +135,8 @@ class FleissKappaAnalyzer(GroupAnalyzer):
 
     def _parametric_null_test(self) -> HypothesisTestResult:
         """
-        Test H₀: κ = 0 with the Fleiss (1979) null variance (Eq. 12) and the
-        bias correction of Eq. 17.
+        Test H₀: κ = 0 with the Fleiss, Nee & Landis (1979) null variance
+        (Eq. 12) and the bias correction of Eq. 17.
         """
         from ..intermediates.results import HypothesisTestResult
         from .variance_functions import (
@@ -154,7 +157,7 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         var_null = fleiss_null_variance(pj, n_subjects, n_raters)
         se_null = np.sqrt(var_null)
 
-        # Bias correction from Fleiss (1979) Eq. 17:
+        # Bias correction from Fleiss, Nee & Landis (1979) Eq. 17:
         # Kappa is slightly negatively biased by -1/(N(n-1)).
         # Adding 1/(N(n-1)) to the observed kappa before computing z
         # corrects for this bias.
@@ -207,18 +210,15 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         """
         Fleiss' kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples, bootstrap or jackknife, is written once on my base
-        classes in terms of this.
+        The only coefficient-specific step in my resampling.
         """
         return fleiss_kappa(data)
 
     def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Po and Pe on the counts the point estimate was computed from.
-
-        The same two functions fleiss_kappa combines, so the result can check
-        that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         return AgreementParts(
             observed=observed_agreement(nij, self.weights),
@@ -234,9 +234,9 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         draws.
 
         The half-width comes from the variance of kappa under H0: kappa = 0,
-        so the interval is centred on the observed estimate but scaled as
+        so the interval is centered on the observed estimate but scaled as
         though the estimate were zero. The returned ParametricCIResult says
-        so whenever it is printed -- see its docstring for why that matters.
+        so whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
         from .variance_functions import (
