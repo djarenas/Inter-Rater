@@ -1,4 +1,7 @@
-"""Visualization of a permutation test: the null distribution and the observed value."""
+"""
+Visualization of a permutation test: the null distribution and the observed
+value.
+"""
 
 from __future__ import annotations
 
@@ -15,17 +18,19 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[plot_null_distribution] Error"
 
+
 def plot_null_distribution(
     result: HypothesisTestResult,
     ax: plt.Axes | None = None,
     bins: int | str = "auto",
 ) -> plt.Figure:
     """
-    Plot a permutation test: what agreement looks like by chance, and yours.
+    Plot a permutation test: what agreement looks like for your data
+    and for random chance.
 
-    The histogram is the coefficient on every usable shuffle of the ratings
-    -- the null distribution. A solid line marks the observed value. The
-    shuffles counted toward the p-value are coloured: those at or above the
+    The histogram is the coefficient on every usable shuffle of the ratings:
+    the null distribution. A solid line marks the observed value. The
+    shuffles counted toward the p-value are colored: those at or above the
     observed value for 'greater', at or below for 'less', and for
     'two-sided' the smaller of the two tails, since the p-value is twice
     that tail.
@@ -34,6 +39,12 @@ def plot_null_distribution(
     plot shows the arithmetic and not only its answer:
     (count + 1) / (usable + 1), doubled for two-sided and capped at 1
     (Phipson & Smyth 2010).
+
+    The shuffles come from the scheme in the hypothesis test config
+    (within_rater_shuffle or pool_and_redistribute). Both keep every empty
+    cell empty: no answer lands on a subject its rater was not shown. So
+    the null distribution belongs to your study's design, not to a
+    filled-in table. See analyzers/resampling_functions/README.md.
 
     Parameters
     ----------
@@ -58,6 +69,13 @@ def plot_null_distribution(
         If the test was parametric_null, which has a formula rather than
         shuffles. A permutation result always records the counts its
         p-value came from, so those are not checked here.
+
+    References
+    ----------
+    Phipson, B., & Smyth, G. K. (2010). Permutation P-values should never be
+        zero: calculating exact P-values when permutations are randomly
+        drawn. Statistical Applications in Genetics and Molecular Biology,
+        9(1), Article 39.
     """
     from ..intermediates.results import HypothesisTestResult
 
@@ -92,7 +110,7 @@ def plot_null_distribution(
     less = (result.n_at_or_below + 1) / (n + 1)
 
     # Ties within the same tolerance Analyzer._permutation_p_value counts
-    # with, so the coloured bars add up to the count in the box.
+    # with, so the colored bars add up to the count in the box.
     tol = 100 * np.finfo(float).eps * max(abs(result.point_estimate), 1.0)
     at_or_above = usable >= result.point_estimate - tol
     at_or_below = usable <= result.point_estimate + tol

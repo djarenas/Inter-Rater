@@ -1,6 +1,6 @@
 # Visualizers
 
-Plots of results and of the data behind them. 
+Plots of results and of the data behind them.
 
 Every plot draws on an `ax` you pass, or makes a new figure, and returns the
 `Figure`. None calls `plt.show()` or saves a file. matplotlib is imported
@@ -10,7 +10,7 @@ only when a plot is first used.
 
 | Plot | Takes | Shows |
 |------|-------|-------|
-| `plot_bootstrap_distribution(result)` | a coefficient's result from `estimate()` | The usable bootstrap draws, the point, and the interval labelled with the method that produced it. For BCa, the plain percentile interval as an outline and the two corrections (z0, a) in words. |
+| `plot_bootstrap_distribution(result)` | a coefficient's result from `estimate()` | The usable bootstrap draws, the point, and the interval labeled with the method that produced it. For BCa, the plain percentile interval as an outline and the two corrections (z0, a) in words. |
 | `plot_null_distribution(result)` | a permutation `hypothesis_test()` result | The null distribution, the observed value, the shuffles counted toward p, and the p-value with its arithmetic. |
 | `plot_pairwise_permutation(result)` | a `PairwisePermutationResult` | Every pair under both of its raters, with per-pair intervals and the mean with its interval. |
 | `plot_subset_sorted(result)` | one `SubsetPermutationResult` (`result[k]` from a multi-k run) | Every subset of one size, sorted by value, with intervals and the mean. |
@@ -47,15 +47,15 @@ agreement.draw_specific_agreement()   # prevalence and specific agreement
 
 - **`RaterProfilePlotter`** draws the result's rater profile.
   - `draw_overlap()`: the full matrix in declared rater order. The diagonal
-    is each rater's own total, white and outside the colour scale, so the
-    colours compare pairs only. A pair sharing fewer than 2 subjects is
+    is each rater's own total, white and outside the color scale, so the
+    colors compare pairs only. A pair sharing fewer than 2 subjects is
     hatched: the analysis gives it no coefficient. `annotate=False` drops
     the cell numbers on large panels.
   - `draw_counts()`: one bar per rater, in the heatmap's order, with a dashed
     line at all subjects.
-- **`BalanceProfilePlotter`** draws the subject side. `draw()` has one bar for every count of raters from
-  the fewest to the most, so a count no subject had shows as a zero bar, and
-  each bar's count is written on it.
+- **`BalanceProfilePlotter`** draws the subject side. `draw()` has one bar
+  for every count of raters from the fewest to the most, so a count no
+  subject had shows as a zero bar, and each bar's count is written on it.
 - **`AgreementProfilePlotter`** draws the result's agreement profile. A
   permutation result carries none, so it is built from `Ratings` or a
   coefficient's result.
@@ -69,10 +69,10 @@ agreement.draw_specific_agreement()   # prevalence and specific agreement
     level: under Fleiss's (1971, p. 380) null model, a pair involving a
     category agrees on it with probability equal to its prevalence, so each
     specific agreement is read against its prevalence, not against zero.
-    With two raters, specific agreement is the
-    proportion of positive and of negative agreement, which Byrt, Bishop &
-    Carlin (1993, p. 428) give, after Cicchetti and Feinstein, as a way to
-    resolve the paradoxes of high agreement with low kappa.
+    With two raters, specific agreement is the proportion of positive and of
+    negative agreement, which Byrt, Bishop & Carlin (1993, p. 428) give,
+    after Cicchetti and Feinstein, as a way to resolve the paradoxes of high
+    agreement with low kappa.
 
 The overlap heatmap is the context a pairwise or subset table needs on
 partially crossed data: a pair resting on 8 shared subjects and one resting
@@ -82,5 +82,5 @@ on 400 print the same way.
 
 The five result plots are functions, as in 2.0. The three profile plotters
 are classes because they take several kinds of input (ratings, counts,
-results) through named constructors. Converting the five to the same pattern is on
-the 2.2 list.
+results) through named constructors. Converting the five to the same
+pattern is planned for a later version.

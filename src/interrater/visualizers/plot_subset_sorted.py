@@ -1,4 +1,4 @@
-"""Visualization for subset permutation results -- sorted dot plot."""
+"""Visualization for subset permutation results: sorted dot plot."""
 
 from __future__ import annotations
 
@@ -34,15 +34,18 @@ def plot_subset_sorted(
     available) as a shaded band.
 
     X-tick labels show the rater composition of each subset (e.g.
-    "A, B, C"). When n_subsets exceeds a readability threshold, labels
-    are rotated or dropped entirely.
+    "A, B, C"). Above 10 subsets the labels are rotated 45 degrees; above
+    20 they are smaller and rotated 90 degrees; above 50 they are dropped.
+
+    A subset with too few usable subjects has no coefficient. It sorts to
+    the left, keeps its label, and has no dot.
 
     A subset can be bootstrapped and still have no interval: it had fewer
     than two measurable subjects, so every draw failed and no method ran.
-    Here that is ordinary rather than exceptional -- on partially crossed
+    Here that is ordinary rather than exceptional: on partially crossed
     data some subsets have a pool and their siblings do not. Those subsets
     get no whisker, which alone would look like a subset that was never
-    bootstrapped, so their dot is drawn hollow with the value colour moved
+    bootstrapped, so their dot is drawn hollow with the value color moved
     to the ring, and the legend says so.
 
     Parameters
@@ -201,15 +204,15 @@ def plot_subset_sorted(
             colors.append("#4682b4")
 
     # A subset whose interval came back undefined is drawn hollow. The
-    # value colour moves to the ring, so above-or-below the mean still
+    # value color moves to the ring, so above-or-below the mean still
     # reads while the missing interval is visible.
     face_colors = [
-        "none" if undefined else colour
-        for colour, undefined in zip(colors, ci_undefined)
+        "none" if undefined else color
+        for color, undefined in zip(colors, ci_undefined)
     ]
     edge_colors = [
-        colour if undefined else "black"
-        for colour, undefined in zip(colors, ci_undefined)
+        color if undefined else "black"
+        for color, undefined in zip(colors, ci_undefined)
     ]
     edge_widths = [1.2 if undefined else 0.5 for undefined in ci_undefined]
 
@@ -221,7 +224,7 @@ def plot_subset_sorted(
     )
 
     # ------------------------------------------------------------------ #
-    # X-axis labels -- adapt to n_subsets
+    # X-axis labels, adapted to n_subsets
     # ------------------------------------------------------------------ #
 
     if n_subsets <= 20:
@@ -235,7 +238,7 @@ def plot_subset_sorted(
             subset_labels, fontsize=6, rotation=90, ha="center",
         )
     else:
-        # Too many subsets -- drop labels entirely
+        # Too many subsets: drop labels entirely
         ax.set_xticks([])
         ax.set_xlabel(
             f"Subsets (n={n_subsets}, sorted by value)", fontsize=10,
@@ -256,7 +259,7 @@ def plot_subset_sorted(
         method_str = f" ({result.bootstrap_mean_method} bootstrap)"
     ax.set_title(
         f"Subset k={result.subset_k} {name}"
-        f" — sorted by value{method_str}",
+        f", sorted by value{method_str}",
         fontsize=12,
     )
 

@@ -1,4 +1,4 @@
-"""Visualization for multi-k subset results -- strip-and-trend plot."""
+"""Visualization for multi-k subset results: strip-and-trend plot."""
 
 from __future__ import annotations
 
@@ -34,17 +34,19 @@ def plot_subset_strip(
     line to show how agreement scales with panel size. Bootstrap CIs of
     the mean appear as vertical whiskers at each k.
 
-    When n_subsets at a given k is small (<=15), subset dots can be
+    When n_subsets at a given k is small (15 or fewer), subset dots can be
     individually distinguished. When large, dots become semi-transparent
-    to show density without overplotting.
+    to show density without overplotting. With 8 or fewer, each dot is
+    labeled with its raters. The jitter is seeded, so the plot is the same
+    every run.
 
     A k can be bootstrapped and still have no interval on its mean: every
     draw failed, so no method ran. That k gets no whisker, which alone
     would look like a k that was never bootstrapped, so its mean diamond
     is drawn hollow and the legend says so. Large k is where this is
-    likeliest -- the more raters a subset demands, the fewer subjects
-    reach two of them -- which is exactly the end of the trend line a
-    reader is drawing conclusions from.
+    likeliest: the more raters a subset demands, the fewer subjects reach
+    two of them. That is exactly the end of the trend line a reader is
+    drawing conclusions from.
 
     Parameters
     ----------
@@ -256,7 +258,7 @@ def plot_subset_strip(
         )
 
     # Diamond markers for means. A hollow diamond is a mean whose interval
-    # was attempted and came back undefined -- the mean itself is still a
+    # was attempted and came back undefined. The mean itself is still a
     # real number, so the marker stays on the trend line rather than
     # vanishing from it.
     mean_faces = [

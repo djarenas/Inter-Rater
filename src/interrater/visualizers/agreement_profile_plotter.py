@@ -36,25 +36,31 @@ class AgreementProfilePlotter:
     """
     I plot an AgreementProfile, in two views.
 
-    draw_rater_marginals groups bars by category, one bar per rater: each
-    rater's share of their ratings in that category. Raters who use a
-    category at different rates show as bars of different heights side by
-    side. For two raters and two categories, the gap between the two bars
-    for the first category is the bias index BI of Byrt, Bishop & Carlin
-    (1993, p. 424); with more raters or categories it is the same idea, but
-    not their index.
+    I am built from Ratings or from a coefficient's result, which always
+    carries an AgreementProfile. A permutation result carries none.
 
-    draw_specific_agreement has two bars per category: its prevalence (the
-    share of ratings in it, averaged over subjects) and its specific
-    agreement (the share of rater pairs involving it that agree on it). A
-    category nobody used has no specific agreement and is marked n/a.
+    Method 1: draw_rater_marginals. Groups bars by category, one bar per
+    rater: each rater's share of their ratings in that category. Raters who
+    use a category at different rates show as bars of different heights
+    side by side.
 
-    Prevalence is specific agreement's chance level. If raters applied the
-    overall shares p_j to every subject, the null model of Fleiss (1971,
+    For two raters and two categories, the gap between the two bars for the
+    first category is the bias index BI of Byrt, Bishop & Carlin (1993,
+    p. 424); with more raters or categories it is the same idea, but not
+    their index. The plot shows this gap but does not print it; the number
+    is AgreementProfile.prevalence_bias.bias_index.
+
+    Method 2: draw_specific_agreement. Shows two bars per category: its
+    prevalence (the share of ratings in it, averaged over subjects) and its
+    specific agreement (the share of rater pairs involving it that agree on
+    it). A category nobody used has no specific agreement and is marked n/a.
+
+    The prevalence bar is useful as it quantifies chance. If raters applied
+    the overall shares p_j to every subject, the null model of Fleiss (1971,
     p. 380), a rater pair involving category j would agree on it with
-    probability p_j. So a common category gets high specific agreement by
-    chance alone, and each category's specific agreement is read against its
-    prevalence, not against zero.
+    probability p_j. Therefore, a common category can get high specific
+    agreement by chance alone; each category's specific agreement should be
+    compared to its prevalence, and not against zero.
 
     With two raters, specific agreement on the two categories of a 2 x 2
     table is the proportion of positive and of negative agreement, p_pos =
@@ -62,15 +68,15 @@ class AgreementProfilePlotter:
     (1993, p. 428) give, after Cicchetti and Feinstein, as a way to resolve
     the paradoxes of high agreement with low kappa.
 
-    I am built from Ratings or from a coefficient's result, which always
-    carries an AgreementProfile. A permutation result carries none.
-
     References
     ----------
     Byrt, T., Bishop, J., & Carlin, J. B. (1993). Bias, prevalence and
-        kappa. Journal of Clinical Epidemiology, 46(5), 423--429.
+        kappa. Journal of Clinical Epidemiology, 46(5), 423-429.
+    Cicchetti, D. V., & Feinstein, A. R. (1990). High agreement but low
+        kappa: II. Resolving the paradoxes. Journal of Clinical
+        Epidemiology, 43(6), 551-558.
     Fleiss, J. L. (1971). Measuring nominal scale agreement among many
-        raters. Psychological Bulletin, 76(5), 378--382.
+        raters. Psychological Bulletin, 76(5), 378-382.
 
     Attributes
     ----------
@@ -78,7 +84,8 @@ class AgreementProfilePlotter:
         The profile to plot.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
     agreement_profile: AgreementProfile
 
     # Constructor ------------------------------------------------------------ #
@@ -250,6 +257,9 @@ class AgreementProfilePlotter:
         fig.tight_layout()
 
         return fig
+
+
+# Private helpers ------------------------------------------------------- #
 
 
 def _bars_or_na(

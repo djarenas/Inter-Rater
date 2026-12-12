@@ -19,16 +19,14 @@ _ERROR_PREFIX = "[BalanceProfilePlotter] Error"
 @dataclass(frozen=True, kw_only=True)
 class BalanceProfilePlotter:
     """
-    I plot a BalanceProfile: how many subjects got 1, 2, 3, ... raters.
+    I plot a BalanceProfile, defined as the distribution of raters per
+    subject (e.g. how many subjects got 1, 2, 3, ... raters).
 
     One bar for every count from the fewest raters any subject got to the
-    most, so a count no subject had shows as a zero bar rather than a gap.
-    Each bar has its count on top: next to 1,614 subjects with two raters,
-    3 subjects with three would otherwise be invisible. The title says
-    whether the data is balanced.
+    most. The title says whether the data is balanced.
 
-    I can be built from Ratings or any result. How much each rater rated is
-    RaterProfilePlotter.draw_counts.
+    I can be built from Ratings or any result object. For how much each rater
+    rated, see RaterProfilePlotter.draw_counts.
 
     Attributes
     ----------
@@ -36,7 +34,8 @@ class BalanceProfilePlotter:
         The subjects to plot.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
     balance_profile: BalanceProfile
 
     # Constructor ------------------------------------------------------------ #
@@ -84,7 +83,7 @@ class BalanceProfilePlotter:
         Raises
         ------
         TypeError
-            If result is neither kind of result, or has no balance profile.
+            If result is neither kind of result.
         """
         from ..intermediates.results import PermutationResult, PointEstimateResult
 

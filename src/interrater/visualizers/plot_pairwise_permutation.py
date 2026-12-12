@@ -39,9 +39,10 @@ def plot_pairwise_permutation(
     A pair can be bootstrapped and still have no interval: every draw
     failed, so no method ran. Those get no whisker, which on its own would
     look exactly like a pair that was never bootstrapped, so their marker
-    is drawn unfilled and the legend says what that means. A plot that
-    silently omits an interval is the visual form of the same mistake the
-    result object was built to stop.
+    is drawn hollow and the legend says what that means.
+
+    A pair with too few shared subjects has no coefficient and is not
+    drawn.
 
     Parameters
     ----------
@@ -157,7 +158,7 @@ def plot_pairwise_permutation(
     rater_x = {idx: i for i, idx in enumerate(all_rater_indices)}
 
     # Jitter spread within a column
-    jitter_width = 0.15  # total half-width of jitter
+    jitter_width = 0.15  # half-width of the jitter band
 
     # Set when some pair was bootstrapped but produced no interval
     any_undefined_ci = False
@@ -185,7 +186,7 @@ def plot_pairwise_permutation(
             style = rater_style[partner_idx]
 
             # Per-pair CI whisker. An interval can exist and still have no
-            # bounds -- every draw failed, so no method ran. There is
+            # bounds: every draw failed, so no method ran. There is
             # nothing to draw for one, so the marker carries the news
             # instead.
             pair_ci = unit.confidence_interval
@@ -209,7 +210,7 @@ def plot_pairwise_permutation(
                     color="gray", linewidth=1.0, zorder=2,
                 )
 
-            # Point — color and marker identify the partner rater, and an
+            # Point: color and marker identify the partner rater, and an
             # unfilled face says the interval was attempted and came back
             # undefined.
             ax.plot(
@@ -265,7 +266,7 @@ def plot_pairwise_permutation(
     if all_values:
         data_min = min(all_values)
         data_max = max(all_values)
-        # Include CI bounds if present. Undefined intervals are skipped --
+        # Include CI bounds if present. Undefined intervals are skipped:
         # min() against a NaN returns whichever argument came first, so one
         # of them would set the axis limits at random.
         for unit in computed:
@@ -287,7 +288,7 @@ def plot_pairwise_permutation(
         ax.plot(
             [], [], marker="o", color="dimgray", markerfacecolor="none",
             linestyle="None", markersize=7,
-            label="Open marker: no CI (every draw failed)",
+            label="Hollow: no CI (every draw failed)",
         )
 
     ax.legend(fontsize=8, loc="best")

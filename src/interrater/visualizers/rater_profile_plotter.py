@@ -1,4 +1,7 @@
-"""Plotter for a RaterProfile: who shared subjects with whom, and how much each rated."""
+"""
+Plotter for a RaterProfile: who shared subjects with whom, and how much each
+rated.
+"""
 
 from __future__ import annotations
 
@@ -27,20 +30,20 @@ class RaterProfilePlotter:
     """
     I plot a RaterProfile, in two views.
 
-    draw_overlap is a heatmap of how many subjects each pair of raters both
-    rated. Every pairwise coefficient rests on one of those cells, and on
-    partially crossed data a thin pair's coefficient means little without
-    it. The diagonal is each rater's own total; it is white, outside the
-    colour scale, so the colours compare pairs only. A pair sharing fewer
-    than MIN_OVERLAP_HARD subjects is hatched: the analysis gives it no
-    coefficient at all.
-
-    draw_counts is a bar per rater: how many subjects each one rated, in
-    the declared order (the heatmap's order), with a dashed line at all
-    subjects.
-
     I am built from Ratings or from a result, which always carries a
     RaterProfile.
+
+    Method 1: draw_overlap. A heatmap of how many subjects each pair of
+    raters both rated. Every pairwise coefficient rests on one of those
+    cells, and on partially crossed data a thin pair's coefficient means
+    little without it. The diagonal is each rater's own total; it is white,
+    outside the color scale, so the colors compare pairs only. A pair
+    sharing fewer than MIN_OVERLAP_HARD subjects is hatched: the analysis
+    gives it no coefficient at all.
+
+    Method 2: draw_counts. A bar per rater: how many subjects each one
+    rated, in the declared order (the heatmap's order), with a dashed line
+    at all subjects.
 
     Attributes
     ----------
@@ -51,7 +54,8 @@ class RaterProfilePlotter:
         panels, where the numbers get too small to read.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
     rater_profile: RaterProfile
     annotate: bool = True
 
@@ -150,7 +154,7 @@ class RaterProfilePlotter:
             fig = ax.figure
 
         # ------------------------------------------------------------------ #
-        # Colours: pairs only; the diagonal is white, outside the scale
+        # Colors: pairs only; the diagonal is white, outside the scale
         # ------------------------------------------------------------------ #
 
         values = shared.astype(float)

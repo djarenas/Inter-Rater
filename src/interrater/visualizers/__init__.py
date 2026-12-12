@@ -1,9 +1,9 @@
 """Visualization functions for inter-rater agreement results.
 
-v2.0 ships standalone plotting functions. A declarative config + plotter
-pattern (similar to github.com/djarenas/eventus) is planned for v2.x.
-The three profile plotters, RaterProfilePlotter, BalanceProfilePlotter and
-AgreementProfilePlotter, are already classes.
+The five result plots are standalone functions; the three profile plotters
+(RaterProfilePlotter, BalanceProfilePlotter, AgreementProfilePlotter) are
+classes. Converting the functions to the same pattern is planned (similar
+to github.com/djarenas/eventus) in later versions.
 """
 
 from .plot_pairwise_permutation import plot_pairwise_permutation
