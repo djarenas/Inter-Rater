@@ -525,7 +525,10 @@ class HypothesisTestResult:
         def as_float(value):
             return None if value is None else float(value)
 
+        from .panel_result import _package_version
+
         return {
+            "_package_version": _package_version(),
             "coefficient_name": self.coefficient_name,
             "weights_type": self.weights_type,
             "weight_matrix": self.weight_matrix,

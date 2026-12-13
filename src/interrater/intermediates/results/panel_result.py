@@ -195,6 +195,7 @@ class PanelResult(ABC):
         seed.
         """
         return {
+            "_package_version": _package_version(),
             "ci_method": self.ci_method,
             "weights_type": self.weights_type,
             "weight_matrix": self.weight_matrix,
@@ -214,3 +215,12 @@ class PanelResult(ABC):
     def _seed_phrase(self) -> str:
         """'seed 42'."""
         return f"seed {self.random_state}"
+
+
+def _package_version() -> str:
+    """The installed package version, or 'unknown'."""
+    try:
+        from ... import __version__
+    except ImportError:
+        return "unknown"
+    return __version__

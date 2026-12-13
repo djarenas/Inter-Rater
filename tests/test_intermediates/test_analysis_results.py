@@ -861,6 +861,7 @@ class TestPointEstimateResultSummary:
         """Minimal summary: the point, its interval and the required fields."""
         d = PointEstimateResult(point_estimate=0.75, confidence_interval=_ci_around(0.75), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).summary()
         assert set(d) == {
+            "_package_version",
             "point_estimate", "ci", "ci_lower", "ci_upper", "point_outside_interval",
             "bootstrap_draws_mean", "bootstrap_se",
             "ci_method", "weights_type", "weight_matrix", "random_state",
@@ -907,6 +908,7 @@ class TestPointEstimateResultSummary:
             **_NOT_UNDER_TEST,
         ).summary()
         expected_keys = {
+            "_package_version",
             "point_estimate", "ci", "ci_lower", "ci_upper", "point_outside_interval",
             "bootstrap_draws_mean", "bootstrap_se",
             "ci_method", "weights_type", "weight_matrix", "random_state",
@@ -1386,6 +1388,7 @@ class TestHypothesisTestResultSummary:
     """summary() gives every field but null_distribution; the other method's are None."""
 
     KEYS = {
+        "_package_version",
         "coefficient_name", "weights_type", "weight_matrix", "point_estimate", "method",
         "alternative", "p_value", "alpha", "reject_null",
         "z_statistic", "null_variance", "null_variance_reference",
