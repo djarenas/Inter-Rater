@@ -3,13 +3,12 @@
 *Part of the [interrater docs](https://djarenas.github.io/packages/interrater/interrater/) · `pip install interrater` · [Source on GitHub](https://github.com/djarenas/Inter-Rater)*
 
 A coefficient of 0.68 computed from three reviewers is a statement about those
-three. It does not say whether a fourth reviewer who rubber-stamped the
-majority would have raised it, or whether one careless addition would have
-destroyed it, and those are the scenarios a researcher may ask about: *how
-much does this number depend on these particular people?* Resampling subjects,
-dropping a rater, or taking every pair all leave the panel as it was. As far
-as I know, in other agreement packages the panel is the one thing the
-analysis can never change.
+three. A researcher may reasonably ask how much the number depends on these
+particular people: would it hold with a different reviewer, a less careful
+one, or one whose answers were not independent of the others? Resampling
+subjects, dropping a rater, or taking every pair all leave the panel as it
+was. As far as I know, in other agreement packages the panel is the one thing
+the analysis can never change.
 
 `interrater` lets you add a rater who does not exist. You declare what kind of
 rater they are and get back a new `Ratings` with a synthetic column appended.
@@ -86,10 +85,14 @@ kappa 0.675). One injected rater each, `random_state=42`:
 The table is ordered by how much the added rater knows about the subjects,
 and the coefficient follows that order. Raters correlated with the panel push
 it up; raters independent of the panel push it down; a rater who
-systematically opposes the panel pushes it below zero. Even the upper bound
-is worth knowing: a fourth reviewer who contributes no judgment and simply
-agrees with the other three raises the coefficient by 0.08, so a panel
-coefficient cannot be read as a count of independent readers.
+systematically opposes the panel pushes it below zero.
+
+Even the upper bound is worth knowing. The conformist cannot exist under
+blind rating, but it is the limit of a real problem: raters whose answers are
+not independent, because they discussed cases, saw each other's ratings, or
+were trained to the same shortcuts. An added rater who brings no judgment of
+their own and only follows the other three raises the coefficient by 0.08, so
+a panel coefficient cannot be read as a count of independent readers.
 
 The size of the drops has a simple account. With four raters there are six
 pairs, three of them real. A fourth rater who carries no information about

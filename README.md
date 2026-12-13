@@ -195,10 +195,12 @@ augmented = ExtremalInjector(ratings, injector_config).inject()
 FleissKappaAnalyzer(augmented, config).estimate().point_estimate   # 0.563, up from 0.493
 ```
 
-A reviewer who contributes no independent judgment, who simply agrees with
-whatever the other four decided, raises this panel's reported reliability by
-0.07. (The seed matters: with four reviewers and three categories a majority
-can tie, and ties are broken at random.) See
+An added rater with no independent judgment, who only follows the majority
+of the other four, raises this panel's reported reliability by 0.07. No
+blind reviewer can do that, but raters who discussed cases or saw each
+other's answers move in that direction. (The seed matters: with four
+reviewers and three categories a majority can tie, and ties are broken at
+random.) See
 [What if one of your raters were someone else?](https://djarenas.github.io/packages/interrater/rater_substitution/)
 
 Worked configurations for eleven datasets, six of them from real systematic

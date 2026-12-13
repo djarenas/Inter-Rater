@@ -28,11 +28,12 @@ what that buys.
   chance term depends on.
 - Meaning is where the facts the data cannot show are kept. A category that no
   rater used still exists, because the declaration says so, and a coefficient
-  whose chance term depends on the number of categories (Bennett's S,
-  Brennan-Prediger) sees the scale the raters had rather than the subset they
-  used. How far apart two categories are, nominal, ordinal with linear or
-  quadratic distances, or a custom matrix, is declared with the categories,
-  and the analyzer configs declare no weights at all.
+  whose chance term depends on the number of categories (Brennan-Prediger,
+  the same as Bennett's S, and Gwet's AC1) sees the scale the raters had
+  rather than the subset they used. How far apart two categories are,
+  nominal, ordinal with linear or quadratic distances, or a custom matrix,
+  is declared with the categories, and the analyzer configs declare no
+  weights at all.
 - It is written before the data is seen and loads from YAML, so a reviewer can
   be shown what the raters were asked to do.
 
@@ -129,7 +130,7 @@ point and its interval on the same ones. Some of the decisions in 2.1:
   subject rated by two of four raters has one rating in some pairs), so every
   pair and subset skips them, in the point and in every resample.
 - Conger's and Light's kappas are defined only for complete data, so they
-  refuse the rest and name the coefficients that do not.
+  refuse the rest and name the coefficients that accept incomplete data.
 - A setting that does not apply to a coefficient is refused with a reason,
   never silently ignored.
 
@@ -140,13 +141,13 @@ answers them, and the objects are where the answers are kept.
 
 Version 1 of this package was 745 lines of functions. It read two text files,
 printed a report, drew a figure, and was used in published systematic reviews.
-It had only five error messages, each a `print` followed by `return False`; a
-pair of raters that failed its check kept the `0.0` in its cell and entered the
-per-rater mean; one chance term, the pooled Σ p̄_j², served every coefficient,
-so the two-rater result the code called Cohen's kappa was Scott's pi; and the
-standard error of a rater's mean kappa treated pairs sharing that rater as
-independent. Every function computed what it was asked to. Nothing recorded
-what an array was or what had already been decided about it, so each function
-assumed, and the assumptions were not written anywhere a reader could check.
-Although it took me years to get back to it, the rebuilt version 2 is, I
-believe, worth it.
+It had only five error messages, all `print` calls; four ended in
+`return False`, and the fifth let a pair of raters that failed its check keep
+the `0.0` in its cell and enter the per-rater mean; one chance term, the
+pooled Σ p̄_j², served every coefficient, so the two-rater result the code
+called Cohen's kappa was Scott's pi; and the standard error of a rater's mean
+kappa treated pairs sharing that rater as independent. Every function
+computed what it was asked to. Nothing recorded what an array was or what had
+already been decided about it, so each function assumed, and the assumptions
+were not written anywhere a reader could check. Although it took me years to
+get back to it, the rebuilt version 2 is, I believe, worth it.
