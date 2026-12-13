@@ -241,7 +241,9 @@ you).
 Arenas, D. J. (2018). Inter-Rater: Software for analysis of inter-rater
 reliability by permutating pairs of multiple users.
 [arXiv:1809.05731](https://arxiv.org/abs/1809.05731).
-Version 1 archived at [Zenodo](https://doi.org/10.5281/zenodo.1227660).
+All versions are archived at
+[Zenodo](https://doi.org/10.5281/zenodo.3630831); the DOI resolves to the
+latest release.
 
 ## License
 
