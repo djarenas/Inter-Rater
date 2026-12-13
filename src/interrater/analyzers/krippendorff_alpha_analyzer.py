@@ -189,7 +189,8 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
             observed=observed_disagreement(nij, self.weights),
             chance=expected_disagreement(nij, self.weights),
             kind="disagreement",
-            weighted=self.weights is not None and not self.weights.is_identity,
+            # Declared weights label the result, identity included
+            weighted=self.weights is not None,
         )
 
     def _result(self, point: float, ci) -> KrippendorffAlphaResult:

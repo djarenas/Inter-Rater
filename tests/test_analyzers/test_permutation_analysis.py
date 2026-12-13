@@ -1803,3 +1803,48 @@ class TestResampleWithAnIdleRater:
         assert drops.any()
         assert np.isnan(draws[drops]).all()
         assert unit.confidence_interval.n_failed == int(np.isnan(draws).sum())
+
+
+class TestTwoOrderedCategories:
+    """
+    Pairwise and subset analyses on two ordered categories: the weights are
+    the identity, so the numbers are the unweighted ones, and the result
+    keeps the declared weighting.
+    """
+
+    @staticmethod
+    def _ratings(categories):
+        from fixtures.through_cleaner import clean_ratings
+        from interrater.semantics.ratings_semantics import RatingsSemantics
+
+        index = np.random.default_rng(7).integers(0, 2, size=(40, 3)).astype(np.int8)
+        return clean_ratings(
+            category_index=index,
+            semantics=RatingsSemantics(raters=["r0", "r1", "r2"], categories=categories),
+        )
+
+    def _pair(self, categories):
+        config = PairwisePermutationConfig.build_from_dict({
+            "coefficient_to_compute": "cohen_kappa",
+            "config_of_coefficient": {"n_resamples": 50},
+        })
+        return PairwisePermutationAnalysis(self._ratings(categories), config).run()
+
+    def _subset(self, categories):
+        config = SubsetPermutationConfig.build_from_dict({
+            "coefficient_to_compute": "fleiss_kappa",
+            "subset_k": 2,
+            "config_of_coefficient": {"n_resamples": 50},
+        })
+        return SubsetPermutationAnalysis(self._ratings(categories), config).run()[2]
+
+    @pytest.mark.parametrize("run", ["_pair", "_subset"])
+    def test_runs_with_declared_weighting(self, run):
+        from interrater.semantics.categories import OrderedCategories, UnorderedCategories
+
+        names = ("no", "yes")
+        ordered = getattr(self, run)(OrderedCategories(names, weighting="quadratic"))
+        plain = getattr(self, run)(UnorderedCategories(names))
+        assert ordered.weights_type == "quadratic"
+        mean = "mean_over_pairs" if run == "_pair" else "mean_over_subsets"
+        assert getattr(ordered, mean) == pytest.approx(getattr(plain, mean), abs=1e-12)

@@ -78,7 +78,7 @@ the AI sometimes hallucinated or made errors. Examples are:
 
 ## Verification
 
-Correctness does not rest on the AI. The test suite (2,521 tests as of 2.2.0)
+Correctness does not rest on the AI. The test suite (2,534 tests as of 2.2.0)
 checks the coefficients and intervals against published worked examples and
 reference values, such as Efron & Tibshirani (1986) for the BCa interval and
 irrCAC for point estimates, and reproduces the numbers on the statistical

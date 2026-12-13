@@ -1772,3 +1772,73 @@ class TestOneEstimate:
         assert type(again) is type(result)
         assert str(again) == str(result)
         assert again.summary() == result.summary()
+
+
+from interrater import (  # noqa: E402
+    BrennanPredigerAnalyzer, BrennanPredigerConfig, CohenKappaAnalyzer,
+    CohenKappaConfig, FleissKappaAnalyzer, FleissKappaConfig, GwetAC1Analyzer,
+    GwetAC1Config, KrippendorffAlphaAnalyzer, KrippendorffAlphaConfig,
+)
+
+
+class TestTwoOrderedCategories:
+    """
+    With two categories, linear and quadratic weights are the identity: no
+    category sits between the two, so there is no partial credit and the
+    weighted coefficient equals the unweighted one. The result still carries
+    the weighting that was declared.
+    """
+
+    _GROUP = [
+        (FleissKappaAnalyzer, FleissKappaConfig),
+        (GwetAC1Analyzer, GwetAC1Config),
+        (BrennanPredigerAnalyzer, BrennanPredigerConfig),
+        (KrippendorffAlphaAnalyzer, KrippendorffAlphaConfig),
+    ]
+
+    @staticmethod
+    def _ratings(categories, n_raters):
+        index = np.random.default_rng(7).integers(0, 2, size=(40, n_raters)).astype(np.int8)
+        raters = [f"r{i}" for i in range(n_raters)]
+        return clean_ratings(
+            category_index=index,
+            semantics=RatingsSemantics(raters=raters, categories=categories),
+        )
+
+    @pytest.mark.parametrize("weighting", ["linear", "quadratic"])
+    @pytest.mark.parametrize("analyzer_cls, config_cls", _GROUP)
+    def test_group_coefficients(self, analyzer_cls, config_cls, weighting):
+        from interrater.semantics.categories import OrderedCategories
+        names = ("no", "yes")
+        ordered = self._ratings(OrderedCategories(names, weighting=weighting), 3)
+        plain = self._ratings(UnorderedCategories(names), 3)
+        config = config_cls(n_resamples=50)
+        result = analyzer_cls(ordered, config).estimate()
+        assert result.weights_type == weighting
+        assert result.parts.weighted is True
+        expected = analyzer_cls(plain, config).estimate().point_estimate
+        assert result.point_estimate == pytest.approx(expected, abs=1e-12)
+
+    @pytest.mark.parametrize("weighting", ["linear", "quadratic"])
+    def test_cohen_ordered(self, weighting):
+        from interrater.semantics.categories import OrderedCategories
+        names = ("no", "yes")
+        ordered = self._ratings(OrderedCategories(names, weighting=weighting), 2)
+        plain = self._ratings(UnorderedCategories(names), 2)
+        config = CohenKappaConfig(n_resamples=50)
+        result = CohenKappaAnalyzer(ordered, config).estimate()
+        assert result.weights_type == weighting
+        expected = CohenKappaAnalyzer(plain, config).estimate().point_estimate
+        assert result.point_estimate == pytest.approx(expected, abs=1e-12)
+
+    def test_cohen_identity_custom_matrix(self):
+        """A declared identity matrix is labeled custom and gives the unweighted number."""
+        from interrater.semantics.categories import WeightedCategories
+        names = ("no", "yes")
+        weighted = self._ratings(WeightedCategories(names, weights=[[1.0, 0.0], [0.0, 1.0]]), 2)
+        plain = self._ratings(UnorderedCategories(names), 2)
+        config = CohenKappaConfig(n_resamples=50)
+        result = CohenKappaAnalyzer(weighted, config).estimate()
+        assert result.weights_type == "custom"
+        expected = CohenKappaAnalyzer(plain, config).estimate().point_estimate
+        assert result.point_estimate == pytest.approx(expected, abs=1e-12)

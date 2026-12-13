@@ -42,9 +42,11 @@ class AgreementParts:
     kind : str
         "agreement" or "disagreement".
     weighted : bool
-        Whether a weight matrix gave partial credit to near misses. Weighted
-        terms are a different quantity from unweighted ones, so the label
-        travels with them. It does not affect compute_coefficient()
+        Whether the terms were computed under declared weights. True for any
+        declared matrix, the identity included (two ordered categories have
+        no partial credit to give), so the label matches the result's
+        weights_type. Weighted terms are a different quantity from
+        unweighted ones, so the label travels with them. It does not affect compute_coefficient()
         since weights are used to calculate the agreement/disagreement
         values, not after.
     """

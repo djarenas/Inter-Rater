@@ -282,7 +282,8 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
             observed=po,
             chance=pe,
             kind="agreement",
-            weighted=self.weights is not None and not self.weights.is_identity,
+            # Declared weights label the result, identity included
+            weighted=self.weights is not None,
         )
 
     def _kappa_max(self) -> float:

@@ -277,6 +277,14 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- Ordered or weighted semantics with two categories crashed every
+  weightable coefficient (Fleiss, AC1, Brennan-Prediger, alpha, Cohen) and
+  the pairwise and subset analyses, after the bootstrap had run. With two
+  categories the weights are the identity, and the analyzers labeled the
+  parts unweighted while the result kept the declared weighting. The parts
+  now record the declared weighting; the number equals the unweighted one,
+  as it must.
+
 - `build_from_dict` on `DistributionInjectorConfig`,
   `PooledInjectorConfig` and `RaterBootstrapInjectorConfig` turned the
   list in the caller's dict into a tuple. It now leaves the dict as it
