@@ -94,7 +94,7 @@ the README's CI bounds.
 change a file, re-derive rather than adjust by hand.
 
 
-## test_reference_data.py (11 tests)
+## test_reference_data.py (14 tests)
 
 Tests against datasets with externally published reference values.
 
@@ -114,12 +114,28 @@ Tests against datasets with externally published reference values.
 | test_gwet_ac1_ratings | GwetAC1Analyzer | 0.849 | irrCAC: 0.84933 |
 | test_krippendorff_alpha_ratings | KrippendorffAlphaAnalyzer | 0.797 | V2 validated |
 
+### Krippendorff 2011 (12 units x 4 observers, with missing ratings)
+
+| Test | Analyzer | Expected | Source |
+|------|----------|----------|--------|
+| test_unit_rated_once_is_dropped | (cleaner) | 11 subjects | unit 12 has one rating |
+| test_nominal_alpha | KrippendorffAlphaAnalyzer | 0.743 | Krippendorff (2011) |
+| test_interval_alpha_through_quadratic_weights | KrippendorffAlphaAnalyzer | 0.849 | Krippendorff (2011), quadratic weights on 1-5 |
+
 ### Synthetic 2-rater (ratings pathway, 2 raters, 3 categories, balanced)
 
 | Test | Analyzer | Expected | Source |
 |------|----------|----------|--------|
 | test_cohen_kappa | CohenKappaAnalyzer | 0.641 | V2 validated |
 | test_scotts_pi | ScottsAnalyzer | 0.641 | V2 validated, = Fleiss at n=2 |
+
+### BCa end to end (Fleiss 1971, B = 1000)
+
+| Test | Analyzer | Checks |
+|------|----------|--------|
+| test_bca_runs_without_falling_back | FleissKappaAnalyzer | the interval is BCa's own, not a percentile fallback |
+| test_bca_carries_its_diagnostics | FleissKappaAnalyzer | the result reports z0 and the acceleration |
+| test_bca_is_given_enough_resamples | FleissKappaAnalyzer | B = 1000, Efron & Tibshirani's minimum for BCa |
 
 
 ## test_research_data.py (10 tests)

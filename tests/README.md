@@ -1,11 +1,11 @@
 # Tests
 
-2522 tests across nine packages and three top-level files, run with `pytest tests/`.
+2521 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2016 functions expand to 2522 collected tests.
+each run separately; right now 2015 functions expand to 2521 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -116,14 +116,14 @@ classes that use them.
 | conftest.py | Shared fixtures: simple Ratings, category objects, injector configs | -- |
 
 
-## test_reports/ (110 tests)
+## test_reports/ (109 tests)
 
 Tests for the reporting layer: structured reports that describe what happened
 during cleaning and analysis.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_reports.py | DropPass (construction, dropped_nothing logic, frozen), DropReport (defaults, properties, summary, render variants), MatchingReport (n_missing, category counts, render), CleaningReport (construction, shape tracking, survived, semantics_changed, render) | 110 |
+| test_reports.py | DropPass (construction, dropped_nothing logic, frozen), DropReport (defaults, properties, summary, render variants), MatchingReport (n_missing, category counts, render), CleaningReport (construction, shape tracking, survived, semantics_changed, render) | 109 |
 | conftest.py | Shared fixtures: DropPass instances, MatchingReport instances | -- |
 
 
