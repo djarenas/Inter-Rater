@@ -33,13 +33,13 @@ useful kind.
 
 1. Open an issue first for anything larger than a typo, so the approach can be
    agreed before you write code.
-2. Fork the repository and create a branch from `main`.
+2. Fork the repository and create a branch from `master`.
 3. Make the change, with tests (see below).
 4. Add an entry to `CHANGELOG.md` under an "Unreleased" heading. The file
    follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A change
    that alters a number or breaks existing code or configuration goes under
    "Breaking" and says what changed.
-5. Open a pull request against `main` and describe what the change does and
+5. Open a pull request against `master` and describe what the change does and
    why.
 
 Pull requests are reviewed and merged by the maintainer, Daniel J. Arenas.
@@ -64,7 +64,7 @@ The same suite runs on GitHub for every push and pull request, on Python 3.10
 with the oldest dependency versions `pyproject.toml` allows and on 3.11 to
 3.13 with the newest. A pull request needs all four to pass.
 
-`tests/README.md` describes how the suite is organised. It is built bottom-up,
+`tests/README.md` describes how the suite is organized. It is built bottom-up,
 so a failure points at the layer that broke.
 
 ## What a change needs
@@ -85,7 +85,7 @@ is much easier to accept.
   subjects.**
 - **`Ratings` never changes.** An operation that would change it returns a new
   one.
-- **Every new behaviour has a test, and every new refusal has a test that
+- **Every new behavior has a test, and every new refusal has a test that
   triggers it.**
 - **A design that turns out to be wrong is fixed, not carried forward.** The
   package does not guarantee backwards compatibility. A change that breaks
@@ -102,12 +102,11 @@ number on the page, update that script so it still passes.
 
 ## Credit and authorship
 
-Every contribution is credited, in the changelog and in the list of
-contributors. People who make a substantial contribution, such as
-implementing and validating a method, a significant feature, or sustained
-maintenance, may be invited to be listed as authors of the package in
-`CITATION.cff`. Authorship of papers about the package is decided paper by
-paper.
+Every contribution is credited in the changelog. People who make a
+substantial contribution, such as implementing and validating a method, a
+significant feature, or sustained maintenance, may be invited to be listed
+as authors of the package in `CITATION.cff`. Authorship of papers about the
+package is decided paper by paper.
 
 Authorship is not automatic. It is agreed in advance, ideally when a
 substantial contribution starts, not when a paper is being written. If you

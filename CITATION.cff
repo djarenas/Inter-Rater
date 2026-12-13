@@ -16,8 +16,8 @@ identifiers:
 preferred-citation:
   type: article
   title: >-
-    Software for analysis of inter-rater reliability by
-    permutating pairs of multiple raters
+    Inter-Rater: Software for analysis of inter-rater reliability by
+    permutating pairs of multiple users
   authors:
     - family-names: Arenas
       given-names: Daniel J.
