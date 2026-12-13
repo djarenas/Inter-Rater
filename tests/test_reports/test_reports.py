@@ -675,42 +675,6 @@ class TestCleaningReportRender:
         text = report_changed.render()
         assert "carol" in text
 
-    def test_k_changed_warning(self):
-        """When K changes, the render warns about coefficient impact."""
-        from interrater.semantics.categories import UnorderedCategories
-        from interrater.semantics.ratings_semantics import RatingsSemantics
-        from interrater.cleaners.cleaner_config import CleanerConfig
-
-        declared = RatingsSemantics(
-            raters=["ann", "bob"],
-            categories=UnorderedCategories(("a", "b", "c")),
-        )
-        effective = RatingsSemantics(
-            raters=["ann", "bob"],
-            categories=UnorderedCategories(("a", "b")),
-        )
-        r = CleaningReport(
-            config=CleanerConfig(),
-            declared_semantics=declared,
-            effective_semantics=effective,
-            shape_in=(4, 2),
-            shape_out=(4, 2),
-            matching=MatchingReport(n_cells=8, n_null=0, missing_matched={}, repairs={}, unknown_values={}, per_rater_null={}, per_rater_missing={}, per_rater_unknown={}, subject_missing_distribution={}),
-            drops=DropReport(
-                min_ratings_per_rater=2, min_ratings_per_subject=2,
-                passes=(DropPass(number=1, n_raters=0, n_subjects=0),), dropped_raters={}, dropped_subject_ids=(), dropped_subject_distribution={},
-            ),
-            categories=CategoryReport(
-                counts={"a": 4, "b": 4, "c": 0},
-                policy="drop",
-                action="dropped",
-                unused=("c",), rare_threshold=10, labels={},
-            ),
-        )
-        text = r.render()
-        assert "CATEGORIES" in text
-        assert "Kappa is unaffected" in text
-
 
 class TestCleaningReportToYaml:
     """to_yaml writes a file that yaml.safe_load can read back."""

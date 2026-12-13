@@ -2,23 +2,23 @@
 
 from __future__ import annotations
 
-from ._wording import counted
-
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..semantics.categories import DistanceCategories
 from ..semantics.ratings_semantics import RatingsSemantics
+from ._wording import counted
 from .category_report import CategoryReport
 from .drop_report import DropReport
 from .matching_report import MatchingReport
 
 if TYPE_CHECKING:  # pragma: no cover
     # Annotation only. A cleaner imports its reports, so importing the config
-    # back at runtime would close a cycle between the two packages -- and a
+    # back at runtime would close a cycle between the two packages; and a
     # report is meant to be readable without the machinery that made it.
     from ..cleaners.cleaner_config import CleanerConfig
+
+_ERROR_PREFIX = "[CleaningReport] Error"
 
 _VERBOSITIES = ("summary", "full")
 
@@ -26,52 +26,63 @@ _VERBOSITIES = ("summary", "full")
 @dataclass(frozen=True, kw_only=True)
 class CleaningReport:
     """
-    I am the receipt for a clean. The soup does not remember the carrots; I do.
+    I am the receipt for the cleaning step. A Ratings or result object does
+    not carry the cleaning steps; the soup does not remember the carrots, I
+    do.
 
     A ``Ratings`` describes its own contents and nothing about where they came
     from, which is what keeps it comparable to any other ratings with the same
-    values. Everything that was normalised, repaired, treated as absent or
+    values. Everything that was normalized, repaired, treated as absent or
     dropped along the way lives in me instead, beside the config that decided
-    it -- so a methods section can be read off rather than reconstructed.
+    it. With me and the cleaner config, the details for a methods section
+    can be archived, rather than read from a script or reconstructed.
 
-    I always hold everything. Verbosity is a property of how I am printed,
-    never of what I computed: two runs of the same data must produce the same
-    record, or a reader cannot tell whether a section is missing because
-    nothing happened or because somebody turned it off. Counting is cheap next
-    to the work of matching every cell, so there is nothing to buy back by
-    computing less.
+    I always hold everything. Verbosity changes how much is printed, never
+    what I computed. Two runs of the same data must produce the same record,
+    or a reader cannot tell whether a section is missing because nothing
+    happened or because somebody turned it off.
 
-    I hold two declarations, and the difference between them is the thing I
-    exist to make impossible to miss. A cleaner that drops a rater has produced
-    data the original declaration no longer describes: five raters were
-    declared, four survived, and the Ratings must carry a declaration matching
-    what it holds. That is not the cleaner overruling anybody -- it is the
-    consequence of a threshold the user set -- but it does mean
-    ``ratings.semantics`` is not the object they handed in, and nothing
-    downstream will say so again.
+    I hold two declarations: declared_semantics, the rating task as written,
+    and effective_semantics, the task the cleaned data describes. If the
+    cleaner drops a rater for having too few ratings, the original
+    declaration no longer describes the data, so the Ratings carries the
+    effective one. I keep both, so the change is on record.
 
     I am frozen. I describe a run that already finished.
 
     Attributes
     ----------
-    config:
+    config : CleanerConfig
         The rules that were applied. Without it my numbers say what happened
         but not why, and the two together are the whole account.
-    declared_semantics:
+    declared_semantics : RatingsSemantics
         The rating task as written, before any row was read.
-    effective_semantics:
+    effective_semantics : RatingsSemantics
         The rating task the surviving data actually describes. Identical to the
-        declared one unless a rater or a category was dropped.
-    shape_in:
+        declared one unless a rater was dropped.
+    shape_in : tuple[int, int]
         Rows and columns of the frame handed to the cleaner.
-    shape_out:
+    shape_out : tuple[int, int]
         Subjects and raters of the Ratings that came out.
-    matching, drops, categories:
-        The three stages. See ``MatchingReport``, ``DropReport``,
-        ``CategoryReport``.
+    matching, drops, categories : MatchingReport, DropReport, CategoryReport
+        The three stages.
+
+    Properties
+    ----------
+    n_subjects_lost : int
+        Subjects in the frame that are not in the Ratings.
+    n_raters_lost : int
+        Raters the drop loop removed.
+    survived : float
+        Fraction of input rows that made it into the Ratings.
+    semantics_changed : bool
+        Whether the surviving data describes a different rating task.
+    k_changed : bool
+        Whether the number of categories moved.
     """
 
-    # Attributes ---------------------------------------------------------  #
+    # Attribute declarations
+    # Populated at this level
 
     config:              "CleanerConfig"
     declared_semantics:  RatingsSemantics
@@ -86,10 +97,12 @@ class CleaningReport:
 
     @property
     def n_subjects_lost(self) -> int:
+        """Subjects in the frame that are not in the Ratings."""
         return self.shape_in[0] - self.shape_out[0]
 
     @property
     def n_raters_lost(self) -> int:
+        """Raters the drop loop removed."""
         return self.drops.n_raters_dropped
 
     @property
@@ -102,7 +115,8 @@ class CleaningReport:
         """
         Whether the surviving data describes a different rating task.
 
-        True when a rater or a category did not survive. Subjects never count:
+        True when the raters or the categories differ. The cleaner never drops
+        a category, so in practice a rater was dropped. Subjects never count:
         they are not declared, so removing them narrows the data without
         narrowing the task. That includes ``n_subjects``, an expectation about
         the frame that the cleaner clears once subjects are dropped.
@@ -119,7 +133,8 @@ class CleaningReport:
         Whether the number of categories moved.
 
         Worth its own question, because it is the change with consequences for
-        the arithmetic rather than only for the bookkeeping.
+        the arithmetic rather than only for the bookkeeping. The cleaner never
+        removes a category, so in a cleaner's report this is always False.
         """
         return (
             self.declared_semantics.n_categories
@@ -176,9 +191,9 @@ class CleaningReport:
         Silent when nothing changed, on the same rule as every other section:
         somebody whose declaration survived intact is not asking about it.
 
-        The reasons live in the other sections -- which rater, which category,
-        and why -- so this reads across into them rather than storing a second
-        copy that could disagree.
+        The reasons live in the Drops section (which rater, and why), so this
+        reads across into it rather than storing a second copy that could
+        disagree.
         """
         if not self.semantics_changed:
             return []
@@ -205,26 +220,6 @@ class CleaningReport:
                 f"{'was' if len(self.drops.dropped_raters) == 1 else 'were'} dropped"
             )
 
-        if self.k_changed:
-            lines.append(
-                f"{pad}CATEGORIES : {list(self.categories.unused)} was never "
-                f"chosen and has been dropped. K is now "
-                f"{effective.n_categories}, not the {declared.n_categories} "
-                f"you declared."
-            )
-            lines.append(
-                f"{pad}             Gwet's AC1 and Brennan-Prediger put the "
-                f"number of categories in their chance term, so values "
-                f"computed here will not match the same data with the "
-                f"category kept. Kappa is unaffected."
-            )
-            if isinstance(effective.categories, DistanceCategories):
-                lines.append(
-                    f"{pad}             The scale carries distances, so every "
-                    f"weight has moved as well: categories that were two "
-                    f"apart may now be neighbours."
-                )
-
         lines += [
             "",
             f"{pad}Your Ratings carries the effective declaration, not the one "
@@ -238,9 +233,13 @@ class CleaningReport:
     # Display ------------------------------------------------------------  #
 
     def render(self, verbosity: str = "summary") -> str:
+        """
+        Me as text, each section at the verbosity given ('summary' or
+        'full').
+        """
         if verbosity not in _VERBOSITIES:
             raise ValueError(
-                f"[{type(self).__name__}] Error: verbosity must be one of "
+                f"{_ERROR_PREFIX}: verbosity must be one of "
                 f"{list(_VERBOSITIES)}, got "
                 f"{verbosity!r}."
             )
@@ -266,4 +265,5 @@ class CleaningReport:
         return "\n".join(head + body)
 
     def __repr__(self) -> str:
+        """My summary rendering."""
         return self.render()

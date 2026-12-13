@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from ._wording import counted
-
 from dataclasses import dataclass
+
+from ._wording import counted
 
 _ERROR_PREFIX = "[MatchingReport] Error"
 
@@ -19,51 +19,63 @@ class MatchingReport:
     whose text meant nothing, cells that were repaired into a category, and
     cells that were none of those and had to be dealt with by policy.
 
-    I count per rater as well as in total, because the totals hide the thing
-    most worth seeing. Four hundred missing cells spread evenly across four
-    raters is by design; four hundred concentrated in one rater is
-    somebody who stopped halfway, and only the breakdown tells them apart.
+    I count per rater as well as in total, since the totals may hide what is
+    specific to one rater. Four hundred missing cells spread evenly across
+    four raters is by design; four hundred concentrated in one rater may
+    signal something unintended.
 
     For subjects I keep a distribution rather than a row per subject. With
-    sixteen hundred abstracts a per-subject listing is unreadable, and the
-    shape is the diagnostic anyway: a long tail of subjects each missing one
-    rating means something different from a handful missing all of them.
-
-    Attributes
-    ----------
-    n_cells:
-        Rater cells examined, excluding any subject id column.
-    n_null:
-        Cells that arrived null. Always missing, whatever the config says --
-        an empty spreadsheet cell is not a string and could not be listed.
-    missing_matched:
-        Per entry in ``missing_values``, how many cells it caught. Entries that
-        caught nothing are still listed: a declared marker that never fired is
-        worth seeing.
-    repairs:
-        Per entry in ``value_map``, how many cells it fixed. Empty when no
-        repairs were configured, and then omitted from the rendering entirely
-        -- somebody who declared no repairs is not asking about them.
-    unknown_values:
-        Strings that were neither missing nor a category, with how often each
-        appeared. Non-empty only when ``unknown_policy`` is ``empty``; under
-        ``error`` the clean stopped and there is no report to read.
-    per_rater_null, per_rater_unknown:
-        The null and unknown counts, keyed by rater name.
-    per_rater_missing:
-        Cells each rater was left without a rating, whatever the reason:
-        null, a missing marker, or an unknown treated as empty.
-    subject_missing_distribution:
-        How many subjects had how many cells with no rating, before any
-        dropping: ``{0: 1204, 1: 380, 2: 33}``.
+    sixteen hundred abstracts a per-subject listing is unreadable.
 
     "No rating" means one thing everywhere in me: a cell that ended up empty,
     whatever the reason. ``n_missing`` is the sum of the three reasons, and
     the per-rater counts and the subject distribution add up to it. I check
     that when I am built: if they disagree the cleaner has a bug, and a
     report whose own lines contradict each other is not one to cite.
+
+    Attributes
+    ----------
+    n_cells : int
+        Rater cells examined, excluding any subject id column.
+    n_null : int
+        Cells that arrived null. Always missing, whatever the config says:
+        an empty spreadsheet cell is not a string and could not be listed.
+    missing_matched : dict[str, int]
+        Per entry in ``missing_values``, how many cells it caught. Entries that
+        caught nothing are still listed: a declared marker that never fired is
+        worth seeing.
+    repairs : dict[str, int]
+        Per entry in ``value_map``, how many cells it fixed. Empty when no
+        repairs were configured, and then omitted from the rendering
+        entirely: somebody who declared no repairs is not asking about them.
+    unknown_values : dict[str, int]
+        Strings that were neither missing nor a category, with how often each
+        appeared. Non-empty only when ``unknown_policy`` is ``empty``; under
+        ``error`` the clean stopped and there is no report to read.
+    per_rater_null, per_rater_unknown : dict[str, int]
+        The null and unknown counts, keyed by rater name.
+    per_rater_missing : dict[str, int]
+        Cells each rater was left without a rating, whatever the reason:
+        null, a missing marker, or an unknown treated as empty.
+    subject_missing_distribution : dict[int, int]
+        How many subjects had how many cells with no rating, before any
+        dropping: ``{0: 1204, 1: 380, 2: 33}``.
+
+    Properties
+    ----------
+    n_matched_missing : int
+        Cells caught by a missing marker.
+    n_missing : int
+        Cells with no rating: null, a missing marker, or an unknown treated
+        as empty.
+    n_repaired : int
+        Cells fixed by ``value_map``.
+    n_unknown : int
+        Cells holding an unknown string, treated as empty.
     """
 
+    # Attribute declarations
+    # Populated at this level
     n_cells:         int
     n_null:          int
     missing_matched: dict[str, int]
@@ -107,19 +119,24 @@ class MatchingReport:
 
     @property
     def n_missing(self) -> int:
-        """Cells with no rating: null, a missing marker, or an unknown treated as empty."""
+        """
+        Cells with no rating: null, a missing marker, or an unknown treated
+        as empty.
+        """
         return self.n_null + self.n_matched_missing + self.n_unknown
 
     @property
     def n_repaired(self) -> int:
+        """Cells fixed by ``value_map``."""
         return sum(self.repairs.values())
 
     @property
     def n_unknown(self) -> int:
+        """Cells holding an unknown string, treated as empty."""
         return sum(self.unknown_values.values())
 
     def summary(self) -> dict:
-        """Plain types only, so this can be written beside the config."""
+        """My record in plain types, for writing to disk."""
         return {
             "n_cells":         self.n_cells,
             "n_null":          self.n_null,
@@ -139,6 +156,10 @@ class MatchingReport:
         }
 
     def render(self, verbosity: str = "summary") -> str:
+        """
+        Me as text: 'summary' gives the totals; 'full' adds a row per rater
+        and how many subjects had how many cells with no rating.
+        """
         pad   = "    "
         fill  = self.n_missing / self.n_cells if self.n_cells else 0.0
         # The parts add up to the headline: null, marker, unknown.
@@ -165,7 +186,7 @@ class MatchingReport:
             )
             lines.append(f"{pad}matched    : {shown}")
 
-        # Nothing configured means nothing to report -- not "0 repairs".
+        # Nothing configured means nothing to report, not "0 repairs".
         if self.repairs:
             shown = ", ".join(f"{k!r} {v:,}" for k, v in self.repairs.items())
             lines.append(f"{pad}repaired   : {self.n_repaired:,} ({shown})")
@@ -200,4 +221,5 @@ class MatchingReport:
         return "\n".join(lines)
 
     def __repr__(self) -> str:
+        """My summary rendering."""
         return self.render()
