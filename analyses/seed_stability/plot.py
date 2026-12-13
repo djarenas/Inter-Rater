@@ -14,11 +14,10 @@ thing a reader is being asked to check. The x ticks are the actual resample
 counts rather than powers of ten, because those are the values someone is
 choosing between.
 
-Colour identifies the dataset and marker shape repeats that identification,
-so the figures survive greyscale printing and colour-vision deficiency. The
-palette is the six-colour Okabe-Ito set, which passes the all-pairs checks in
-scripts/validate_palette.js; its worst CVD pair sits in the 6-8 band, which is
-admissible only with a secondary encoding, hence the markers.
+Color identifies the dataset and marker shape repeats that identification,
+so the figures survive grayscale printing and color-vision deficiency. The
+palette is the six-color Okabe-Ito set; the markers carry the identification
+where two of its colors are hard to tell apart.
 
 Nothing here recomputes a measurement: every number is read from the CSV, and
 the only arithmetic is the standard deviation across seeds and the fitted
