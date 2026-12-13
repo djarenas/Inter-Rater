@@ -63,9 +63,11 @@ impossible under blind rating: a conformist and a contrarian both need to see
 the other answers before giving their own. Others a real rater could
 produce: someone guessing at the base rates, someone guessing uniformly, a
 clone's scrambled judgments with intact habits, and, where ratings are not
-blind, a noisy follower. What the set does is bound the movement. The
-conformist is the most flattering single rater a panel can gain, the
-contrarian the most damaging, and a real added rater lands between them.
+blind, a noisy follower. What the set does is mark out the range. The
+conformist adds the most observed agreement a single rater can and the
+contrarian the least, so on most panels a real added rater lands between
+them. They are not strict bounds on κ, because the chance term moves with the
+added ratings.
 
 Run the eight on one of the screening rounds shipped with the package
 (`example_data/SR3_JGIM2019`: 770 abstracts, three real reviewers, Fleiss'
@@ -87,12 +89,13 @@ and the coefficient follows that order. Raters correlated with the panel push
 it up; raters independent of the panel push it down; a rater who
 systematically opposes the panel pushes it below zero.
 
-Even the upper bound is worth knowing. The conformist cannot exist under
-blind rating, but it is the limit of a real problem: raters whose answers are
-not independent, because they discussed cases, saw each other's ratings, or
-were trained to the same shortcuts. An added rater who brings no judgment of
-their own and only follows the other three raises the coefficient by 0.08, so
-a panel coefficient cannot be read as a count of independent readers.
+Even the conformist's number is worth knowing. The conformist cannot exist
+under blind rating, but it is the limit of a real problem: raters whose
+answers are not independent, because they discussed cases, saw each other's
+ratings, or were trained to the same shortcuts. An added rater who brings no
+judgment of their own and only follows the other three raises the coefficient
+by 0.08, so a panel coefficient cannot be read as a count of independent
+readers.
 
 The size of the drops has a simple account. With four raters there are six
 pairs, three of them real. A fourth rater who carries no information about
@@ -111,9 +114,9 @@ from 0.824 to 0.680, because the pooled prevalence has moved toward the
 middle, it falls by less than the agreement does, and the coefficient ends at
 0.128.
 
-The echo with 20% noise sits between the correlated and the independent
-rows, which is what it is: a reviewer who follows the panel four times in five
-and guesses the fifth.
+The echo with 20% noise falls this far because its noise is not a guess: on
+one subject in five it picks a category no real rater used there, disagreeing
+on purpose.
 
 A question these kinds could serve, and this page does not answer, is the
 sensitivity of a panel: given a panel of a certain size and agreement, how
