@@ -8,7 +8,7 @@ majority would have raised it, or whether one careless addition would have
 destroyed it, and those are the scenarios a researcher may ask about: *how
 much does this number depend on these particular people?* Resampling subjects,
 dropping a rater, or taking every pair all leave the panel as it was. As far
-as we know, in other agreement packages the panel is the one thing the
+as I know, in other agreement packages the panel is the one thing the
 analysis can never change.
 
 `interrater` lets you add a rater who does not exist. You declare what kind of
@@ -33,11 +33,11 @@ copying a real answer to ignoring the subjects entirely:
 | contrarian | `ExtremalInjector` | picks a category nobody used on that subject |
 | median | `ExtremalInjector` | picks the middle-prevalence category |
 
-The dissenter picks the road less travelled; the contrarian picks the road no
+The dissenter picks the road less traveled; the contrarian picks the road no
 one took.
 
 Every injector is seeded (`random_state`, 42 by default, as everywhere in the
-package; pass your own, or `None` for fresh randomness). The sampling
+package; pass your own). The sampling
 injectors are random by nature, and even the extremal strategies break ties at
 random when a subject has no single majority category.
 
@@ -134,8 +134,8 @@ immutability exist so that the distinction survives being written down: the
 column is called `injected_rater0`, and the original `Ratings` is still there.
 
 One connection worth making explicit. Resampling raters with replacement is
-refused as a confidence interval method, because a rater drawn twice agrees
+not offered as a confidence interval method, because a rater drawn twice agrees
 perfectly with themselves and the interval narrows around an agreement that
 was never observed. The same mechanic is offered here as the clone injector,
 where the duplication is the declared intent: you asked for a rater with
-reviewer 0's habits, and the result is labelled as such.
+reviewer 0's habits, and the result is labeled as such.
