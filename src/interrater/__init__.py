@@ -77,28 +77,16 @@ from importlib.metadata import version as _version, PackageNotFoundError
 try:
     __version__ = _version("interrater")
 except PackageNotFoundError:
-    # Reached only when there is no install metadata at all -- a source tree
-    # placed on sys.path, which is how the scripts in analyses/ run. An
-    # editable install does register metadata and takes the branch above.
-    #
-    # Deliberately not a release number. A hard-coded one here drifts from
-    # pyproject.toml and then reports a release that did not produce the
-    # numbers, which has cost this project real time. pyproject.toml is the
-    # single place the release is declared; this string says only that the
-    # declaration was not available.
+    # No install metadata: a source tree on sys.path, as in analyses/.
+    # Deliberately not a release number, so it cannot drift from
+    # pyproject.toml.
     __version__ = "0.0.0+source"
 
 
 # -- Lazy plotting exports -------------------------------------------------- #
 #
-# The plotting functions import matplotlib, which costs roughly 2.5 seconds.
-# Nobody computing a coefficient should pay that, so these names are
-# resolved on first use rather than at import time (PEP 562). The effect is
-# that `from interrater import plot_pairwise_permutation` works exactly as if
-# it were imported above, while `import interrater` never touches matplotlib.
-#
-# This also keeps matplotlib separable: if it ever moves to an optional
-# extra, `import interrater` keeps working and only these names raise.
+# Plotting names import matplotlib, which is slow, so they resolve on first
+# use (PEP 562); `import interrater` never imports matplotlib.
 
 _LAZY_EXPORTS = {
     "plot_pairwise_permutation": "interrater.visualizers",
@@ -126,6 +114,7 @@ def __getattr__(name: str):
 
 
 def __dir__() -> list[str]:
+    """Every public name, the lazy plotting ones included."""
     return sorted(__all__)
 
 

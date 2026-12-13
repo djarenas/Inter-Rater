@@ -1,4 +1,4 @@
-"""YAML key normalization for configuration objects.
+"""YAML key handling for configuration objects.
 
 This module holds the canonical-key alias registry and a function to normalize
 user-facing YAML keys to their canonical field names.
@@ -7,6 +7,9 @@ The analyzer and permutation configs call ``normalize_yaml_key`` in
 ``build_from_dict`` before constructing the dataclass.
 
 Adding a new alias is a one-line edit to YAML_KEY_ALIASES.
+
+``refuse_unknown_keys`` refuses a key a config or the semantics does not
+have, naming the nearest valid one.
 """
 
 from __future__ import annotations
@@ -85,15 +88,22 @@ def refuse_unknown_keys(
     """
     Refuse any key of ``data_dict`` that is not in ``valid_keys``.
 
-    A misspelt key would otherwise reach the dataclass constructor, which
-    raises Python's bare "unexpected keyword argument", without the
-    config's name or what it accepts. The error names the config (``owner``), the
+    A misspelled key would otherwise reach the dataclass constructor, which
+    raises Python's bare "unexpected keyword argument", without the config's
+    name or what it accepts. The error names the config (``owner``), the
     unknown keys, the nearest valid key for each, and every valid key.
 
-    Every config in the package refuses an unknown key through this function, so the
-    exception and the wording are the same whichever file the typo was in.
-    A ValueError: the dict is the right type, and one of its keys is a value
-    the config does not have.
+    Every config, and the semantics, refuses unknown keys through this
+    function, so the error reads the same everywhere.
+
+    Parameters
+    ----------
+    data_dict : dict
+        The raw configuration dictionary.
+    valid_keys : Iterable[str]
+        The keys the config accepts.
+    owner : str
+        The config's name, used in the error prefix.
 
     Raises
     ------

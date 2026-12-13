@@ -1,48 +1,20 @@
 """
 The array contract.
 
-Every workhorse function in this package operates on one array shape, described
-here. Nothing else in the package may invent a second convention.
+Every array function in the package takes one array:
 
     category_index : np.ndarray, (n_subjects, n_raters), int8, C-contiguous
 
-Each cell is either a position in ``Categories.names`` or ``EMPTY``.
+Each cell is a position in ``Categories.names`` or ``EMPTY``. Subjects
+are rows, so resampling subjects is ``category_index[idx]``. Integer
+positions rather than strings make counts one ``bincount``, and -1 rather
+than NaN keeps the array integer.
 
-Why subjects are rows
----------------------
-Resampling subjects is then ``category_index[idx]`` -- a contiguous row gather,
-the fastest operation numpy offers. "Resample subjects" and "resample rows"
-become the same instruction, so a bootstrapper never rebuilds an object.
-
-Why int8 and not strings
-------------------------
-Integer positions let counts be a single ``bincount`` over a flattened index.
-At int8, a 1,617 x 4 dataset is 6.5 KB, so thousands of draws stay in cache.
-Names are resolved once, by the cleaner, and never enter the hot path.
-
-Why -1 and not NaN
-------------------
-NaN forces float64, forbids integer indexing, and turns every count into a
-masked operation. ``EMPTY`` keeps the array integral, and ``>= 0`` is a cheap
-validity mask.
-
-Where K comes from
-------------------
-K is ``Categories.n_categories`` and nothing else. It is never read off the
-data: ``category_index.max() + 1`` is a lower bound on K and never K itself.
-
-That gap is not academic. A bootstrap draw can miss a rare category entirely,
-and a function inferring K from that draw would silently compute with a smaller
-K than the rating task had. Kappa would survive it, since a category with no mass
-contributes a zero term either way -- but Gwet's AC1 and Brennan-Prediger put
-the number of categories in the chance term directly, so their values would
-move draw to draw for no reason but the inference. The resulting interval would
-look like sampling variability and would not be.
-
-Only an analyser unpacks a Ratings. It reads K from the semantics and passes
-it down to the workhorse functions and bootstrappers, which take plain arrays.
-Keeping that unpacking in one layer is what stops K from ever being read off a
-draw.
+K always comes from ``Categories.n_categories``, never from the data. A
+bootstrap draw can miss a rare category, and Gwet's AC1 and
+Brennan-Prediger put K in their chance term, so K read off a draw would
+move their values. The analyzer reads K from the semantics and passes it
+down.
 """
 
 from __future__ import annotations
@@ -52,34 +24,26 @@ import numpy as np
 # ----------------------------------------------------------------- Sentinel #
 
 EMPTY: int = -1
-"""No rating exists in this cell.
+"""No rating in this cell.
 
-One sentinel, one meaning: this cell takes no part in any calculation, but it
-holds its place so pairwise overlaps and rater permutations stay correct.
-
-I carry no reason. A subject never shown to a rater and a subject shown and
-left blank are both simply empty here, because at this level the only fact that
-matters is that there is no rating. Why a cell is empty is the cleaner's
-business, is recorded in its report, and changes what you can say about a rater
--- never what any coefficient computes.
-
-'Unsure', 'abstain', and anything else a rating task chose to offer are
-*categories*, not empties. They were answers. They live in ``Categories.names``
-and count like any other response.
+Why it is empty (not shown, or left blank) is recorded by the cleaner, not
+here. Every resampling function keeps empty cells empty. 'Unsure' or
+'abstain' are categories, not empties.
 """
 
 # ------------------------------------------------------------------- Dtypes #
 
 INDEX_DTYPE: np.dtype = np.dtype(np.int8)
-"""Storage type for the category index array. Caps a rating task at 127 categories."""
+"""Storage type for the category index array.
+
+Caps a rating task at 127 categories.
+"""
 
 LABEL_DTYPE: np.dtype = np.dtype(object)
 """Storage type for subject ids.
 
-``object`` holds real Python strings, so an id of any length survives intact.
-A fixed-width dtype such as ``U32`` would be faster, but it truncates anything
-longer without complaint, and a silently shortened identifier is a data
-corruption nobody would notice.
+``object``, because a fixed-width string dtype would silently truncate long
+ids.
 """
 
 # ----------------------------------------------------------------- Minimums #
@@ -93,8 +57,7 @@ MIN_SUBJECTS: int = 2
 MIN_RATINGS_PER_RATER: int = 2
 """Floor on how many subjects a rater must have rated.
 
-A rater with one rating joins one comparison and describes nobody. A cleaner
-may set its threshold higher as a deliberate choice, never lower.
+A cleaner may set thresholds higher as a deliberate choice, but never lower.
 """
 
 MIN_RATINGS_PER_SUBJECT: int = 2
@@ -106,41 +69,26 @@ its threshold higher as a deliberate choice, never lower.
 """
 
 MIN_OVERLAP_HARD: int = 2
-"""Mathematical floor on co-rated subjects for a pairwise coefficient.
+"""Fewest shared subjects for a pairwise coefficient.
 
-Below two, expected agreement cannot be estimated and kappa is undefined. This
-is a validity threshold, not a reliability one: a pair meeting it can still
-produce a number nobody should trust.
-
-The *practical* floor is higher and is not a constant. Under heavy skew,
-expected agreement is large and kappa has little room left to work in, so more
-co-rated subjects are needed for the same precision. That threshold depends on
-prevalence and is not yet in this package; see the roadmap entry on overlap
-adequacy.
+Below two, kappa is undefined. Meeting it does not make the coefficient
+precise.
 """
 
 # ------------------------------------------------------------------- Guards #
 
 GUARD_MAX_SUBSETS: int = 10_000
-"""Guard against asking for more rater subsets than anyone intended.
+"""The most rater subsets a subset permutation analysis will enumerate.
 
-How many subsets a single call will enumerate before refusing. Subsets grow
-as a binomial coefficient: ten raters give 45 pairs and 252 subsets of size
-five, but twenty raters give 184,756 of size ten. The cap is a guard against
-asking for a number of coefficients nobody intended rather than a statement
-about what is meaningful, so it is deliberately loose. Fixed: a config cannot
-raise it.
+Twenty raters give 184,756 subsets of size ten. Fixed: a config cannot raise
+it.
 """
 
 GUARD_MAX_EVALUATIONS: int = 2_000_000
-"""Guard against a permutation analysis running far longer than expected.
+"""Default for ``max_evaluations`` on the permutation configs.
 
-The default for ``max_evaluations`` on the permutation configs: a run that
-would compute the coefficient more times than this is refused before it
-starts, and the config can raise it. Measured at 50 to 260 microseconds per
-evaluation (pairwise Cohen on 200 subjects to Fleiss on subsets of 1,600
-subjects), 2,000,000 is about 2 to 9 minutes. The draws kept at that size are
-at most 16 MB, so the guard bounds memory as well as time.
+A larger run is refused before it starts. At 50 to 260 microseconds per
+evaluation, about 2 to 9 minutes.
 """
 
 # ------------------------------------------------------------ Printing #
@@ -150,35 +98,6 @@ MAX_ROWS_PRINTED: int = 100
 
 Above it, ``print(result)`` keeps its header lines and points to
 ``result.to_frame()``, which always holds every row.
-"""
-
-# --------------------------------------------------- Resampling Coefficients #
-
-SUBJECT_BOOTSTRAP_COEFFICIENTS: frozenset[str] = frozenset([
-    "fleiss_kappa",
-    "scotts_pi",
-    "gwet_ac1",
-    "brennan_prediger",
-    "krippendorff_alpha",
-    "cohen_kappa",
-    "conger_kappa",
-    # "percent_agreement",  # Future: needs an analyzer and config; the function exists
-])
-"""Coefficients that support subject bootstrap (resample subjects, never raters).
-
-A coefficient is eligible for subject bootstrap if:
-- It reads counts (NijMatrix) or derives them from Ratings
-- It is rater-agnostic (does not depend on which rater said what)
-- Or it recomputes per-rater marginals from the resampled Ratings
-
-When a new coefficient is added to agreement_functions/, it must be registered
-here before any resampling function will accept it. This is deliberate
-enforcement: you cannot bootstrap nonsense silently.
-
-Rater resampling is not supported: at small n, draws duplicate raters and they
-agree perfectly with themselves, inflating every coefficient. At three raters,
-77% of draws contain a duplicate and 11% return exactly 1.0. Subject bootstrap
-is the one that works.
 """
 
 # ------------------------------------------------- Permutation Coefficients #
@@ -192,20 +111,9 @@ PAIRWISE_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
     "brennan_prediger",
     "krippendorff_alpha",
 ])
-"""Coefficients that support pairwise permutation (all pairs of raters).
+"""Coefficients a pairwise permutation analysis accepts.
 
-A coefficient is eligible for pairwise permutation if it can be meaningfully
-computed on pairs of raters. All agreement coefficients work on 2 raters:
-- Cohen's kappa (individual marginals, two raters)
-- Scott's pi (pooled marginals, two-rater group coefficient)
-- Conger's kappa (individual marginals, computed pairwise)
-- Gwet's AC1 (chance-adjusted group coefficient; AC2 when weighted)
-- Fleiss' kappa (pooled marginals, group coefficient)
-- Brennan-Prediger (uniform chance, group coefficient)
-- Krippendorff's alpha (reliability coefficient, any number of raters)
-
-Pairwise permutation is useful for detecting raters who may not be
-interchangeable, or for understanding how each pair of raters agrees.
+Every coefficient defined for two raters.
 """
 
 SUBSET_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
@@ -215,16 +123,8 @@ SUBSET_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
     "krippendorff_alpha",
     # "percent_agreement",  # Future: needs an analyzer and config; the function exists
 ])
-"""Coefficients that support subset permutation (all k-subsets of raters).
+"""Coefficients a subset permutation analysis accepts.
 
-A coefficient is eligible for subset permutation if it is defined for any
-number of raters, since a subset can have any size from 2 up:
-- Fleiss' kappa, Gwet AC1, Brennan-Prediger
-- Krippendorff's alpha
-
-Scott's pi is not: it is defined for exactly two raters, and with more it
-is Fleiss' kappa under another name. Its pairs are pairwise permutation.
-
-Subset permutation is useful for understanding how agreement scales with panel
-size or for analyzing specific subgroups of raters.
+Those defined for any number of raters. Scott's pi is left out; with more
+than two raters it is Fleiss' kappa.
 """
