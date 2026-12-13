@@ -180,6 +180,20 @@ breaking changes; they are listed under "Breaking".
   `percentile_ci` or `bca_ci`. The bases are not built directly, and the
   interval functions are called by the analyzers. All four remain
   importable from their own modules.
+- `MIN_RESAMPLES_PERCENTILE` and `MIN_RESAMPLES_BCA` are no longer
+  importable from `analyzers.ci_methods`, which only re-exported them;
+  import them from `intermediates.results.ci_results.bootstrap_ci_result`,
+  where they are defined.
+- `check_complete` is now a static method of `IndividualMarginalAnalyzer`
+  instead of a function in its module. Conger and Light call
+  `self.check_complete`; the permutation analyses call
+  `IndividualMarginalAnalyzer.check_complete`.
+- `contracts.SUBJECT_BOOTSTRAP_COEFFICIENTS` is removed. No code read it,
+  and its docstring said every resampling function checked it.
+- `CleaningReport` no longer prints a "CATEGORIES" warning when K changes.
+  The cleaner has not removed a category since 2.1.0
+  (`unused_categories: drop` is refused), so the block could not run.
+  `k_changed` stays.
 
 ### Added
 
@@ -253,6 +267,13 @@ breaking changes; they are listed under "Breaking".
   data with more than 2 raters, where the package, irrCAC and krippendorff
   agree with each other. `tests/test_example_data/test_external_validation.py`
   checks the package against the saved values on every push.
+- Every result's `summary()` records the package version as
+  `_package_version`: coefficient results, permutation results (pairwise,
+  subset, multi-k) and `HypothesisTestResult`. Configs and the cleaning
+  report already did.
+- `agreement_functions` exports `light_kappa`, `cohen_parts`,
+  `conger_parts` and `light_pair_parts`, which were defined there but not
+  listed.
 
 ### Fixed
 
@@ -305,6 +326,13 @@ breaking changes; they are listed under "Breaking".
 - `NijMatrix.build_from_dataframe` cast to integers before checking, so
   1.5 became 1 without an error. It now refuses any non-integer column with
   a `TypeError`, including one of whole floats such as 1.0.
+- `example_data/README.md` said Gwet's AC1 refuses ordered and weighted
+  semantics; it computes AC2. The weighted table gains an AC1/AC2 column.
+- `guide/rater_substitution.md` described the 20%-noise echo as guessing;
+  its noise picks a category no rater used. The conformist and contrarian
+  bracket most added raters but are not strict bounds on kappa.
+- The PyPI description no longer advertises "simulated ratings with known
+  truth", which is planned, not shipped.
 
 ### Changed
 
@@ -440,6 +468,15 @@ breaking changes; they are listed under "Breaking".
 - Example data: SR3, SR4 and SR5 files renamed to `SR3_*`, `SR4_*` and
   `SR5_*`; `SR5_CocCardio/` renamed to `SR5_SciRep2020/`. Each systematic
   review dataset now cites its paper.
+- Plot wording: `plot_subset_sorted`'s title reads ", sorted by value"
+  instead of " — sorted by value", and `plot_pairwise_permutation`'s legend
+  reads "Hollow: no CI (every draw failed)", as the two subset plots do.
+- Docstrings and READMEs across the package were checked against the code
+  and the cited papers, folder by folder: stale claims removed, references
+  in APA style, American spelling. The Fleiss and Scott `parametric_null`
+  docstrings now say that the bias term of Fleiss, Nee & Landis (1979)
+  overstates the bias for small N, so the test can reject slightly more
+  often than alpha.
 
 ## [2.1.0] - 2026-11-12
 
