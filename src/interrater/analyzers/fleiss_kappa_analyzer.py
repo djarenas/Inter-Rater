@@ -137,6 +137,10 @@ class FleissKappaAnalyzer(GroupAnalyzer):
         """
         Test H₀: κ = 0 with the Fleiss, Nee & Landis (1979) null variance
         (Eq. 12) and the bias correction of Eq. 17.
+
+        FNL's bias term approximates E[chi-square] by N - 1, which overstates
+        the bias for small N, so this test can reject slightly more often
+        than alpha. The permutation test does not rely on it.
         """
         from ..intermediates.results import HypothesisTestResult
         from .variance_functions import (

@@ -150,6 +150,10 @@ class ScottsAnalyzer(GroupAnalyzer):
         Scott's pi equals Fleiss' kappa at two raters, so it uses the same
         null variance: Fleiss, Nee & Landis (1979) Eq. 12, with the bias
         correction of Eq. 17. The result object names the parametric choice.
+
+        FNL's bias term approximates E[chi-square] by N - 1, which overstates
+        the bias for small N, so this test can reject slightly more often
+        than alpha. The permutation test does not rely on it.
         """
         from ..intermediates.results import HypothesisTestResult
         from .variance_functions import (
