@@ -99,18 +99,18 @@ probably a duplicate and removed, and only the 199 were kept.
 - In a semantics file, `kind: ordered` gives linear or quadratic weights,
   and `kind: weighted` takes a custom matrix.
 
-| Semantics file | Weights | Fleiss' κ | Brennan-Prediger | Krippendorff's α |
-|---|---|---|---|---|
-| `SR1_prelim_semantics.yaml` | none (unordered) | 0.493 [0.383, 0.606] | 0.779 [0.721, 0.828] | 0.493 [0.383, 0.606] |
-| `SR1_prelim_ordered_semantics.yaml` | linear | 0.554 [0.440, 0.669] | 0.748 [0.683, 0.808] | 0.555 [0.440, 0.669] |
-| `SR1_prelim_weighted_semantics.yaml` | custom (`SR1_prelim_weights.yaml`) | 0.549 [0.438, 0.661] | 0.728 [0.658, 0.791] | 0.549 [0.438, 0.661] |
+| Semantics file | Weights | Fleiss' κ | Brennan-Prediger | Krippendorff's α | Gwet's AC1 / AC2 |
+|---|---|---|---|---|---|
+| `SR1_prelim_semantics.yaml` | none (unordered) | 0.493 [0.383, 0.606] | 0.779 [0.721, 0.828] | 0.493 [0.383, 0.606] | 0.828 [0.777, 0.869] |
+| `SR1_prelim_ordered_semantics.yaml` | linear | 0.554 [0.440, 0.669] | 0.748 [0.683, 0.808] | 0.555 [0.440, 0.669] | 0.852 [0.807, 0.891] |
+| `SR1_prelim_weighted_semantics.yaml` | custom (`SR1_prelim_weights.yaml`) | 0.549 [0.438, 0.661] | 0.728 [0.658, 0.791] | 0.549 [0.438, 0.661] | 0.840 [0.791, 0.881] |
 
 (95% BCa intervals, `n_resamples=4000`, `random_state=42`.)
 
 - **Linear** reads "maybe" as a 50/50 call, halfway between: include–maybe and maybe–exclude each keep 0.5 of the credit.
 - **Custom** reads it by what happened to the abstract. A maybe went on to full-text review, where it was read carefully to rule out exclusion, so it behaved much like an include: include–maybe 0.8, maybe–exclude 0.2, include–exclude 0.0. The matrix and its reasoning are in `SR1_prelim_weights.yaml`. `SR1_prelim_weighted_inline_semantics.yaml` holds the same matrix written inline and gives identical results.
 
-Weighting raises Fleiss' κ and Krippendorff's α but lowers Brennan-Prediger. That is expected: B-P's chance term is the average weight, sum(W)/K², so partial credit raises chance agreement as well as observed agreement. In this package, Gwet's AC1, Scott's pi, Conger's kappa and Light's kappa have no weighted form and refuse the ordered and weighted files; use `SR1_prelim_semantics.yaml` for them.
+Weighting raises Fleiss' κ, Krippendorff's α and Gwet's AC2 but lowers Brennan-Prediger. That is expected: B-P's chance term is the average weight, sum(W)/K², so partial credit raises chance agreement as well as observed agreement. Gwet's AC1 takes the weights as AC2. Scott's pi, Conger's kappa and Light's kappa have no weighted form and refuse the ordered and weighted files; use `SR1_prelim_semantics.yaml` for them.
 
 ---
 
@@ -145,7 +145,7 @@ reviewers.
 - The data is unbalanced (1,614 subjects rated twice, 3 rated three
   times), so each coefficient uses its formula for that case: Fleiss' κ
   the approximation that weights each subject equally, B-P and AC1 Gwet's
-  (2014) formula for missing ratings, and α its own definition, which
+  (2016) formula for missing ratings, and α its own definition, which
   needs no balance.
 - With 90% of ratings "exclude", Fleiss' κ (0.619) and α (0.618) are far
   below B-P (0.898) and AC1 (0.926).
