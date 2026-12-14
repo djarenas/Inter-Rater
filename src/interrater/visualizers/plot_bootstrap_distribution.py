@@ -1,4 +1,6 @@
-"""Visualization of one coefficient's bootstrap distribution and its interval."""
+"""
+Visualization of one coefficient's bootstrap distribution and its interval.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +14,7 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[plot_bootstrap_distribution] Error"
 
-# Display names for the result classes; anything else falls back to the
-# class name, so a new coefficient still plots.
+# Display names for the interval methods
 _METHOD_NAMES = {"bca": "BCa", "percentile": "percentile"}
 
 # Up to this many distinct values, the draws get one bar per value.
@@ -26,19 +27,19 @@ def plot_bootstrap_distribution(
     bins: int | str = "auto",
 ) -> plt.Figure:
     """
-    I plot a coefficient's bootstrap distribution with its interval.
+    Plot a coefficient's bootstrap distribution with its interval.
 
     The histogram is the usable draws; draws whose coefficient was undefined
     are left out and counted in the caption, as the interval counted them.
     A solid line marks the point estimate and the shaded band the interval,
-    labelled with the method that actually produced it -- a BCa that fell
+    labeled with the method that actually produced it: a BCa that fell
     back says 'percentile', because it is one.
 
-    When the interval is BCa I also show what BCa did. The plain percentile
+    When the interval is BCa, also shows what BCa did. The plain percentile
     interval from the same draws is drawn as a dashed outline, so the shift
     BCa made is visible, and a box gives its two corrections in words:
 
-    - z0, the bias correction: whether the draws sit centred on the point
+    - z0, the bias correction: whether the draws sit centered on the point
       estimate. It is read from the share of draws below the point; 0 means
       half, positive means more than half, so the interval moves up.
     - a, the acceleration: one sixth of the skewness of the
@@ -46,6 +47,9 @@ def plot_bootstrap_distribution(
       whether the coefficient's spread changes with the coefficient;
       positive leans the interval toward higher values, negative toward
       lower.
+
+    The caption gives how many draws were usable out of the resamples
+    asked for.
 
     Parameters
     ----------
@@ -68,8 +72,14 @@ def plot_bootstrap_distribution(
         If result is not a PointEstimateResult.
     ValueError
         If the result has no bootstrap draws to plot: a parametric_null
-        interval has none, and an interval where every draw failed has
-        nothing to show.
+        interval has none, draws not kept (keep_draws: false) are gone, and
+        an interval where every draw failed has nothing to show.
+
+    References
+    ----------
+    Efron, B., & Tibshirani, R. (1986). Bootstrap methods for standard
+        errors, confidence intervals, and other measures of statistical
+        accuracy. Statistical Science, 1(1), 54-77.
     """
     from ..intermediates.results import PointEstimateResult
     from ..intermediates.results.ci_results import BootstrapCIResult
@@ -83,20 +93,19 @@ def plot_bootstrap_distribution(
     from ..intermediates.not_computed import NotComputed
 
     ci = result.confidence_interval
-    if isinstance(result.bootstrap_distribution, NotComputed):
-        raise ValueError(
-            f"{_ERROR_PREFIX}: this result's bootstrap draws were not kept "
-            f"({result.bootstrap_distribution.reason}). Rerun with "
-            f"keep_draws: true to plot them."
-        )
-    if not isinstance(ci, BootstrapCIResult) or result.bootstrap_distribution is None:
+    if not isinstance(ci, BootstrapCIResult):
         raise ValueError(
             f"{_ERROR_PREFIX}: this result has no bootstrap distribution. "
             f"A parametric_null interval is computed from a formula, not "
             f"from draws; use ci_method='percentile' or 'bca' to get one."
         )
+    if isinstance(ci.draws, NotComputed):
+        raise ValueError(
+            f"{_ERROR_PREFIX}: this result's bootstrap draws were not kept "
+            f"({ci.draws.reason}). Rerun with keep_draws: true to plot them."
+        )
 
-    draws = np.asarray(result.bootstrap_distribution, dtype=float)
+    draws = np.asarray(ci.draws, dtype=float)
     usable = draws[np.isfinite(draws)]
     if usable.size == 0:
         raise ValueError(
@@ -105,7 +114,7 @@ def plot_bootstrap_distribution(
         )
 
     # The result names itself; a bare PointEstimateResult has no name
-    name = result.NAME or type(result).__name__
+    name = result.PRINTED_NAME or type(result).__name__
 
     if ax is None:
         fig, ax = plt.subplots(figsize=(7, 4.5))
@@ -130,8 +139,8 @@ def plot_bootstrap_distribution(
                   f"[{ci.lower:.3f}, {ci.upper:.3f}]",
         )
 
-    ax.axvline(result.point, color="black", linewidth=1.5, zorder=3,
-               label=f"point estimate {result.point:.3f}")
+    ax.axvline(result.point_estimate, color="black", linewidth=1.5, zorder=3,
+               label=f"point estimate {result.point_estimate:.3f}")
 
     if ci.method_used == "bca":
         _draw_bca_view(ax, usable, ci)
@@ -146,11 +155,11 @@ def plot_bootstrap_distribution(
     caption = f"{ci.n_usable:,} of {ci.n_resamples:,} draws usable"
     if ci.below_recommended_resamples:
         caption += (
-            f" -- below the {ci.recommended_resamples:,} recommended "
+            f"; below the {ci.recommended_resamples:,} recommended "
             f"for {_METHOD_NAMES[ci.method_used]}"
         )
     if discrete:
-        at_point = float(np.mean(np.round(usable, 10) == round(result.point, 10)))
+        at_point = float(np.mean(np.round(usable, 10) == round(result.point_estimate, 10)))
         caption += (
             f"\n{distinct.size} distinct values; {at_point:.1%} of draws "
             f"equal the point estimate"
@@ -168,7 +177,7 @@ def plot_bootstrap_distribution(
     return fig
 
 
-# Helpers --------------------------------------------------------------- #
+# Private helpers ------------------------------------------------------- #
 
 
 def _distinct(values: np.ndarray) -> np.ndarray:
@@ -176,8 +185,8 @@ def _distinct(values: np.ndarray) -> np.ndarray:
     The distinct values, treating floats equal to 10 decimals as one.
 
     The same coefficient reached through different tables can differ in the
-    last bit: on 2,000 shuffles of SR1 prelim, 105 'distinct' Fleiss values
-    were 51 real ones.
+    last bit: on 2,000 shuffles of one of the example datasets, 105
+    'distinct' Fleiss values were 51 real ones.
     """
     return np.unique(np.round(values, 10))
 
@@ -186,8 +195,8 @@ def _bins_for(values: np.ndarray, bins: int | str) -> tuple:
     """
     Histogram bins, and whether the values were treated as discrete.
 
-    A coefficient on small data takes few distinct values -- Brennan-
-    Prediger depends only on raw agreement -- and automatic bins then leave
+    A coefficient on small data takes few distinct values (Brennan-Prediger
+    depends only on raw agreement), and automatic bins then leave
     empty gaps between them. With bins='auto' and few distinct values, each
     value gets its own bar instead. Shared with plot_null_distribution.
     """
@@ -205,7 +214,7 @@ def _bins_for(values: np.ndarray, bins: int | str) -> tuple:
 
 
 def _draw_bca_view(ax: plt.Axes, usable: np.ndarray, ci) -> None:
-    """The percentile interval for comparison, and BCa's corrections in words."""
+    """The percentile interval for comparison; BCa's corrections in words."""
     alpha = ci.alpha
     p_lower = float(np.percentile(usable, (alpha / 2) * 100))
     p_upper = float(np.percentile(usable, (1 - alpha / 2) * 100))
@@ -236,6 +245,7 @@ def _draw_bca_view(ax: plt.Axes, usable: np.ndarray, ci) -> None:
 
 
 def _text_box(ax: plt.Axes, text: str) -> None:
+    """A boxed note in the top right corner of the axes."""
     ax.text(
         0.98, 0.97, text, transform=ax.transAxes, ha="right", va="top",
         fontsize=8, family="monospace",

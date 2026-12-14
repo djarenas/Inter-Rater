@@ -1,9 +1,9 @@
 """
 Integration tests for weighted analysis (linear + quadratic weights).
 
-Tests that distance-based weighting changes the point estimate and exercises
-both WeightableGroupConfig (Fleiss, B-P, Krippendorff) and
-WeightableIndividualConfig (Cohen).
+Tests that distance-based weighting changes the point estimate, for the group
+analyzers with a weighted form (Fleiss, Gwet's AC2, B-P, Krippendorff) and for
+Cohen.
 
 Weights only matter when K >= 3 -- with binary categories, linear and
 quadratic collapse to identity (there is only one distance). All datasets
@@ -34,6 +34,7 @@ import yaml
 
 from interrater import (
     FleissKappaAnalyzer,
+    GwetAC1Analyzer,
     KrippendorffAlphaAnalyzer,
     CohenKappaAnalyzer,
     BrennanPredigerAnalyzer,
@@ -62,15 +63,15 @@ def _assert_brackets_point(result) -> None:
     ci = result.confidence_interval
     assert ci is not None, "no interval was computed"
     assert ci.is_defined, f"interval has no bounds: {ci}"
-    assert ci.lower < result.point < ci.upper, (
-        f"point {result.point:.4f} outside its own interval {ci}"
+    assert ci.lower < result.point_estimate < ci.upper, (
+        f"point {result.point_estimate:.4f} outside its own interval {ci}"
     )
 
 
 # ── SR1 prelim (ratings, 4 raters, K=3, balanced, ordinal -1/0/1) ────── #
 #
-# Two weight types on the same data, exercising WeightableGroupConfig
-# with two different analyzers.  Categories are ordinal (-1, 0, 1), so
+# Two weight types on the same data, with two different group
+# analyzers.  Categories are ordinal (-1, 0, 1), so
 # -1/0 is closer than -1/1 under distance-based weights.
 #
 # Unweighted reference values (from test_research_data.py):
@@ -86,21 +87,20 @@ class TestSR1PrelimWeighted:
 
         Quadratic weights (w_ij = 1 - (i-j)^2 / (K-1)^2) upweight partial
         agreements, increasing the estimate from 0.493 to 0.593.
-        Exercises WeightableGroupConfig.
         """
         ratings = ordered_ratings("sr1_prelim", "quadratic")
         analyzer = FleissKappaAnalyzer(ratings, fast_fleiss_config)
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.593, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.593, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = FleissKappaAnalyzer(sr1_prelim_ratings, fast_fleiss_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "quadratic"
@@ -111,21 +111,20 @@ class TestSR1PrelimWeighted:
         Linear weights (w_ij = 1 - |i-j| / (K-1)) are less aggressive
         than quadratic, but still upweight partial agreements.
         Different weight type on same data as Fleiss quadratic above.
-        Exercises WeightableGroupConfig.
         """
         ratings = ordered_ratings("sr1_prelim", "linear")
         analyzer = KrippendorffAlphaAnalyzer(ratings, fast_krippendorff_config)
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.555, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.555, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = KrippendorffAlphaAnalyzer(sr1_prelim_ratings, fast_krippendorff_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "linear"
@@ -159,25 +158,27 @@ class TestSR1PrelimWeightsFromSemantics:
 
     @pytest.mark.parametrize("analyzer_cls, config_name", [
         (FleissKappaAnalyzer, "fast_fleiss_config"),
+        (GwetAC1Analyzer, "fast_gwet_config"),
         (BrennanPredigerAnalyzer, "fast_bp_config"),
         (KrippendorffAlphaAnalyzer, "fast_krippendorff_config"),
-    ], ids=["fleiss", "brennan_prediger", "krippendorff"])
+    ], ids=["fleiss", "gwet_ac2", "brennan_prediger", "krippendorff"])
     def test_file_and_inline_give_identical_results(
         self, from_file, inline, analyzer_cls, config_name, request,
     ):
         config = request.getfixturevalue(config_name)
         a = analyzer_cls(from_file, config).estimate()
         b = analyzer_cls(inline, config).estimate()
-        assert a.point == b.point
+        assert a.point_estimate == b.point_estimate
         assert a.confidence_interval.as_tuple() == b.confidence_interval.as_tuple()
         assert a.weights_type == b.weights_type == "custom"
         assert a.weight_matrix == b.weight_matrix == SR1_MATRIX
 
     @pytest.mark.parametrize("analyzer_cls, config_name, expected", [
         (FleissKappaAnalyzer, "fast_fleiss_config", 0.5929),
+        (GwetAC1Analyzer, "fast_gwet_config", 0.8675),
         (BrennanPredigerAnalyzer, "fast_bp_config", 0.7180),
         (KrippendorffAlphaAnalyzer, "fast_krippendorff_config", 0.5934),
-    ], ids=["fleiss", "brennan_prediger", "krippendorff"])
+    ], ids=["fleiss", "gwet_ac2", "brennan_prediger", "krippendorff"])
     def test_quadratic_matrix_in_a_file_reproduces_ordered_quadratic(
         self, tmp_path, sr1_prelim_with_semantics, ordered_ratings,
         analyzer_cls, config_name, expected, request,
@@ -199,8 +200,8 @@ class TestSR1PrelimWeightsFromSemantics:
         config = request.getfixturevalue(config_name)
         declared = analyzer_cls(sr1_prelim_with_semantics(semantics), config).estimate()
         ordered = analyzer_cls(ordered_ratings("sr1_prelim", "quadratic"), config).estimate()
-        assert declared.point == pytest.approx(ordered.point, abs=1e-12)
-        assert declared.point == pytest.approx(expected, abs=5e-5)
+        assert declared.point_estimate == pytest.approx(ordered.point_estimate, abs=1e-12)
+        assert declared.point_estimate == pytest.approx(expected, abs=5e-5)
         assert declared.weight_matrix == ordered.weight_matrix
 
     def test_loads_from_any_working_directory(self, tmp_path, monkeypatch):
@@ -224,8 +225,8 @@ class TestSR1PrelimWeightsFromSemantics:
 
 # ── Gwet cont3x3 (ratings, 2 raters, K=3, balanced) ─────────────────── #
 #
-# Exercises WeightableIndividualConfig (Cohen is an individual-marginal
-# analyzer).  irrCAC may provide an external cross-check.
+# Cohen is the individual-marginal analyzer with a weighted form. irrCAC
+# gives 0.89216 for the quadratic case (analyses/external_validation/).
 #
 # Unweighted reference (from test_reference_data.py):
 #   Cohen kappa = 0.796
@@ -239,29 +240,66 @@ class TestGwetCont3x3Weighted:
 
         Quadratic weights increase the estimate from 0.796 to 0.892 because
         adjacent-category disagreements get partial credit.
-        Exercises WeightableIndividualConfig.
         """
         ratings = ordered_ratings("gwet", "quadratic")
         analyzer = CohenKappaAnalyzer(ratings, fast_cohen_config)
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.892, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.892, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = CohenKappaAnalyzer(gwet_ratings, fast_cohen_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "quadratic"
 
 
+# ── Gwet's AC2 against irrCAC ───────────────────────────────────────── #
+#
+# AC2 is AC1 with weights (Gwet 2021, Handbook, 5th ed., Chapter 4).
+# The references are the values of Gwet's R package irrCAC 1.4
+# (gwet.ac1.raw), which rounds to 5 decimals
+# (analyses/external_validation/r_tools.csv).
+
+
+class TestGwetAC2:
+    """AC2 through the full pathway, against irrCAC 1.4."""
+
+    @pytest.mark.parametrize("dataset, weighting, irrcac", [
+        ("gwet", "linear", 0.90002),
+        ("gwet", "quadratic", 0.94024),
+        ("sr1_prelim", "linear", 0.85247),
+        ("sr1_prelim", "quadratic", 0.86749),
+    ])
+    def test_matches_irrcac(
+        self, ordered_ratings, fast_gwet_config, dataset, weighting, irrcac, request,
+    ):
+        result = GwetAC1Analyzer(ordered_ratings(dataset, weighting), fast_gwet_config).estimate()
+        assert result.point_estimate == pytest.approx(irrcac, abs=5e-6)
+        _assert_brackets_point(result)
+        unweighted = request.getfixturevalue(f"{dataset}_ratings")
+        assert result.point_estimate != pytest.approx(
+            GwetAC1Analyzer(unweighted, fast_gwet_config).estimate().point_estimate, abs=1e-6
+        )
+        assert result.weights_type == weighting
+        assert f"{weighting} weights (AC2)" in str(result)
+
+    def test_unweighted_is_ac1(self, gwet_ratings, fast_gwet_config):
+        """Unordered categories: no weights, AC1, and the data line says unweighted."""
+        result = GwetAC1Analyzer(gwet_ratings, fast_gwet_config).estimate()
+        assert result.point_estimate == pytest.approx(0.84933, abs=5e-6)
+        assert result.weights_type == "identity"
+        assert "AC2" not in str(result)
+
+
 # ── Synthetic 2-rater (ratings, 2 raters, K=3, balanced, ordinal) ────── #
 #
-# Second WeightableGroupConfig analyzer with weights, different dataset.
+# A second group analyzer with weights, different dataset.
 #
 # Unweighted reference (from test_reference_data.py):
 #   Brennan-Prediger = 0.670  (synthetic_2rater B-P via Scott's equivalence)
@@ -276,21 +314,20 @@ class TestSynthetic2RaterWeighted:
         Linear weights lower the estimate from 0.670 to 0.651 here because
         the B-P chance correction (Pe = 1/K) interacts differently with
         partial credit than the observed-agreement correction in kappa.
-        Exercises WeightableGroupConfig.
         """
         ratings = ordered_ratings("synthetic", "linear")
         analyzer = BrennanPredigerAnalyzer(ratings, fast_bp_config)
         result = analyzer.estimate()
 
         # Point estimate
-        assert result.point == pytest.approx(0.651, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.651, abs=TOL)
 
         # CI structure
         _assert_brackets_point(result)
 
         # Structural: weights changed the estimate
         result_uw = BrennanPredigerAnalyzer(synthetic_ratings, fast_bp_config).estimate()
-        assert result.point != pytest.approx(result_uw.point, abs=1e-6)
+        assert result.point_estimate != pytest.approx(result_uw.point_estimate, abs=1e-6)
 
         # Result reports the correct weights type
         assert result.weights_type == "linear"

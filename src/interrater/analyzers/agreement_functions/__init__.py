@@ -1,8 +1,8 @@
 """
-Coefficient arithmetic. Called by analysers, not by users directly.
+Coefficient arithmetic. Called by analyzers, not by users directly.
 
 Each function takes an ``EstimatorInput`` and returns a float. None of them
-validate: whether a coefficient applies to the data is the analyser's question,
+validate: whether a coefficient applies to the data is the analyzer's question,
 asked once before any of this runs.
 """
 
@@ -22,11 +22,15 @@ from .group_agreement import (
 
 from .individual_marginals import (
     chance_cohen,
-    cohen_kappa_max,
-    max_observed_agreement,
     chance_conger,
     cohen_kappa,
+    cohen_kappa_max,
+    cohen_parts,
     conger_kappa,
+    conger_parts,
+    light_kappa,
+    light_pair_parts,
+    max_observed_agreement,
     rater_marginals,
     shared_rows,
 )
@@ -35,16 +39,6 @@ from .krippendorff import (
     krippendorff_alpha,
     observed_disagreement,
     pairable_ratings,
-)
-from .rater_combinations import (
-    leave_one_rater_out,
-    mean_over_same_subsets,
-    mean_over_subsets,
-    over_pairs,
-    over_subsets,
-    rater_subsets,
-    subjects_per_leave_one_out,
-    subjects_per_subset,
 )
 
 __all__ = [
@@ -66,15 +60,11 @@ __all__ = [
     "max_observed_agreement",
     "chance_conger",
     "cohen_kappa",
+    "cohen_parts",
     "conger_kappa",
-    "rater_subsets",
-    "subjects_per_subset",
-    "over_subsets",
-    "over_pairs",
-    "leave_one_rater_out",
-    "subjects_per_leave_one_out",
-    "mean_over_subsets",
-    "mean_over_same_subsets",
+    "conger_parts",
+    "light_kappa",
+    "light_pair_parts",
     "pairable_ratings",
     "observed_disagreement",
     "expected_disagreement",

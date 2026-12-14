@@ -1,4 +1,7 @@
-"""Plotter for a RaterProfile: who shared subjects with whom, and how much each rated."""
+"""
+Plotter for a RaterProfile: who shared subjects with whom, and how much each
+rated.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,6 @@ from matplotlib.patches import Patch, Rectangle
 
 from ..contracts import MIN_OVERLAP_HARD
 from ..intermediates.data_profiles import RaterProfile
-from ..intermediates.not_computed import NotComputed
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
@@ -23,26 +25,25 @@ _ERROR_PREFIX = "[RaterProfilePlotter] Error"
 THIN_PAIR_LABEL = f"fewer than {MIN_OVERLAP_HARD} shared: no coefficient"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RaterProfilePlotter:
     """
     I plot a RaterProfile, in two views.
 
-    draw_overlap is a heatmap of how many subjects each pair of raters both
-    rated. Every pairwise coefficient rests on one of those cells, and on
-    partially crossed data a thin pair's coefficient means little without
-    it. The diagonal is each rater's own total; it is white, outside the
-    colour scale, so the colours compare pairs only. A pair sharing fewer
-    than MIN_OVERLAP_HARD subjects is hatched: the analysis gives it no
-    coefficient at all.
+    I am built from Ratings or from a result, which always carries a
+    RaterProfile.
 
-    draw_counts is a bar per rater: how many subjects each one rated, in
-    the declared order (the heatmap's order), with a dashed line at all
-    subjects.
+    Method 1: draw_overlap. A heatmap of how many subjects each pair of
+    raters both rated. Every pairwise coefficient rests on one of those
+    cells, and on partially crossed data a thin pair's coefficient means
+    little without it. The diagonal is each rater's own total; it is white,
+    outside the color scale, so the colors compare pairs only. A pair
+    sharing fewer than MIN_OVERLAP_HARD subjects is hatched: the analysis
+    gives it no coefficient at all.
 
-    I need rater identity, so I am built from Ratings or from a result that
-    has a RaterProfile. A result built from counts has none, and I say so
-    when built rather than when drawn.
+    Method 2: draw_counts. A bar per rater: how many subjects each one
+    rated, in the declared order (the heatmap's order), with a dashed line
+    at all subjects.
 
     Attributes
     ----------
@@ -53,7 +54,8 @@ class RaterProfilePlotter:
         panels, where the numbers get too small to read.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
     rater_profile: RaterProfile
     annotate: bool = True
 
@@ -88,7 +90,7 @@ class RaterProfilePlotter:
         -------
         RaterProfilePlotter
         """
-        return cls(RaterProfile.build_from_ratings(ratings), annotate=annotate)
+        return cls(rater_profile=RaterProfile.build_from_ratings(ratings), annotate=annotate)
 
     @classmethod
     def build_from_result(
@@ -114,9 +116,6 @@ class RaterProfilePlotter:
         ------
         TypeError
             If result is neither kind of result.
-        ValueError
-            If the result was built from counts, which carry no rater
-            identity.
         """
         from ..intermediates.results import PermutationResult, PointEstimateResult
 
@@ -125,13 +124,7 @@ class RaterProfilePlotter:
                 f"{_ERROR_PREFIX}: result must be a PointEstimateResult or a "
                 f"PermutationResult, got {type(result).__name__}"
             )
-        if isinstance(result.rater_profile, NotComputed):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: this result has no rater profile "
-                f"({result.rater_profile.reason}). Build the plotter from "
-                f"the Ratings instead."
-            )
-        return cls(result.rater_profile, annotate=annotate)
+        return cls(rater_profile=result.rater_profile, annotate=annotate)
 
     # Public API ------------------------------------------------------------- #
 
@@ -161,7 +154,7 @@ class RaterProfilePlotter:
             fig = ax.figure
 
         # ------------------------------------------------------------------ #
-        # Colours: pairs only; the diagonal is white, outside the scale
+        # Colors: pairs only; the diagonal is white, outside the scale
         # ------------------------------------------------------------------ #
 
         values = shared.astype(float)

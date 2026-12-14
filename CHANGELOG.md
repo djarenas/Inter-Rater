@@ -1,7 +1,498 @@
 # Changelog
 
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-versioning follows [semver](https://semver.org/).
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+The package is in beta (see the PyPI classifier). Versions are numbered
+major.minor.patch, but until a stable release any version may contain
+breaking changes; they are listed under "Breaking".
+
+## [2.2.0] - 2026-12-13
+
+### Breaking
+
+- `BalancedRatings` is removed. No analyzer used it: `balanced_data_only`
+  is checked through the panel's `BalanceProfile`, and
+  `Ratings.check_my_balance()` answers the same question.
+- `n_permutations` is renamed `n_resamples`: in `HypothesisTestConfig`
+  (and so under `hypothesis_test:` in an analyzer YAML), on
+  `HypothesisTestResult` and in its `summary()`, and as the argument of the
+  permutation resampling functions. Every draw count in the package now has
+  one name, as in scipy; the bootstrap's and the permutation test's are set
+  separately. The old key is refused with the new name. Printed results are
+  unchanged ("5000 permutations").
+- `point` is renamed `point_estimate` everywhere: the attribute on every
+  coefficient's result, `HypothesisTestResult` and `BCABootstrapCIResult`;
+  the key in their `summary()`; and the arguments of `bca_ci` and
+  `AgreementParts.reproduces`. A permutation
+  result's `to_frame()` column `estimate` is renamed `point_estimate` too,
+  so the same number has one name in the attributes, the summaries and a
+  saved CSV. `point` said little on its own; `point_estimate` reads beside
+  `confidence_interval` as a paper reports them.
+- On every coefficient's result class, `COEFFICIENT` is renamed
+  `COEFFICIENT_NAME` and `NAME` is renamed `PRINTED_NAME`; `SYMBOL` is
+  unchanged. `COEFFICIENT` holds the name a config uses ("cohen_kappa"),
+  not a coefficient, and `COEFFICIENT_NAME` is what the permutation and
+  hypothesis-test results already call that string (`coefficient_name`).
+- `BalanceProfile` has one field, `n_per_subject`. `is_balanced`,
+  `subject_counts` and `raters_per_subject` are now properties worked out
+  from it, so they can no longer be passed. Before, two contradictions were
+  accepted: `is_balanced=False` on constant counts, and a balanced profile
+  with any `subject_counts`. `n_per_subject` must hold integers.
+  `n_raters_lower_bound` is renamed `max_raters_per_subject`, in the
+  property and in `summary()`: with the counts route gone it is no longer
+  a bound, just the most raters any subject had.
+
+- The plotters (`AgreementProfilePlotter`, `BalanceProfilePlotter`,
+  `RaterProfilePlotter`) and the reports (`CleaningReport`, `MatchingReport`,
+  `CategoryReport`, `DropReport`, `DropPass`) take keyword arguments only.
+  The reports lose their defaults: `MatchingReport`'s seven count dicts,
+  `CategoryReport`'s `action`, `rare_threshold`, `unused` and `labels`, and
+  `DropReport`'s three drop records are each passed. The cleaner now states
+  the rare-category threshold, 10, which was `CategoryReport`'s default.
+  With this, every dataclass in the package takes keyword arguments only.
+
+- Every config (the analyzer, hypothesis test, permutation and injector
+  configs) takes keyword arguments only: `FleissKappaConfig(n_resamples=4000)`,
+  not `FleissKappaConfig(4000)`. Their defaults are unchanged.
+
+- The profiles (`AgreementProfile`, `BalanceProfile`, `PrevalenceBiasIndex`,
+  `RaterProfile`, `RaterSharedMatrix`) and the estimator parts
+  (`EstimatorInput`, `NijMatrix`, `Weights`) take keyword arguments only.
+  `EstimatorInput` no longer defaults `weights` and `subject_ids` to None,
+  and `Weights` no longer defaults `kind` to "custom": each is passed, None
+  or "custom" included.
+
+- `NotComputed`, `AgreementParts` and the interval classes
+  (`CIResult` and its children) take keyword arguments only, as the panel
+  results already did: `NotComputed(reason="no overlap")`, not
+  `NotComputed("no overlap")`.
+
+- `HypothesisTestResult` follows the rules every other result does:
+  - Every field is passed by name (`kw_only`), with no defaults. The
+    fields of the method that did not run are passed as None, and a value
+    there is refused.
+  - A permutation test must record `null_distribution`, `n_permutations`,
+    `scheme`, `random_state` and the three counts its p-value comes from;
+    before, `scheme`, `random_state` and the counts could be left out.
+    `alternative` is required for both methods, since both p-values
+    depend on it.
+  - It records `weights_type` and `weight_matrix`, checked as a
+    `PanelResult` checks its own (the check is now the static method
+    `Weights.check_weights`, called by both). A weighted
+    test prints its weighting: `H₀: Cohen's κ (quadratic weights) = 0`.
+    Before, a weighted and an unweighted test printed the same.
+  - `coefficient` is renamed `coefficient_name`, as on the permutation
+    results, and `null_variance_source` is renamed
+    `null_variance_reference`, as `ParametricCIResult` calls the citation.
+  - The coefficient is checked against `COEFFICIENT_RESULTS`;
+    `TESTED_COEFFICIENTS`, a second copy of the same list, is removed.
+  - `summary()` gives every field but `null_distribution`, under its own
+    name, with None for the other method's fields; before, a key was
+    present only when its value was.
+  - `plot_null_distribution` no longer checks for the counts, which a
+    permutation result now always has.
+
+- `LightKappaResult.pair_parts` and `pair_kappa_max` are keyed by each
+  pair's positions in `rater_profile`, e.g. `(0, 2)`, not by rater names:
+  a result's rater names live in `rater_profile`, as for the permutation
+  results. In `summary()`, each pair gives `raters` (names) and
+  `positions` instead of `rater_a` and `rater_b`.
+
+- A result's agreement profile must name the same raters as its
+  `rater_profile`, in the same order. The agreement profile keeps its own
+  copy of the names because it prints and plots on its own; the result now
+  checks that copy. Before, only individual-marginal results checked, and
+  only the number of raters.
+
+- Every result records `random_state`, the seed the analysis was run
+  with, and must be given it: an int, or None when no random draws were
+  made, checked when the result is built, and in `summary()`. A result
+  with a parametric interval must record None, and one with a bootstrap
+  interval an int, as `HypothesisTestResult` already did for permutation
+  and parametric tests. Permutation results always bootstrap, so they
+  refuse None, and a pair's or subset's result must record the same seed
+  as the permutation result that holds it, since each unit's bootstrap is
+  spawned from that seed.
+
+- The default hypothesis test alternative is now `greater` (agreement above
+  chance), not `two-sided`. A config that does not set `alternative` gives
+  a one-sided p-value; set `alternative: two-sided` for the old behaviour.
+
+- `random_state` must be an int everywhere: analyzer configs, injector
+  configs and the resampling functions. `None` (unseeded randomness) is
+  refused, so every run can be reproduced. The default stays 42.
+  `HypothesisTestResult.random_state` is still None when the test was not
+  a permutation test.
+
+- Analyzers are built from `Ratings` only. `build_from_nij_matrix()` and
+  `estimate_from_nij_matrix()` are removed from every group analyzer, as are
+  `BalanceProfile.build_from_nij_matrix()`,
+  `AgreementProfile.build_from_nij_matrix()`,
+  `BalanceProfilePlotter.build_from_nij_matrix()`,
+  `PrevalenceBiasIndex.build_from_counts()` and the resampling functions
+  `subject_bootstrap_from_nij_matrix()` and
+  `subject_jackknife_from_nij_matrix()`. The counts route was a second copy
+  of every group analyzer's setup, kept in step by hand, and it read K from
+  the width of the table it was given rather than from a declared
+  semantics. Results on the ratings route are unchanged.
+- Passing `None` as ratings now raises `TypeError` in every analyzer.
+- `column_shuffle()` and `scheme="column_shuffle"`, kept in 2.1.0 only to
+  name their replacement `within_rater_shuffle`, are removed.
+- `NijMatrix` and `Weights` are no longer exported at the top level. Nothing
+  public takes an `NijMatrix` since the counts route was removed, and
+  weights are declared in the semantics. Both remain importable from
+  `interrater.intermediates.estimator_parts`.
+- `rater_combinations` moved from `agreement_functions/` to
+  `permutation_analysis/`, its only user; it computes no agreement.
+  `over_subsets`, `over_pairs`, `unit_problem` and `estimate_unit` renamed
+  to `estimate_subsets`, `estimate_pairs`, `subset_problem` and
+  `estimate_subset`. `leave_one_rater_out` and
+  `subjects_per_leave_one_out` removed: nothing used them, and
+  `leave_one_rater_out` skipped the rule every other subset goes through.
+- Every agreement coefficient function takes one `EstimatorInput` and
+  reads K and the weights from it: `fleiss_kappa`, `scotts_pi`, `gwet_ac1`,
+  `brennan_prediger`, `percent_agreement`, `krippendorff_alpha` (which took
+  an `NijMatrix` and a `weights` argument) and `cohen_kappa` (which took a
+  separate `weights`). Their parts (Po, Pe, Do, De) still take an
+  `NijMatrix`. Coefficients without a weighted form (Scott, AC1, Conger,
+  Light) refuse non-identity weights instead of ignoring them.
+- `subject_bootstrap()` and `subject_jackknife()` take an `EstimatorInput`
+  and yield `EstimatorInput`s, so every draw keeps K and the weights. The
+  draws are the same rows as before, and results are unchanged.
+- What only the counts route produced is gone with it: a result's
+  `rater_profile` must be a `RaterProfile` (no longer `NotComputed`),
+  `AgreementProfile.rater_marginals` is always a dict, and
+  `PrevalenceBiasIndex` always has both raters and both one-sided counts.
+  `PrevalenceBiasIndex.n_disagree` is now worked out from those counts
+  instead of passed in. A printed result says "3 raters", never "at least
+  3 raters".
+- `WeightableGroupConfig`, `NoWeightGroupConfig`,
+  `WeightableIndividualConfig`, `NoWeightIndividualConfig`,
+  `WeightableGroupAnalyzer` and `WeightableIndividualAnalyzer` are removed.
+  Until 2.1.0 the config classes held or refused `weights_type` and
+  `custom_weights_path`; since weights moved to the semantics they did
+  nothing. Leaf configs inherit `GroupCoefficientConfig` or
+  `IndividualMarginalConfig` directly. Fleiss, Brennan-Prediger,
+  Krippendorff and Cohen set `_ACCEPTS_WEIGHTS = True`; the others refuse
+  weighted semantics as before. Error chains no longer name the removed
+  classes.
+- `interrater.analyzers` no longer exports `Analyzer`, `GroupAnalyzer`,
+  `percentile_ci` or `bca_ci`. The bases are not built directly, and the
+  interval functions are called by the analyzers. All four remain
+  importable from their own modules.
+- `MIN_RESAMPLES_PERCENTILE` and `MIN_RESAMPLES_BCA` are no longer
+  importable from `analyzers.ci_methods`, which only re-exported them;
+  import them from `intermediates.results.ci_results.bootstrap_ci_result`,
+  where they are defined.
+- `check_complete` is now a static method of `IndividualMarginalAnalyzer`
+  instead of a function in its module. Conger and Light call
+  `self.check_complete`; the permutation analyses call
+  `IndividualMarginalAnalyzer.check_complete`.
+- `contracts.SUBJECT_BOOTSTRAP_COEFFICIENTS` is removed. No code read it,
+  and its docstring said every resampling function checked it.
+- `CleaningReport` no longer prints a "CATEGORIES" warning when K changes.
+  The cleaner has not removed a category since 2.1.0
+  (`unused_categories: drop` is refused), so the block could not run.
+  `k_changed` stays.
+
+### Added
+
+- Every coefficient's result class declares `CHANCE_MODEL`, how it builds
+  its chance agreement: "pooled" (Fleiss, Scott), "per_rater" (Cohen,
+  Conger, Light), "uniform" (Brennan-Prediger), "gwet" (AC1) or
+  "krippendorff" (alpha). The five values are `CHANCE_MODELS` in
+  `point_estimate_result`. It is in `summary()` as `chance_model`, for a
+  coefficient's result and for a permutation result, so saved summaries of
+  different coefficients can be grouped by it. Printed results are
+  unchanged.
+- `example_data/Krippendorff2011`: the worked example in Krippendorff
+  (2011), 4 observers by 12 units with 7 missing cells. Alpha reproduces
+  his nominal value (0.743) and, through quadratic weights on the evenly
+  spaced 1-5 scale, his interval value (0.849). His ordinal and ratio
+  distances are not implemented.
+- Krippendorff's alpha says how its interval was drawn: its printed form
+  ends with "subjects resampled, not pairs", and its docstring explains
+  that Krippendorff's own software resamples pairs of ratings, which Zapf
+  et al. (2016) found under-covers, so the intervals differ while the
+  point estimate matches.
+- `CleanerConfig.rare_threshold` (10 by default, at least 1): below it, the
+  cleaning report marks a used category rare. It was fixed at 10 in the
+  cleaner; a small study may want a lower one and a large study a higher
+  one. It changes no data and no statistic, and a config YAML without it
+  still loads. A cleaning report's saved config now records it.
+- `BootstrapCIResult.notes()`: what a row in a table of intervals says
+  beside the bounds (a fallback, a method that never ran, failed draws).
+  The permutation printouts and the interval's own printed form use it, so
+  the phrases are written once. It replaces the module function
+  `interval_notes` in `permutation_result.py`; `has_weighted_form` there
+  is removed too, since `_accepts_weights()` gives the same answer.
+- `example_data/Synthetic_with_drops`: a made-up screening where the
+  cleaner drops three raters and five subjects over three passes, each a
+  cascade from the one before. Its printed cleaning report is a worked example in
+  `reports/README.md`, and a test fails if the two ever differ.
+
+- `AgreementProfilePlotter`, built from `Ratings` or a coefficient's result
+  like the other profile plotters. `draw_rater_marginals()` shows each
+  rater's share in each category; `draw_specific_agreement()` shows each
+  category's prevalence and specific agreement, with the values written on
+  the bars.
+
+- Parametric results name their null variance: `HypothesisTestResult`
+  gains `null_variance_source` (required for `parametric_null`) and
+  `ParametricCIResult` gains `variance_reference`. Both are printed, e.g.
+  "Fleiss, Nee & Landis (1979), Eq. 12" for Fleiss and Scott, "Fleiss,
+  Cohen & Everitt (1969), Eq. 9" (Eq. 14 unweighted) for Cohen.
+
+- `HypothesisTestResult` records the permutation `scheme` and
+  `random_state`, in its printout and `summary()`, so a permutation test can
+  be rerun from its result alone. Both are None for `parametric_null`, and a
+  parametric result that sets them is refused.
+- A two-sided permutation result's printout says how its p-value was made:
+  "Two-sided p is twice the smaller one-sided p (Fisher's rule; Kulinskaya
+  2008)". `compute_permutation_p_value` documents the +1 (Phipson & Smyth
+  2010) and the doubling (Kulinskaya 2008).
+
+- Gwet's AC2, the weighted AC1. `GwetAC1Analyzer` computes it when the
+  semantics declares ordered or weighted categories, as Fleiss' kappa does;
+  pairwise and subset permutation accept it too. The chance term is
+  T_w / (K (K - 1)) * sum_j p_j (1 - p_j), with T_w the sum of the weights
+  (Gwet 2021, Handbook, 5th ed., Chapter 4). It matches irrCAC on all
+  10 weighted cases in `analyses/external_validation/`. `GwetsAC1Result`
+  gains `weights_type` and `weight_matrix`, and its data line says "(AC2)"
+  when weighted. Unweighted AC1 is unchanged.
+- `analyses/external_validation/`: the package compared with irrCAC and irr
+  (R), and statsmodels, scikit-learn and krippendorff (Python), on the
+  shipped datasets. 192 estimates and null standard errors are compared; all
+  agree within the tool's rounding except irr's `kripp.alpha` on complete
+  data with more than 2 raters, where the package, irrCAC and krippendorff
+  agree with each other. `tests/test_example_data/test_external_validation.py`
+  checks the package against the saved values on every push.
+- Every result's `summary()` records the package version as
+  `_package_version`: coefficient results, permutation results (pairwise,
+  subset, multi-k) and `HypothesisTestResult`. Configs and the cleaning
+  report already did.
+- `agreement_functions` exports `light_kappa`, `cohen_parts`,
+  `conger_parts` and `light_pair_parts`, which were defined there but not
+  listed.
+
+### Fixed
+
+- A permutation test on Gwet's AC1 or Brennan-Prediger printed
+  "H₀: Gwet's AC1 = 0", but a shuffle tests whether raters rate
+  independently, and these two are not 0 under that null (with 90%
+  prevalence, independent raters give AC1 near 0.78). The p-value was
+  right; the label was not. Their printed result now reads "H₀: raters
+  rate independently (Gwet's AC1 null mean 0.788)". The kappa family and
+  alpha are 0 under independence and still print "= 0".
+
+- Ordered or weighted semantics with two categories crashed every
+  weightable coefficient (Fleiss, AC1, Brennan-Prediger, alpha, Cohen) and
+  the pairwise and subset analyses, after the bootstrap had run. With two
+  categories the weights are the identity, and the analyzers labeled the
+  parts unweighted while the result kept the declared weighting. The parts
+  now record the declared weighting; the number equals the unweighted one,
+  as it must.
+
+- `build_from_dict` on `DistributionInjectorConfig`,
+  `PooledInjectorConfig` and `RaterBootstrapInjectorConfig` turned the
+  list in the caller's dict into a tuple. It now leaves the dict as it
+  was.
+- The coefficient results' docstrings still said they inherit `point`
+  after its rename to `point_estimate`.
+- A number from numpy is accepted wherever a Python number is, in every
+  result. A result's `point` and `kappa_max`, `AgreementParts`' observed
+  and chance terms, Light's pair ceilings, and an interval's bounds and
+  alpha refused `np.float32` or `np.int64`, since those are not
+  subclasses of float or int. `summary()` now gives `point`,
+  `mean_over_pairs` and `mean_over_subsets` as plain floats, where a numpy
+  value used to pass through. A hypothesis test also refused an undefined
+  (NaN) point only when it was a Python float; it now refuses a numpy NaN
+  too. bool is still refused.
+- The resampling functions' `n_permutations` and `n_resamples`, and the
+  rater indices in a pairwise or subset result's keys, accepted True or
+  False as a number (bool is a subclass of int, PEP 285). They now refuse
+  bool and accept numpy integers. The configs already refused it, so only
+  code calling these directly was affected.
+- `MultiKSubsetResult.to_frame()` raised a bare `NotImplementedError`: it
+  inherited `to_frame` without the pairs or subsets it reads. It now
+  stacks each k's frame into one, with a first column `k`.
+- `MultiKSubsetResult` did not check each k's seed: a k could record
+  another `random_state` than the analysis it came from. Each k must now
+  record the parent's, as each pair or subset must record its
+  container's.
+- A pairwise or subset result accepted fewer pairs or subsets than the
+  panel has, if `n_pairs` or `n_subsets` was lowered to match, which made
+  its mean an average over part of the panel. The count must now be
+  C(n_raters, k), as the docstrings said; an analysis keeps every
+  combination, a `NotComputed` one included.
+- Several result fields accepted True or False as a number: `n_pairs`,
+  `n_subsets`, `subset_k`, multi-k's `ks`, `mean_over_pairs`,
+  `mean_over_subsets`, and a hypothesis test's `p_value`, `alpha`,
+  `point`, `z_statistic` and `null_variance`. In Python, `bool` is a
+  subclass of `int` (PEP 285), so `n_pairs=True` passed as 1. They now
+  refuse bool, as the other numeric fields already did, and accept numpy
+  numbers.
+- Comparing two `HypothesisTestResult`s with `==` raised a ValueError:
+  `null_distribution` is an array, and `==` on two arrays gives an array
+  of True/False values, not one. It is now left out of `==` and `repr`,
+  as a bootstrap interval's `draws` already were.
+- `ScottsAnalyzer` checked for two raters before the injection, so an
+  injected rater gave Fleiss' kappa under Scott's name. It now checks
+  after.
+- `NijMatrix.build_from_dataframe` cast to integers before checking, so
+  1.5 became 1 without an error. It now refuses any non-integer column with
+  a `TypeError`, including one of whole floats such as 1.0.
+- `example_data/README.md` said Gwet's AC1 refuses ordered and weighted
+  semantics; it computes AC2. The weighted table gains an AC1/AC2 column.
+- `guide/rater_substitution.md` described the 20%-noise echo as guessing;
+  its noise picks a category no rater used. The conformist and contrarian
+  bracket most added raters but are not strict bounds on kappa.
+- The PyPI description no longer advertises "simulated ratings with known
+  truth", which is planned, not shipped.
+
+### Changed
+
+- The cleaner configs' errors start with their own prefix and a colon:
+  `[CleanerConfig] Error: case_sensitive must be a boolean`, where it read
+  `[CleanerConfig] Error.case_sensitive`. `FrameLayout` and
+  `InsufficientDataPolicy` have their own prefix, and through
+  `CleanerConfig.build_from_dict` the two chain:
+  `[CleanerConfig] Error: [FrameLayout] Error: use_column_names ...`.
+- `example_data/Statistical_background/` holds one folder per dataset
+  (`professors/`, `strict_grader/`, `pathologists/`, `prevalence_sweep/`,
+  `biopsies_2raters/`, `biopsy_panel/`, `abstracts/`), each with its data,
+  semantics, cleaner config and a new analyzer config, so a folder can be
+  used on its own. `reproduce_page.py` reads each dataset's analyzer config
+  instead of settings written in the script; its point-only datasets now
+  use 1000 resamples rather than 250, and every checked value is unchanged.
+- The top-level README's examples and `guide/rater_substitution.md` read
+  their configs from `example_data/SR1_OSF2018/` instead of building them
+  in code: `SR1_prelim_analyzer_config.yaml` for Fleiss' κ, and two new
+  files, `SR1_prelim_cohen_pairwise_permutation_config.yaml` and
+  `SR1_prelim_extremal_injector_config.yaml`. The printed results are
+  unchanged. The `build_from_yaml` examples in `AnalyzerConfig` and
+  `InjectorConfig` name these files.
+- A hypothesis test's printout names its method like an interval does:
+  `(method: permutation, 5000 permutations, within_rater_shuffle, seed
+  42)` and `z = 3.42, two-sided p = 0.000600 (method: parametric null,
+  null variance: …)`.
+
+- Every result runs its parents' checks before its own. The pairwise,
+  subset and multi-k results, and Light's `n_pairs`, used to check their
+  own fields first. Valid results are unaffected; an object with several
+  things wrong now reports the inherited one first.
+
+- `LightKappaResult` is now an `IndividualMarginalResult`, as
+  `LightKappaAnalyzer` is an `IndividualMarginalAnalyzer`.
+
+- Printed intervals name their method as `method: percentile`, `method:
+  bca` or `method: parametric null`. An interval that ran another method
+  than asked says `method: percentile [bca requested]`, and one where
+  nothing ran says `method: none [bca requested]`. A result with a
+  bootstrap interval prints its seed on the data line (`seed 42`), as do
+  permutation results; a parametric interval, which has no draws, does not.
+
+- `AnalysisResult` is renamed `PanelResult` (`panel_result.py`): it is
+  the root of the results that describe a coefficient on a panel of
+  raters, and `HypothesisTestResult`, also produced by an analysis, is not
+  one. It now holds and validates the panel's profiles, `ci_method`,
+  `weights_type` and `weight_matrix` for every result. Scott,
+  Conger and Light results record `weights_type="identity"` and
+  `weight_matrix=None`. A weighted result must record its matrix, and
+  every result must state `weights_type` and `weight_matrix`: they have no
+  defaults.
+
+- `BootstrapCIResult` is now abstract, with three children that check
+  themselves when built: `PercentileBootstrapCIResult` (its bounds must be
+  the quantiles of its draws), `BCABootstrapCIResult` (it holds the point
+  and the jackknife estimates, and its acceleration, bias correction and
+  bounds must follow from them and its draws) and `EmptyBootstrapCIResult`
+  (every draw failed). Before, only the counts were checked, never the
+  bounds. The draws live on the interval (`draws`), and
+  `bootstrap_distribution` and `bootstrap_distribution_of_mean` are gone
+  from the results. `percentile_ci` and `bca_ci` use the classes' own
+  `compute_*` methods, so the formula exists once.
+
+- `method_intended` and `method_used` move from `BootstrapCIResult` to
+  `CIResult`, so every interval records the method asked for and the one
+  that ran. A `ParametricCIResult` records `parametric_null`, or
+  `method_used=None` when the formula gave no bounds. A `PointEstimateResult`
+  is refused when its `ci_method` is not its interval's `method_intended`.
+
+- The `parametric_null` warnings no longer quote widths measured on this
+  package's own datasets, and a `ParametricCIResult` prints "width assumes
+  coefficient = 0" instead of "kappa = 0", since Scott's pi uses it too.
+  The null variance is now cited to the papers that give it for testing:
+  Fleiss, Cohen & Everitt (1969, p. 324) and Fleiss, Nee & Landis (1979,
+  p. 974).
+
+- A `PointEstimateResult` must have a confidence interval:
+  `confidence_interval=None` is refused. The analyzers always compute one.
+
+- Results are built by keyword only: every attribute of a `PanelResult`
+  and its subclasses is passed by name, e.g. `FleissKappaResult(point=...,
+  confidence_interval=..., ...)`.
+
+- `AgreementParts.coefficient()` is renamed `compute_coefficient()`, a verb
+  for a method that computes. It behaves the same.
+
+- `ConvergenceTest` is renamed `ConvergenceTestConfig` and moved to
+  `analyzers/configs/convergence_test_config.py`. The field on every
+  analyzer config is renamed `convergence_test_config`, matching
+  `hypothesis_test_config`; `convergence_test` still works in YAML as an
+  alias. It is still a stub, and anything but null is refused.
+
+- `PermutationConfig` is now abstract, as its docstrings always described
+  it: build `PairwisePermutationConfig` or `SubsetPermutationConfig`.
+  Building the base directly now raises `TypeError`. Its
+  `build_from_dict` could never turn `config_of_coefficient` into a
+  config, so no YAML could have used it.
+
+- `FleissKappaAnalyzer` no longer converts ratings to `BalancedRatings`;
+  `GroupAnalyzer` already refuses unbalanced data under
+  `balanced_data_only: true`, now with its message. Fleiss and Scott use
+  `category_proportions` instead of their own copies. Results are unchanged.
+
+- `permutation_p_value_from_counts` is renamed `compute_permutation_p_value`,
+  a verb like the package's other helpers that do something, and is now a
+  static method of `HypothesisTestResult`, whose validation uses it.
+
+- The permutation test is written once, as `Analyzer._permutation_test`,
+  instead of once in each of the 8 analyzers. `hypothesis_test()` stays
+  abstract: each analyzer calls `_permutation_test`, and Fleiss, Scott and
+  Cohen also offer `_parametric_null_test`. P-values, null distributions and
+  error messages are unchanged (checked on 372 runs). `AgreementProfile` is
+  built by one `Analyzer._agreement_profile` instead of four copies.
+
+- AC1 and Brennan-Prediger results print "unbalanced data: Gwet (2016)
+  formula for missing ratings" instead of "Gwet (2014)". The formula is
+  unchanged; the citation is now to Gwet (2016), Educational and
+  Psychological Measurement 76(4), Appendix A, which was checked against the
+  paper. Brennan-Prediger's weighted chance term is cited to irrCAC 1.4
+  (`bp.coeff.raw`) instead of Gwet (2014).
+
+- Example data: `Gwet_example/gwet_cont3x3_data_nij.csv`,
+  `Synthetic_2raters/synthetic_2raters_data_nij.csv` and `Unbalanced_nij/`
+  are removed; the first two duplicated ratings files already there. Fleiss
+  (1971) is published as counts only, so `example_data/made_up_ratings.py`
+  turns its counts into Ratings in memory, with made-up rater slots. It is
+  not part of the package, and no file of made-up ratings is kept.
+- Every analyzer builds its `EstimatorInput` (array, K from the semantics,
+  weights) once, in `Analyzer`, and computes the point and every resample
+  from it. Before, only Cohen, Conger and Light did, and the group
+  analyzers read K separately.
+- Example data: SR3, SR4 and SR5 files renamed to `SR3_*`, `SR4_*` and
+  `SR5_*`; `SR5_CocCardio/` renamed to `SR5_SciRep2020/`. Each systematic
+  review dataset now cites its paper.
+- Plot wording: `plot_subset_sorted`'s title reads ", sorted by value"
+  instead of " — sorted by value", and `plot_pairwise_permutation`'s legend
+  reads "Hollow: no CI (every draw failed)", as the two subset plots do.
+- Docstrings and READMEs across the package were checked against the code
+  and the cited papers, folder by folder: stale claims removed, references
+  in APA style, American spelling. The Fleiss and Scott `parametric_null`
+  docstrings now say that the bias term of Fleiss, Nee & Landis (1979)
+  overstates the bias for small N, so the test can reject slightly more
+  often than alpha.
 
 ## [2.1.0] - 2026-11-12
 
@@ -16,7 +507,7 @@ version does not warn you, so this section does.
 - `percentile_ci()` and `bca_ci()` return a `BootstrapCIResult`, not a tuple.
 - `scipy_bca_ci()` is removed; `bca_ci()` is the one implementation, checked
   against Efron & Tibshirani (1986) in `tests/test_analyzers/test_ci_methods.py`.
-- `interrater.intermediates.analysis_results` is now
+- `interrater.intermediates.panel_results` is now
   `interrater.intermediates.results`. Top-level imports are unchanged.
 - `intermediates/ci_methods.py` is removed; the module is
   `analyzers/ci_methods.py`.

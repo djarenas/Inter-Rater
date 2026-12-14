@@ -9,7 +9,7 @@ from .injector_config import InjectorConfig
 _ERROR_PREFIX = "[RaterBootstrapInjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RaterBootstrapInjectorConfig(InjectorConfig):
     """
     I configure a rater cloned from one or more existing raters' columns.
@@ -17,7 +17,7 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
     The injected rater is built by pooling the selected source raters'
     non-EMPTY ratings and resampling with replacement. The new rater has
     the same marginal distribution as the source subset but no
-    subject-specific information -- their habits are cloned, their
+    subject-specific information; their habits are cloned, but their
     judgments are scrambled.
 
     With a single source rater, this clones one person's biases. With
@@ -32,14 +32,18 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
     source_raters : tuple of int
         Column indices of the real raters to clone from. Their
         non-EMPTY ratings are pooled, then resampled with replacement.
-        Bounds checking happens at generate time in the injector,
-        not here.
+        Bounds checking happens at the injector's constructor, and not here.
     n_new_raters : int
         Inherited from InjectorConfig.
-    random_state : int or None, default 42
+    random_state : int, default 42
         Inherited from InjectorConfig.
     """
 
+    # Attribute declarations
+    # Inherited from parent class InjectorConfig
+    n_new_raters: int
+    random_state: int
+    # Populated at this level
     source_raters: tuple[int, ...] = (0,)
 
     # Constructor ------------------------------------------------------------ #
@@ -102,7 +106,7 @@ class RaterBootstrapInjectorConfig(InjectorConfig):
         if "source_raters" in data_dict:
             val = data_dict["source_raters"]
             if isinstance(val, list):
-                data_dict["source_raters"] = tuple(val)
+                data_dict = {**data_dict, "source_raters": tuple(val)}
 
         return super().build_from_dict(data_dict)
 

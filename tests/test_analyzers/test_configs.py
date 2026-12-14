@@ -24,15 +24,11 @@ from interrater.analyzers.configs import (
     IndividualMarginalConfig,
     KrippendorffAlphaConfig,
     LightKappaConfig,
-    NoWeightGroupConfig,
-    NoWeightIndividualConfig,
     PairwisePermutationConfig,
     PermutationBootstrapMeanConfig,
     PermutationConfig,
     ScottsConfig,
     SubsetPermutationConfig,
-    WeightableGroupConfig,
-    WeightableIndividualConfig,
 )
 
 
@@ -50,7 +46,7 @@ class TestAnalyzerConfig:
         assert cfg.alpha == 0.05
         assert cfg.random_state == 42
         assert cfg.ci_method == "percentile"
-        assert cfg.convergence_test is None
+        assert cfg.convergence_test_config is None
         assert cfg.hypothesis_test_config is None
         assert cfg.injection is None
 
@@ -58,6 +54,17 @@ class TestAnalyzerConfig:
         cfg = AnalyzerConfig()
         with pytest.raises(AttributeError):
             cfg.n_resamples = 999
+
+    @pytest.mark.parametrize("seed", [None, "42", 4.2])
+    def test_random_state_must_be_int(self, seed):
+        """None is refused too, so every run can be reproduced."""
+        with pytest.raises(TypeError, match="random_state must be an int"):
+            AnalyzerConfig(random_state=seed)
+
+    def test_random_state_none_refused_from_yaml(self):
+        """``random_state: null`` in a YAML file is refused the same way."""
+        with pytest.raises(TypeError, match="random_state must be an int"):
+            AnalyzerConfig.build_from_dict({"random_state": None})
 
     def test_n_resamples_zero_rejected(self):
         with pytest.raises(ValueError, match="n_resamples"):
@@ -183,7 +190,7 @@ class TestHypothesisTestConfig:
         cfg = HypothesisTestConfig()
         assert cfg.method == "permutation"
         assert cfg.scheme == "within_rater_shuffle"
-        assert cfg.n_permutations == 5000
+        assert cfg.n_resamples == 5000
         assert cfg.alpha == 0.05
         assert cfg.random_state == 42
 
@@ -200,8 +207,8 @@ class TestHypothesisTestConfig:
             HypothesisTestConfig(scheme="invalid")
 
     def test_alternative_default_two_sided_and_all_accepted(self):
-        """Two-sided by default: below-chance agreement is a real finding."""
-        assert HypothesisTestConfig().alternative == "two-sided"
+        """Greater by default: is agreement above chance?"""
+        assert HypothesisTestConfig().alternative == "greater"
         for alt in ("two-sided", "greater", "less"):
             assert HypothesisTestConfig(alternative=alt).alternative == alt
 
@@ -213,32 +220,27 @@ class TestHypothesisTestConfig:
         with pytest.raises(ValueError, match="removed in 2.1.0"):
             HypothesisTestConfig(scheme="within_subject")
 
-    def test_scheme_column_shuffle_refused(self):
-        """The old name is refused, and the message names the new one."""
-        with pytest.raises(ValueError, match="renamed to 'within_rater_shuffle' in 2.1.0"):
-            HypothesisTestConfig(scheme="column_shuffle")
-
-    # Finding 1b: bool-first guards on n_permutations
+    # Finding 1b: bool-first guards on n_resamples
     def test_n_permutations_bool_rejected(self):
         """bool subclasses int; True must be caught before isinstance(int)."""
-        with pytest.raises(TypeError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=True)
+        with pytest.raises(TypeError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=True)
 
     def test_n_permutations_false_rejected(self):
-        with pytest.raises(TypeError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=False)
+        with pytest.raises(TypeError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=False)
 
     def test_n_permutations_string_rejected(self):
-        with pytest.raises(TypeError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations="1000")
+        with pytest.raises(TypeError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples="1000")
 
     def test_n_permutations_zero_rejected(self):
-        with pytest.raises(ValueError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=0)
+        with pytest.raises(ValueError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=0)
 
     def test_n_permutations_negative_rejected(self):
-        with pytest.raises(ValueError, match="n_permutations"):
-            HypothesisTestConfig(n_permutations=-1)
+        with pytest.raises(ValueError, match="n_resamples"):
+            HypothesisTestConfig(n_resamples=-1)
 
     # Finding 1b: bool-first guards on alpha
     def test_alpha_bool_rejected(self):
@@ -266,7 +268,7 @@ class TestHypothesisTestConfig:
         cfg = HypothesisTestConfig()
         s = cfg.summary()
         assert set(s.keys()) == {
-            "method", "scheme", "alternative", "n_permutations", "alpha",
+            "method", "scheme", "alternative", "n_resamples", "alpha",
             "random_state",
         }
 
@@ -303,20 +305,6 @@ class TestGroupCoefficientConfig:
         assert "balanced_data_only" in s
         assert "rater_jackknife" in s
 
-
-class TestNoWeightGroupConfig:
-    """Tests for NoWeightGroupConfig (rejects weights)."""
-
-    def test_default_construction(self):
-        cfg = NoWeightGroupConfig()
-        assert isinstance(cfg, NoWeightGroupConfig)
-
-class TestWeightableGroupConfig:
-    """Tests for WeightableGroupConfig (accepts weights)."""
-
-    def test_default_construction(self):
-        cfg = WeightableGroupConfig()
-        assert isinstance(cfg, WeightableGroupConfig)
 
 # ============================================================== #
 #  Leaf group configs                                            #
@@ -358,7 +346,7 @@ class TestScottsConfig:
     def test_construction(self):
         """ScottsConfig should construct properly (not just pass)."""
         cfg = ScottsConfig()
-        assert isinstance(cfg, NoWeightGroupConfig)
+        assert isinstance(cfg, GroupCoefficientConfig)
 
     def test_allows_parametric_null_ci(self):
         """Scott's pi = Fleiss' kappa at 2 raters, so parametric_null OK.
@@ -447,6 +435,10 @@ class TestIndividualMarginalConfig:
         cfg = IndividualMarginalConfig()
         assert cfg.rater_jackknife is False
 
+    def test_rater_jackknife_non_bool_rejected(self):
+        with pytest.raises(TypeError, match="rater_jackknife must be bool"):
+            IndividualMarginalConfig(rater_jackknife="")
+
     def test_rater_jackknife_true_rejected(self):
         """Individual marginals don't support jackknife yet."""
         with pytest.raises(ValueError, match="rater_jackknife.*not supported in this version"):
@@ -458,20 +450,6 @@ class TestIndividualMarginalConfig:
         assert "rater_jackknife" in s
         assert s["rater_jackknife"] is False
 
-
-class TestNoWeightIndividualConfig:
-    """Tests for NoWeightIndividualConfig (rejects weights)."""
-
-    def test_default_construction(self):
-        cfg = NoWeightIndividualConfig()
-        assert isinstance(cfg, NoWeightIndividualConfig)
-
-class TestWeightableIndividualConfig:
-    """Tests for WeightableIndividualConfig (accepts weights)."""
-
-    def test_default_construction(self):
-        cfg = WeightableIndividualConfig()
-        assert isinstance(cfg, WeightableIndividualConfig)
 
 # ============================================================== #
 #  Leaf individual configs                                       #
@@ -622,10 +600,21 @@ class TestPermutationBootstrapMeanConfig:
 
 
 class TestPermutationConfig:
-    """Tests for PermutationConfig (base)."""
+    """Tests for PermutationConfig (abstract base).
+
+    The shared validation runs through PairwisePermutationConfig, since the
+    base cannot be built.
+    """
+
+    def test_base_is_abstract(self):
+        with pytest.raises(TypeError, match="abstract"):
+            PermutationConfig(
+                coefficient_to_compute="cohen_kappa",
+                config_of_coefficient=CohenKappaConfig(),
+            )
 
     def test_construction(self):
-        cfg = PermutationConfig(
+        cfg = PairwisePermutationConfig(
             coefficient_to_compute="cohen_kappa",
             config_of_coefficient=CohenKappaConfig(),
         )
@@ -641,7 +630,7 @@ class TestPermutationConfig:
     ])
     def test_max_evaluations_refused(self, value, error):
         with pytest.raises(error, match="max_evaluations must be"):
-            PermutationConfig(
+            PairwisePermutationConfig(
                 coefficient_to_compute="cohen_kappa",
                 config_of_coefficient=CohenKappaConfig(),
                 max_evaluations=value,
@@ -649,7 +638,7 @@ class TestPermutationConfig:
 
     def test_keep_draws_non_bool_rejected(self):
         with pytest.raises(TypeError, match="keep_draws must be bool"):
-            PermutationConfig(
+            PairwisePermutationConfig(
                 coefficient_to_compute="cohen_kappa",
                 config_of_coefficient=CohenKappaConfig(),
                 keep_draws=0,
@@ -657,20 +646,20 @@ class TestPermutationConfig:
 
     def test_invalid_coefficient_rejected(self):
         with pytest.raises(ValueError, match="coefficient_to_compute"):
-            PermutationConfig(
+            PairwisePermutationConfig(
                 coefficient_to_compute="not_a_real_coefficient",
                 config_of_coefficient=CohenKappaConfig(),
             )
 
     def test_non_analyzer_config_rejected(self):
         with pytest.raises(TypeError, match="config_of_coefficient"):
-            PermutationConfig(
+            PairwisePermutationConfig(
                 coefficient_to_compute="cohen_kappa",
                 config_of_coefficient="not_a_config",
             )
 
     def test_summary_keys(self):
-        cfg = PermutationConfig(
+        cfg = PairwisePermutationConfig(
             coefficient_to_compute="cohen_kappa",
             config_of_coefficient=CohenKappaConfig(),
         )
@@ -728,7 +717,7 @@ class TestPairwisePermutationConfig:
         """No jackknife matches the independent mean, so BCa has no
         acceleration to use. Refused when the config is built."""
         coc_cls = CohenKappaConfig if coefficient == "cohen_kappa" else FleissKappaConfig
-        with pytest.raises(ValueError, match="no jackknife matches it"):
+        with pytest.raises(ValueError, match="jackknife does not work the same way"):
             config_cls(
                 coefficient_to_compute=coefficient,
                 config_of_coefficient=coc_cls(ci_method="bca"),
@@ -1053,18 +1042,28 @@ class TestConvergenceTestRefused:
         KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig,
     ])
     def test_refused_by_every_coefficient_config(self, config_cls):
-        from interrater.analyzers.convergence_test import ConvergenceTest
-        with pytest.raises(ValueError, match="convergence_test is not supported in this version yet"):
-            config_cls(convergence_test=ConvergenceTest())
+        from interrater.analyzers.configs.convergence_test_config import (
+            ConvergenceTestConfig,
+        )
+        with pytest.raises(ValueError, match="convergence_test_config is not supported in this version yet"):
+            config_cls(convergence_test_config=ConvergenceTestConfig())
 
     def test_wrong_type_is_a_type_error(self):
-        with pytest.raises(TypeError, match="convergence_test must be ConvergenceTest or None"):
-            FleissKappaConfig(convergence_test="yes")
+        with pytest.raises(TypeError, match="convergence_test_config must be ConvergenceTestConfig or None"):
+            FleissKappaConfig(convergence_test_config="yes")
 
     def test_null_still_loads(self, tmp_path):
+        """``convergence_test`` is accepted in YAML as an alias."""
         path = tmp_path / "fleiss.yaml"
         path.write_text("convergence_test: null\n")
-        assert FleissKappaConfig.build_from_yaml(path).convergence_test is None
+        cfg = FleissKappaConfig.build_from_yaml(path)
+        assert cfg.convergence_test_config is None
+
+    def test_canonical_key_loads(self, tmp_path):
+        path = tmp_path / "fleiss.yaml"
+        path.write_text("convergence_test_config: null\n")
+        cfg = FleissKappaConfig.build_from_yaml(path)
+        assert cfg.convergence_test_config is None
 
 
 class TestUnknownKeysRefused:
@@ -1104,8 +1103,8 @@ class TestUnknownKeysRefused:
             CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_permutation": 100}})
 
     def test_aliases_still_accepted(self):
-        cfg = CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_permutations": 100}})
-        assert cfg.hypothesis_test_config.n_permutations == 100
+        cfg = CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_resamples": 100}})
+        assert cfg.hypothesis_test_config.n_resamples == 100
         perm = PairwisePermutationConfig.build_from_dict({
             "coefficient_to_compute": "cohen_kappa",
             "config_of_coefficient": {},
@@ -1118,3 +1117,27 @@ class TestUnknownKeysRefused:
         path.write_text("n_resample: 2000\n")
         with pytest.raises(ValueError, match=r"\[FleissKappaConfig\] Error: unknown key\(s\) \['n_resample'\]"):
             FleissKappaConfig.build_from_yaml(path)
+
+
+class TestHypothesisTestRenamedKey:
+    """n_permutations was renamed n_resamples; the old key names the new one."""
+
+    def test_old_argument_refused_with_new_name(self):
+        from interrater.analyzers.configs import HypothesisTestConfig
+        with pytest.raises(TypeError, match="n_permutations was renamed n_resamples"):
+            HypothesisTestConfig(n_permutations=5000)
+
+    def test_old_yaml_key_refused_with_new_name(self):
+        from interrater.analyzers.configs import FleissKappaConfig
+        with pytest.raises(TypeError, match="n_permutations was renamed n_resamples"):
+            FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_permutations": 5000}})
+
+    def test_old_key_not_offered_as_valid(self):
+        from interrater.analyzers.configs import FleissKappaConfig
+        with pytest.raises(ValueError) as err:
+            FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_resample": 5000}})
+        assert "n_permutations" not in str(err.value)
+
+    def test_new_key_read(self):
+        from interrater.analyzers.configs import HypothesisTestConfig
+        assert HypothesisTestConfig(n_resamples=4000).n_resamples == 4000

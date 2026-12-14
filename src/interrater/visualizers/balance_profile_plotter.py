@@ -11,26 +11,22 @@ from ..intermediates.data_profiles import BalanceProfile
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.estimator_parts import NijMatrix
     from ..intermediates.results import PermutationResult, PointEstimateResult
 
 _ERROR_PREFIX = "[BalanceProfilePlotter] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class BalanceProfilePlotter:
     """
-    I plot a BalanceProfile: how many subjects got 1, 2, 3, ... raters.
+    I plot a BalanceProfile, defined as the distribution of raters per
+    subject (e.g. how many subjects got 1, 2, 3, ... raters).
 
     One bar for every count from the fewest raters any subject got to the
-    most, so a count no subject had shows as a zero bar rather than a gap.
-    Each bar has its count on top: next to 1,614 subjects with two raters,
-    3 subjects with three would otherwise be invisible. The title says
-    whether the data is balanced.
+    most. The title says whether the data is balanced.
 
-    A BalanceProfile is subject-side only, so a counts matrix has one too:
-    I can be built from Ratings, an NijMatrix, or any result. How much each
-    rater rated is RaterProfilePlotter.draw_counts.
+    I can be built from Ratings or any result object. For how much each rater
+    rated, see RaterProfilePlotter.draw_counts.
 
     Attributes
     ----------
@@ -38,7 +34,8 @@ class BalanceProfilePlotter:
         The subjects to plot.
     """
 
-    # Attribute declaration
+    # Attribute declarations
+    # Populated at this level
     balance_profile: BalanceProfile
 
     # Constructor ------------------------------------------------------------ #
@@ -65,23 +62,7 @@ class BalanceProfilePlotter:
         -------
         BalanceProfilePlotter
         """
-        return cls(BalanceProfile.build_from_ratings(ratings))
-
-    @classmethod
-    def build_from_nij_matrix(cls, nij: NijMatrix) -> BalanceProfilePlotter:
-        """
-        Build me from a counts matrix.
-
-        Parameters
-        ----------
-        nij : NijMatrix
-            The counts matrix (n_subjects x n_categories).
-
-        Returns
-        -------
-        BalanceProfilePlotter
-        """
-        return cls(BalanceProfile.build_from_nij_matrix(nij))
+        return cls(balance_profile=BalanceProfile.build_from_ratings(ratings))
 
     @classmethod
     def build_from_result(
@@ -102,7 +83,7 @@ class BalanceProfilePlotter:
         Raises
         ------
         TypeError
-            If result is neither kind of result, or has no balance profile.
+            If result is neither kind of result.
         """
         from ..intermediates.results import PermutationResult, PointEstimateResult
 
@@ -111,7 +92,7 @@ class BalanceProfilePlotter:
                 f"{_ERROR_PREFIX}: result must be a PointEstimateResult or a "
                 f"PermutationResult, got {type(result).__name__}"
             )
-        return cls(result.balance_profile)
+        return cls(balance_profile=result.balance_profile)
 
     # Public API ------------------------------------------------------------- #
 
@@ -147,8 +128,8 @@ class BalanceProfilePlotter:
         # Labels
         # ------------------------------------------------------------------ #
 
-        def _raters(k: int) -> str:
-            return f"{k} rater" if k == 1 else f"{k} raters"
+        def _raters(n: int) -> str:
+            return f"{n} rater" if n == 1 else f"{n} raters"
 
         if profile.is_balanced:
             title = f"Balanced: every subject has {_raters(profile.raters_per_subject)}"

@@ -6,7 +6,7 @@ from math import comb
 
 import numpy as np
 
-from .individual_marginal_analyzer import IndividualMarginalAnalyzer, check_complete
+from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
 from ..intermediates.results import LightKappaResult, HypothesisTestResult
@@ -22,7 +22,6 @@ from .agreement_functions.individual_marginals import (
     rater_marginals,
     shared_rows,
 )
-from ..intermediates.data_profiles import AgreementProfile
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
 from ..intermediates.results.analyzer_results.light_kappa_result import (
@@ -35,67 +34,73 @@ _ERROR_PREFIX = "[LightKappaAnalyzer] Error"
 
 class LightKappaAnalyzer(IndividualMarginalAnalyzer):
     """
-    I am the analyzer for Light's kappa, the mean of all C(n, 2) pairwise
-    Cohen's kappas.
+    I am the analyzer for Light's kappa, the mean of the Cohen's kappas of
+    every pair of raters.
 
-    Light's kappa (Light 1971) keeps rater identity through Cohen's kappa:
-    each pair uses its own marginals. The mean then compresses the C(n, 2)
-    values into a single summary. For per-pair detail, spread, and per-rater
-    diagnostics, use the pairwise permutation analyzer -- Light's kappa is
-    the headline number, not the diagnostic.
+    Light's kappa (Light 1971) keeps rater identity through Cohen's kappa;
+    each pair uses its own marginals. The mean then compresses the
+    C(n_raters, 2) values into a single summary. A pair whose kappa is
+    undefined is left out of the mean (a package choice; Light's formula is
+    then undefined). For per-pair detail, spread, and per-rater
+    diagnostics, use ``PairwisePermutationAnalysis``.
 
     At exactly two raters (n_pairs=1), Light's kappa reduces to Cohen's
     unweighted kappa (there is only one pair).
 
-    I validate that:
-    - Config is LightKappaConfig
+    I check that the config is a LightKappaConfig and that every rater rated
+    every subject, after any injection; my parent refuses ordered or
+    weighted semantics. I supply the coefficient (``_estimate_from_input``)
+    and my result (``_result``, including n_pairs); Analyzer does the
+    bootstrap and the permutation test.
 
-    I compute:
-    - Point estimate of Light's kappa (always unweighted)
-    - Bootstrap confidence interval (percentile or BCa -- no parametric null)
-    - Return LightKappaResult with all metadata including n_pairs
+    Light's kappa reads rater identity (who said what), and counts discard
+    that.
 
-    There is no NijMatrix path. Light's kappa reads rater identity -- who said
-    what -- and counts discard that.
+    The package does not implement a weighted form for Light's kappa. Light
+    (1971, Eq. 6) built the coefficient from unweighted pairwise
+    disagreements; it equals the mean of the pairwise Cohen's kappas.
 
-    There is no weighted form in this package. Light (1971) defined the coefficient as the
-    mean of unweighted pairwise kappas.
-
-    There is no parametric null variance. The C(n, 2) pairwise kappas are
-    correlated (pairs sharing a rater are not independent), so confidence
-    intervals and hypothesis tests use bootstrap and permutation methods
-    respectively.
+    The package does not implement a parametric null for Light's kappa, so
+    confidence intervals use bootstrap (percentile or BCa) and hypothesis
+    tests use permutation only. Light (1971, Eq. 8) gives a large-sample
+    null variance; the package does not implement it.
 
     Attributes
     ----------
     ratings : Ratings
-        The ratings data (from Analyzer, always required).
+        The validated ratings data (from Analyzer).
     balance_profile : BalanceProfile
-        Describes the data structure (from Analyzer).
+        Describes the balance structure of the data (from Analyzer).
     rater_profile : RaterProfile
         Computed from ratings: who the raters are, how much each
         rated, how much each pair overlapped. Always present here:
         this coefficient needs rater identity.
+    weights : None
+        Always None: Light's kappa has no weighted form here (from
+        Analyzer).
+    estimator_input : EstimatorInput
+        What my coefficient is computed from: category_index and
+        n_categories, with weights=None (from Analyzer).
     config : LightKappaConfig
         The analysis configuration for Light's kappa.
-    estimator_input : EstimatorInput
-        Built from ratings, carrying category_index, n_categories, and
-        weights=None (from IndividualMarginalAnalyzer).
 
     References
     ----------
     Light, R. J. (1971). Measures of response agreement for qualitative
         data: Some generalizations and alternatives. Psychological
-        Bulletin, 76(5), 365--377.
+        Bulletin, 76(5), 365-377.
     """
 
-    # Attribute declaration
+    # Label in hypothesis test results
+    _COEFFICIENT_KEY = "light_kappa"
 
-    # Populated at parent class Analyzer
+    # Attribute declarations
+
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
-    # Populated at parent class IndividualMarginalAnalyzer
+    weights: None
     estimator_input: EstimatorInput
     # Checked at this level
     config: LightKappaConfig
@@ -104,7 +109,8 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def __init__(self, ratings: Ratings, config: LightKappaConfig) -> None:
         """
-        Initialize Light's kappa analyzer: validate config.
+        Run the parent's checks, then check the config type and that the
+        data are complete.
 
         Parameters
         ----------
@@ -116,12 +122,14 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
         Raises
         ------
         TypeError
-            If config is not LightKappaConfig.
+            If ratings is not a Ratings object, or config is not
+            LightKappaConfig.
         ValueError
-            If ratings is None, or any rating is missing (after injection):
-            Light (1971) defines the coefficient for complete data.
+            If the semantics are ordered or weighted, or any rating is
+            missing (after injection): Light (1971) defines the coefficient
+            for complete data.
         """
-        # Call parent __init__ (validates ratings not None, validates config is
+        # Call parent __init__ (validates ratings and checks that config is
         # IndividualMarginalConfig, computes BalanceProfile, builds
         # EstimatorInput with weights=None)
         try:
@@ -134,7 +142,7 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
 
         # Complete data only, checked after any injection
         try:
-            check_complete(self.ratings.category_index, "Light's kappa")
+            self.check_complete(self.ratings.category_index, "Light's kappa")
         except ValueError as exc:
             raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
 
@@ -142,95 +150,11 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa = 0 using permutation.
+        Test H₀: kappa = 0 by permutation (``_permutation_test``).
 
-        Only "permutation" is supported -- there is no closed-form null
-        variance for Light's kappa.
-
-        Returns
-        -------
-        HypothesisTestResult
-            Test statistic, p-value, and metadata.
-
-        Raises
-        ------
-        ValueError
-            If config.hypothesis_test_config is None.
-            If method is not "permutation".
+        The package does not implement a parametric null for Light's kappa.
         """
-        # Guard: hypothesis_test_config must be set
-        if self.config.hypothesis_test_config is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis_test_config is None. "
-                f"Set hypothesis_test_config in your config to use "
-                f"hypothesis testing."
-            )
-
-        ht_config = self.config.hypothesis_test_config
-        n_categories = self.ratings.semantics.n_categories
-
-        # Compute point estimate
-        point = light_kappa(self.estimator_input)
-
-        if ht_config.method == "permutation":
-            # Permutation test: shuffle ratings to build null distribution
-            from .resampling_functions.permutation_resampling import (
-                within_rater_shuffle,
-                pool_and_redistribute,
-            )
-
-            scheme_map = {
-                "within_rater_shuffle": within_rater_shuffle,
-                "pool_and_redistribute": pool_and_redistribute,
-            }
-
-            scheme_fn = scheme_map.get(ht_config.scheme)
-            if scheme_fn is None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: unknown permutation scheme "
-                    f"'{ht_config.scheme}'. Expected one of: "
-                    f"{set(scheme_map.keys())}."
-                )
-
-            # Build null distribution
-            null_values = []
-
-            for permuted_array in scheme_fn(
-                self.ratings.category_index,
-                n_permutations=ht_config.n_permutations,
-                random_state=ht_config.random_state,
-            ):
-                ei = EstimatorInput(
-                    category_index=permuted_array,
-                    n_categories=n_categories,
-                )
-                kappa_perm = light_kappa(ei)
-                null_values.append(kappa_perm)
-
-            null_distribution = np.array(null_values)
-
-            counts = self._permutation_p_value(
-                null_distribution, point, ht_config.alternative
-            )
-
-            return HypothesisTestResult(
-                alpha=ht_config.alpha,
-                reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-                method="permutation",
-                coefficient="light_kappa",
-                point=point,
-                null_distribution=null_distribution,
-                n_permutations=ht_config.n_permutations,
-                **counts,
-            )
-
-        else:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: unknown hypothesis test method "
-                f"'{ht_config.method}'. Light's kappa has no closed-form null "
-                f"variance, so only 'permutation' is available. "
-                f"Got '{ht_config.method}'."
-            )
+        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 
@@ -253,12 +177,12 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         Each pair's Po and Pe, from the function light_kappa is built from,
         and each pair's Cohen ceiling on the subjects the pair shares (NaN
-        where they share fewer than two). Keyed by the pair's rater names.
+        where they share fewer than two). Keyed by the pair's positions,
+        e.g. (0, 2); the names are in my rater profile.
         """
-        names = [str(r) for r in self.ratings.semantics.raters]
         pair_parts, pair_kappa_max = {}, {}
         for (i, j), (po, pe) in light_pair_parts(self.estimator_input).items():
-            key = (names[i], names[j])
+            key = (int(i), int(j))
             pair_parts[key] = AgreementParts(
                 observed=po, chance=pe, kind="agreement", weighted=False,
             )
@@ -271,48 +195,41 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
                 pair_kappa_max[key] = cohen_kappa_max(marginals[0], marginals[1])
         return pair_parts, pair_kappa_max
 
-    def _estimate_from_array(self, category_index: np.ndarray) -> float:
+    def _estimate_from_input(self, data: EstimatorInput) -> float:
         """
-        Light's kappa from a ratings array.
+        Light's kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples is written once on Analyzer in terms of this.
-
-        I build my own EstimatorInput because the array I am handed is a
-        resample, not the original data. Light's kappa is the mean of the
-        C(m,2) pairwise Cohen's kappas, so every rater pair is re-formed from
-        the column positions of whatever array I am given.
+        The only coefficient-specific step in my resampling. Light's
+        kappa is the mean of the C(n_raters, 2) pairwise Cohen's kappas, so
+        every rater pair is re-formed from the column positions of data.
         """
-        ei = EstimatorInput(
-            category_index=category_index,
-            n_categories=self.ratings.semantics.n_categories,
-        )
-        return light_kappa(ei)
+        return light_kappa(data)
 
-    def _result(
-        self, point: float, ci, bootstrap_distribution: np.ndarray | None
-    ) -> LightKappaResult:
+    def _result(self, point: float, ci) -> LightKappaResult:
         """
-        My result: the point, interval and draws ``estimate()`` (or a
+        My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
 
-        Only percentile and bca intervals: there is no closed-form null
-        variance for Light's kappa.
+        Only percentile and bca intervals: the package does not implement a
+        parametric null for Light's kappa.
         """
         n_pairs = comb(self.rater_profile.n_raters, 2)
 
         pair_parts, pair_kappa_max = self._pairs()
         return LightKappaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
-            bootstrap_distribution=bootstrap_distribution,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
-            parts=NotComputed(PARTS_NOT_COMPUTED),
-            kappa_max=NotComputed(KAPPA_MAX_NOT_COMPUTED),
-            agreement_profile=AgreementProfile.build_from_ratings(self.ratings),
+            parts=NotComputed(reason=PARTS_NOT_COMPUTED),
+            kappa_max=NotComputed(reason=KAPPA_MAX_NOT_COMPUTED),
+            agreement_profile=self._agreement_profile(),
             n_pairs=n_pairs,
             ci_method=self.config.ci_method,
+            # No weighted form, so always unweighted
+            weights_type="identity",
+            weight_matrix=None,
+            random_state=self.config.random_state,
             pair_parts=pair_parts,
             pair_kappa_max=pair_kappa_max,
         )

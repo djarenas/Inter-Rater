@@ -1,27 +1,34 @@
 # Analyzer Configurations
 
 Every analyzer is configured by a frozen dataclass that declares its
-decisions up front. One of their utilities is that they can be built from
-a YAML file that can be easily archived, modified, and/or shown to collaborators (or your future self).
+decisions up front. One of their utilities is that they can be built from a
+YAML file that can be easily archived, modified, and/or shown to
+collaborators (or your future self).
 
-The decisions are such as: number of bootstrap resamples, confidence level, CI method, random
-seed, hypothesis testing, injection, and convergence diagnostics.
+The decisions include: number of bootstrap resamples, confidence level, CI
+method, random seed, hypothesis testing, and injection.
 
-Configurations were designed to load from YAML (`build_from_yaml`), but the plain dicts
-(`build_from_dict`) option is also availble. `summary()` reports them.
+Configurations were designed to load from YAML (`build_from_yaml`), but the
+plain dicts (`build_from_dict`) option is also available. `summary()` reports
+them.
 
 ## Principles taking advantage of the OOP
 
-**Refuse nonsensical choices at construction.** A setting a coefficient cannot use (e.g.
-`parametric_null` for a coefficient with no null variance) is refused when
-the config is built, with a message saying why. Requirements that depend on
-the data, such as weights from the semantics, are checked by the analyzer. More obvious mistakes
-such as strings in numbers, or negative numbers of bootstraps, are also refused this early
-with easily traceable errors. The object is not built if mistakes are found.
+**Refuse nonsensical choices at construction.** A setting a coefficient
+cannot use (e.g. `parametric_null` for a coefficient with no null variance)
+is refused when the config is built, with a message saying why.
+Requirements that depend on the data, such as weights from the semantics,
+are checked by the analyzer. More obvious mistakes such as strings in
+numbers, or negative numbers of bootstraps, are also refused this early with
+easily traceable errors. The object is not built if mistakes are found.
 
-**Validation flows upward in the inheritance** Leaf, then intermediate, then base: each class
-calls `super().__post_init__()` and wraps it so its own name prefixes any
-error.
+**Validation flows up the inheritance.** Each class calls
+`super().__post_init__()` first and wraps it, so a base-class error carries
+every prefix above it:
+
+```
+[CohenKappaConfig] Error: [IndividualMarginalConfig] Error: [AnalyzerConfig] Error: …
+```
 
 **Versioned.** Every `summary()` includes `_package_version`.
 
@@ -30,26 +37,20 @@ error.
 ```
 AnalyzerConfig (base)
   ├── GroupCoefficientConfig
-  │   ├── NoWeightGroupConfig
-  │   │   ├── GwetAC1Config
-  │   │   └── ScottsConfig
-  │   │
-  │   └── WeightableGroupConfig
-  │       ├── FleissKappaConfig
-  │       ├── BrennanPredigerConfig
-  │       └── KrippendorffAlphaConfig
+  │   ├── FleissKappaConfig
+  │   ├── ScottsConfig
+  │   ├── GwetAC1Config
+  │   ├── BrennanPredigerConfig
+  │   └── KrippendorffAlphaConfig
   │
-  ├── IndividualMarginalConfig
-  │   ├── NoWeightIndividualConfig
-  │   │   ├── CongerKappaConfig
-  │   │   └── LightKappaConfig
-  │   │
-  │   └── WeightableIndividualConfig
-  │       └── CohenKappaConfig
-  │
-  └── PermutationConfig (holds a nested AnalyzerConfig)
-      ├── PairwisePermutationConfig
-      └── SubsetPermutationConfig
+  └── IndividualMarginalConfig
+      ├── CohenKappaConfig
+      ├── CongerKappaConfig
+      └── LightKappaConfig
+
+PermutationConfig (abstract; holds a nested AnalyzerConfig)
+  ├── PairwisePermutationConfig
+  └── SubsetPermutationConfig
 
 Supporting types:
   HypothesisTestConfig
@@ -58,9 +59,8 @@ Supporting types:
 
 Weights are not configured here. They are declared in the semantics of the
 ratings (categories of kind `ordered` with a `weighting`, or kind `weighted`
-with a matrix), and the analyzer reads them from there. `weights_type` and
-`custom_weights_path` were removed in 2.1.0; a config that still has them is
-refused with a message saying so.
+with a matrix), and the analyzer reads them from there; whether a
+coefficient accepts them is the analyzer's decision.
 
 ## AnalyzerConfig
 
@@ -68,33 +68,38 @@ Fields every analyzer shares:
 
 - `n_resamples` (int, default 1000): bootstrap draws
 - `alpha` (float, default 0.05): 0.05 gives a 95% interval
-- `random_state` (int | None, default 42): seed; None for unseeded
-- `ci_method` (str, default "percentile"): "percentile", "bca", or "parametric_null"
-- `convergence_test` (ConvergenceTest | None, default None): not supported yet, so anything but `null` is refused
-- `hypothesis_test_config` (HypothesisTestConfig | None, default None): test against H₀: coefficient = 0
-- `injection` (tuple[InjectorConfig, ...] | None, default None): injection steps applied to the ratings before analysis; a single config or a list is normalised to a tuple
+- `random_state` (int, default 42): seed; None is refused, so every run can be
+  reproduced
+- `ci_method` (str, default "percentile"): "percentile", "bca", or
+  "parametric_null"
+- `convergence_test_config` (ConvergenceTestConfig | None, default None;
+  `convergence_test` in YAML also works): not supported yet, so anything but
+  `null` is refused. `ConvergenceTestConfig` (in
+  `convergence_test_config.py`) is a stub with no fields
+- `hypothesis_test_config` (HypothesisTestConfig | None, default None): test
+  against H₀: raters rate independently. For the kappa family and alpha that
+  is coefficient = 0; AC1 and Brennan-Prediger are not 0 under it, and their
+  printed result gives the mean of the shuffles
+- `injection` (tuple[InjectorConfig, ...] | None, default None): injection
+  steps applied to the ratings before analysis; a single config or a list is
+  normalized to a tuple
 
 ## GroupCoefficientConfig
 
 Coefficients that read a counts matrix. Adds:
 
-- `balanced_data_only` (bool, default False): require the same number of raters on every subject
-- `rater_jackknife` (bool, default False): leave-one-rater-out; not supported yet, so `true` is refused
+- `balanced_data_only` (bool, default False): require the same number of
+  raters on every subject
+- `rater_jackknife` (bool, default False): leave-one-rater-out; not supported
+  yet, so `true` is refused. Use `SubsetPermutationAnalysis` with
+  `subset_k: n_raters - 1` meanwhile
 
 Both must be a real `bool` (`balanced_data_only=1` is refused).
 
-- **NoWeightGroupConfig** (Gwet's AC1, Scott's pi): no weighted form. Adds
-  no fields; the analyzers refuse ordered or weighted semantics.
-- **WeightableGroupConfig** (Fleiss, Brennan-Prediger, Krippendorff): adds
-  no fields; these analyzers use the semantics' weights.
-
 ## IndividualMarginalConfig
 
-Coefficients that keep rater identity and read an `EstimatorInput`. Adds
-`rater_jackknife` (default False; `true` is refused).
-
-- **NoWeightIndividualConfig** (Conger, Light): no weighted form.
-- **WeightableIndividualConfig** (Cohen): uses the semantics' weights.
+Coefficients that keep rater identity. Adds `rater_jackknife` (default
+False; `true` is refused).
 
 ## Leaf configs: parametric null and balance
 
@@ -106,7 +111,7 @@ the config is built.
 |---|---|---|---|
 | FleissKappaConfig | yes | yes (Fleiss, Nee & Landis 1979, Eq. 12) | default **True** |
 | ScottsConfig | no | yes (= Fleiss at n = 2) | default False |
-| GwetAC1Config | no | no | default False |
+| GwetAC1Config | yes (AC2) | no | default False |
 | BrennanPredigerConfig | yes | no | default False |
 | KrippendorffAlphaConfig | yes | no | default False |
 | CohenKappaConfig | yes | yes (Fleiss, Cohen & Everitt 1969) | **True**; `false` refused |
@@ -124,11 +129,17 @@ coefficient over rater combinations. Fields:
 
 - `coefficient_to_compute` (str): e.g. "cohen_kappa", "fleiss_kappa"
 - `config_of_coefficient` (AnalyzerConfig): the nested config
-- `subset_k` (int | list[int] | str | None, default None): subset size(s), for subset permutation
-- `bootstrap_mean_config` (PermutationBootstrapMeanConfig | None, default None): bootstrap of the mean
-- `balanced_data_only` (bool, default False): `true` refuses an unbalanced panel before anything runs
-- `keep_draws` (bool, default True): keep each pair's or subset's draws; `false` discards them after use, with the same values and intervals
-- `max_evaluations` (int, default `GUARD_MAX_EVALUATIONS`, 2,000,000): the most coefficient evaluations a run may make; a larger run is refused before it starts
+- `subset_k` (int | list[int] | str | None, default None): subset size(s), for
+  subset permutation
+- `bootstrap_mean_config` (PermutationBootstrapMeanConfig | None, default
+  None): bootstrap of the mean
+- `balanced_data_only` (bool, default False): `true` refuses an unbalanced
+  panel before anything runs
+- `keep_draws` (bool, default True): keep each pair's or subset's draws;
+  `false` discards them after use, with the same values and intervals
+- `max_evaluations` (int, default `GUARD_MAX_EVALUATIONS`, 2,000,000): the
+  most coefficient evaluations a run may make; a larger run is refused before
+  it starts
 
 `ci_method: parametric_null` in `config_of_coefficient` is refused:
 combinations sharing a rater are correlated, so no closed-form variance
@@ -149,11 +160,17 @@ and `ci_method: percentile`.
 ### HypothesisTestConfig
 
 - `method` (str, default "permutation"): "permutation" or "parametric_null"
-- `scheme` (str, default "within_rater_shuffle"): "within_rater_shuffle" or "pool_and_redistribute". Both keep the missing-data structure: answers move only between rated cells. `"column_shuffle"` (renamed) and `"within_subject"` (cannot test coefficient = 0) are refused with a message saying so
-- `alternative` (str, default "two-sided"): "two-sided", "greater" or "less". Two-sided by default because below-chance agreement (a scale read backwards, two labels swapped) is a real finding a one-sided test misses
-- `n_permutations` (int, default 5000)
+- `scheme` (str, default "within_rater_shuffle"): "within_rater_shuffle" or
+  "pool_and_redistribute". Both keep the missing-data structure: answers move
+  only between rated cells. `"within_subject"` (cannot test coefficient = 0)
+  is refused with a message saying so
+- `alternative` (str, default "greater"): "greater", "two-sided" or "less".
+  "greater" asks whether agreement is above chance. "two-sided" exists because
+  below-chance agreement (a scale read backwards, two labels swapped) is a
+  real finding a one-sided test misses
+- `n_resamples` (int, default 5000)
 - `alpha` (float, default 0.05)
-- `random_state` (int | None, default 42)
+- `random_state` (int, default 42): None is refused, so every test can be rerun
 
 Numeric fields check for `bool` first, since `True` is an `int` in Python.
 
@@ -184,8 +201,8 @@ balanced_data_only: true
 hypothesis_test:                     # alias for hypothesis_test_config
   method: permutation
   scheme: within_rater_shuffle
-  alternative: two-sided
-  n_permutations: 5000
+  alternative: greater
+  n_resamples: 5000
 ```
 
 `build_from_dict` resolves key aliases and turns nested dicts into config
@@ -200,24 +217,24 @@ an unknown key.
 ```python
 FleissKappaConfig().summary()
 # {'n_resamples': 1000, 'alpha': 0.05, 'random_state': 42,
-#  'ci_method': 'percentile', '_package_version': '2.1.0',
+#  'ci_method': 'percentile', '_package_version': '...',
 #  'balanced_data_only': True, 'rater_jackknife': False}
 ```
 
 ## Design notes
 
 - **Frozen dataclasses.** A config cannot change after validation.
-  `__post_init__` uses `object.__setattr__` only to normalise `injection` to
+  `__post_init__` uses `object.__setattr__` only to normalize `injection` to
   a tuple.
 - **`_ERROR_PREFIX`** in every module (e.g. `"[CohenKappaConfig] Error"`)
   starts every error message.
 - **TypeError vs ValueError.** Wrong type raises TypeError; a wrong value of
   the right type raises ValueError. An unknown key is a ValueError.
 - **Warnings.** The only warning is for `parametric_null`, raised with
-  `warnings.warn(..., UserWarning, stacklevel=2)` so it can be caught or
+  `warnings.warn(..., UserWarning, stacklevel=4)` so it can be caught or
   silenced.
 
-## Krippendorff's interval alpha
+## Weighted forms
 
 Krippendorff's papers name versions of alpha by scale: nominal, interval,
 ratio, ordinal. Here they are chosen through the semantics instead. Interval
@@ -225,5 +242,6 @@ alpha is alpha with `kind: ordered, weighting: quadratic` (for equally
 spaced categories); nominal alpha is alpha with `kind: unordered`. Ratio and
 ordinal distances can be given as a `weighted` matrix.
 
-Gwet's AC2, the weighted AC1, is not implemented. When it is, it will
-inherit from `WeightableGroupConfig`. See Gwet (2014).
+Gwet's AC2 is AC1 with weights from the semantics, as for Fleiss' kappa.
+Its chance term is from Gwet (2021), Chapter 4; see
+`agreement_functions/README.md`.

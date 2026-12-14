@@ -2,8 +2,10 @@
 
 Each analyzer takes a Ratings object and a config, validates both, and
 provides `estimate()`, which returns a result object. An analyzer is built
-once: what it works out at construction (the ratings after any injection,
-the profiles, the weights) is what `estimate()` and `hypothesis_test()` read.
+once: its constructor validates, applies any injection, and builds the
+profiles and the weights. That is what `estimate()` and `hypothesis_test()`
+read.
+
 The data objects it consumes (Ratings, configs) are frozen.
 
 
@@ -20,36 +22,27 @@ Analyzer (ABC)
   │   │   Read a counts matrix (NijMatrix): how many raters put
   │   │   each subject in each category, not which rater said what.
   │   │
-  │   ├── WeightableGroupAnalyzer (ABC)
-  │   │   │   Adds distance-based weighting for ordinal data.
-  │   │   │
-  │   │   ├── FleissKappaAnalyzer
-  │   │   ├── BrennanPredigerAnalyzer
-  │   │   └── KrippendorffAlphaAnalyzer
-  │   │
-  │   └── (direct GroupAnalyzer children, no weighting)
-  │       ├── GwetAC1Analyzer
-  │       └── ScottsAnalyzer
+  │   ├── FleissKappaAnalyzer        (weighted form)
+  │   ├── BrennanPredigerAnalyzer    (weighted form)
+  │   ├── KrippendorffAlphaAnalyzer  (weighted form)
+  │   ├── GwetAC1Analyzer            (weighted form, AC2)
+  │   └── ScottsAnalyzer
   │
   └── IndividualMarginalAnalyzer (ABC)
       │   Coefficients that keep rater identity.
-      │   Read an EstimatorInput: each rater's own category distribution
+      │   Read the ratings array column by column (from the
+      │   EstimatorInput): each rater's own category distribution
       │   enters the chance term separately.
       │
-      ├── WeightableIndividualAnalyzer (ABC)
-      │   │   Adds distance-based weighting.
-      │   │
-      │   └── CohenKappaAnalyzer
-      │
-      └── (direct IndividualMarginalAnalyzer children, no weighting)
-          ├── CongerKappaAnalyzer
-          └── LightKappaAnalyzer
+      ├── CohenKappaAnalyzer         (weighted form)
+      ├── CongerKappaAnalyzer
+      └── LightKappaAnalyzer
 ```
 
-The splits are meant to be conceptual: Group coefficients treat all raters
-as interchangeable; they pool the raters into one distribution; individual marginal coefficients 
-use marginal rates. Therefore, some capabilities such as building from nij matrices would be
-available to the former but not the latter. 
+The splits are conceptual and not just code organization: Group
+coefficients treat all raters as interchangeable; they pool the raters into
+one distribution; individual marginal coefficients use each rater's own
+rates. Therefore, each branch requires some tweaks in its logic.
 
 
 ## What each level does
@@ -57,78 +50,89 @@ available to the former but not the latter.
 ### Analyzer (base)
 
 - Stores Ratings and config
-- Builds the BalanceProfile and, from ratings, the RaterProfile
-  (`NotComputed` on the counts path)
+- Builds the BalanceProfile and the RaterProfile from the ratings
+- Builds `estimator_input`: the ratings array, K from the semantics, and the
+  weights (read from the semantics only if the coefficient accepts them).
+  The point and every resample are computed from it
 - Writes `estimate()` once for every coefficient (see below), with the one
   `_compute_ci` it uses
 
 ### GroupAnalyzer
 
 - Validates that the config is a GroupCoefficientConfig
-- Supports two initialization paths: from Ratings, or from NijMatrix directly
-- Writes `estimate_from_nij_matrix()` once for every group coefficient: the
-  counts-path twin of `estimate()`, calling the same `_result`
 - Enforces balance constraints when `config.balanced_data_only=True`
-
-### WeightableGroupAnalyzer / WeightableIndividualAnalyzer
-
-- Reads the Weights object from the semantics of the ratings (`Weights.build_from_categories`)
-- Validates weight matrix dimensions match the number of categories
-- Supports "identity" (unweighted), "linear", "quadratic", and "custom"
 
 ### IndividualMarginalAnalyzer
 
-- Requires Ratings (never None: rater identity is essential)
-- Builds EstimatorInput from Ratings (category_index + metadata)
-- No NijMatrix path: counts discard exactly what these coefficients need
+- Validates that the config is an IndividualMarginalConfig
 
 ### Leaf analyzers (e.g. FleissKappaAnalyzer)
 
 - Validate their own config type (FleissKappaConfig, etc.)
+- A coefficient with a weighted form sets `_ACCEPTS_WEIGHTS = True`, so
+  Analyzer reads the weights from the semantics
+  (`Weights.build_from_categories`); the others refuse ordered or weighted
+  semantics
 - Supply only what is specific to their coefficient: the coefficient itself
-  (`_estimate_from_array`), the result it is packaged into (`_result`), and,
-  for Cohen, Scott and Fleiss, the null-variance interval
-  (`_parametric_null_interval`)
+  (`_estimate_from_input`, one line calling its agreement function), the
+  result it is packaged into (`_result`), its label in hypothesis test
+  results (`_COEFFICIENT_KEY`), its `hypothesis_test`, and, for Cohen, Scott
+  and Fleiss, the null-variance interval and test
+  (`_parametric_null_interval`, `_parametric_null_test`)
 
 
 ## The estimate() flow
 
-`estimate()` is the same for every coefficient, so it is written once, on
-`Analyzer`:
+`estimate()` has the same flow for every coefficient; it is written once in the
+`Analyzer` base class:
 
-1. **Point estimate.** `_estimate_from_array` on the original data.
-2. **Bootstrap loop.** Resample subjects with replacement and call
-   `_estimate_from_array` on each resample. The bootstrap uses the same
-   function as the point, so the two cannot drift apart.
+1. **Point estimate.** Use helper method
+   `_estimate_from_input(self.estimator_input)`.
+2. **Bootstrap loop.** Resample subjects with replacement
+   (`estimator_input.take_subjects`) and call `_estimate_from_input` on each
+   resample. Every resample keeps K and the weights. The bootstrap uses the
+   same function as the point, so the two cannot drift apart.
 3. **Confidence interval.** Percentile or BCa from the draws; for
    `parametric_null`, `_parametric_null_interval` instead, with no draws.
-4. **Return result.** `_result(point, ci, draws)` packages everything into
-   the coefficient's frozen result object.
+4. **Return result.** `_result(point, ci)` packages everything (the interval
+   holds the draws) into the coefficient's frozen result object.
 
-A leaf analyzer writes only the coefficient-specific pieces: steps 2 and 3
-need nothing from it beyond `_estimate_from_array`. `_result` is separate
-from the rest so that a permutation analysis, which bootstraps each pair or
-subset with its own seeds, can package a unit's point, interval and draws
-through the same method and get a result built and checked the same way.
+Since a leaf analyzer writes only the coefficient-specific pieces, steps 2
+and 3 need only `_estimate_from_input` from it.
 
-The counts path, `estimate_from_nij_matrix()`, is the same four steps on the
-counts matrix, written once on `GroupAnalyzer`. `_result` reads its counts and
-agreement profile through `_nij_array()` and `_agreement_profile()`, which
-take them from whichever source the analyzer was built from, so one `_result`
-serves both paths.
+`_result` is separate from the rest so that a permutation analysis, which
+bootstraps each pair or subset with its own seeds, can package a unit's
+point, interval and draws through the same method and get a result built and
+checked the same way.
 
 ```python
 analyzer = FleissKappaAnalyzer(ratings, config)
 result = analyzer.estimate()
 
-result.point               # 0.430
+result.point_estimate      # 0.430
 result.confidence_interval # BootstrapCIResult, not a tuple of two floats
 result.ci_method           # "percentile"
 result.balance_profile     # BalanceProfile(...)
 
 print(result.confidence_interval)
-# [0.316, 0.534] (95% CI, percentile, n=1000)
+# [0.316, 0.534] (95% CI, method: percentile, n=1000)
 ```
+
+
+## The hypothesis_test() flow
+
+`hypothesis_test()` is abstract on `Analyzer`; each leaf states which
+methods its coefficient supports:
+
+- **Permutation**, every coefficient: `_permutation_test`, written once on
+  `Analyzer`. It shuffles the ratings with the scheme in the config, calls
+  `_estimate_from_input` on each shuffle, and counts the shuffles at or
+  beyond the observed value.
+- **Parametric null**, Fleiss, Scott and Cohen only: each leaf's
+  `_parametric_null_test`, with its published null variance.
+
+A leaf without a parametric null calls `_permutation_test` and nothing else;
+its config has already refused `parametric_null`.
 
 
 ## Confidence interval methods
@@ -142,24 +146,24 @@ were enough of them.
   quantiles of the usable bootstrap draws. No correction. If percentile
   cannot run, there is no interval.
 - **BCa** (`ci_method="bca"`): Efron & Tibshirani (1986). Percentile with two
-  corrections: `z0` for a bootstrap distribution not centred on the point,
+  corrections: `z0` for a bootstrap distribution not centered on the point,
   and the acceleration `a` for a standard error that changes with the
   coefficient. `a` is computed from the leave-one-subject-out estimates, not
   from the draws. When either correction is unavailable, BCa steps down to
   plain percentile and `method_used` says so.
 - **Parametric null** (`ci_method="parametric_null"`): the closed-form null
   variance (Fleiss, Nee & Landis 1979 for Fleiss' kappa; Fleiss, Cohen &
-  Everitt 1969 for Cohen's). It assumes kappa = 0, so its width is wrong for
-  a non-zero estimate, too narrow or too wide depending on the coefficient.
-  It is for reproducing published analyses. Only Cohen, Scott and Fleiss
-  have one; the other configs refuse it.
+  Everitt 1969 for Cohen's). It assumes coefficient = 0, and both papers
+  give it for testing, not for an interval around a non-zero estimate. It is
+  kept so that such an interval can be reproduced or compared against. Only
+  Cohen, Scott and Fleiss have one; the other configs refuse it.
 
 Draws whose coefficient is undefined are left out and counted (`n_failed`).
 An interval with fewer usable draws than Efron & Tibshirani's rough minimum
 (1000 for BCa, 250 for percentile) says so when printed:
 
 ```
-[0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
+[0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
 ```
 
 Why the code does it this way (where `a` comes from, when BCa falls back,
@@ -181,24 +185,24 @@ See `agreement_functions/README.md`.
 
 ### `resampling_functions/`
 
-Generators that yield modified arrays: subject bootstrap and jackknife (on
-ratings or on a counts matrix) and the three permutation shuffles. All return
-iterators, so one resampled array is held in memory at a time.
+Generators that yield resamples: subject bootstrap and jackknife (yielding
+EstimatorInputs) and the three permutation shuffles (yielding arrays). All
+return iterators; this saves memory during resamples (one held at a time).
 
 See `resampling_functions/README.md`.
 
 ### `permutation_analysis/`
 
-Orchestrators that run a coefficient across subsets of the rater panel.
+Permutation analyses run a coefficient across subsets of the rater panel.
 They are standalone, not in the Analyzer tree. An Analyzer computes one
-coefficient on one data slice. An Orchestrator enumerates subsets (pairs,
-leave-one-out, arbitrary k) and calls an Analyzer or estimator on each,
-then assembles the results.
+coefficient on one data slice. A permutation analysis enumerates subsets
+(pairs, leave-one-out, arbitrary k), calls an estimator on each, and builds
+each unit's result with the coefficient's own analyzer.
 
-Leave-one-rater-out is subset permutation at k = n - 1: `subset_k: 3` on a
-4-rater panel gives the coefficient without each rater in turn, with its
+Leave-one-rater-out is subset permutation at k = n_raters - 1: `subset_k: 3`
+on a 4-rater panel gives the coefficient without each rater in turn, with its
 interval and its subject count. The `rater_jackknife` config flag, which
-would report this on the analyzer's own result, is refused until 2.2.
+would report this on the analyzer's own result, is refused for now.
 
 See `permutation_analysis/README.md`.
 
@@ -227,12 +231,6 @@ Closed-form variance formulas from the statistical literature. Used for
 parametric null CIs and hypothesis tests. Not needed for bootstrap
 approaches.
 
-### `convergence_test.py`
-
-Stub for bootstrap convergence diagnostics (not yet implemented). The type
-exists so that `ConvergenceTest | None` fields resolve in configs; a config
-given one is refused when it is built.
-
 
 ## Design principles
 
@@ -244,23 +242,22 @@ profiles and weights in its constructor. After that nothing changes it;
 analyzer that injects raters builds a new Ratings; the one it was given is
 never changed.
 
-**Validation flows upward.** A leaf class validates its own constraints and
-calls `super().__init__()`, which validates the intermediate class's, up to
-the base. Each level trusts that its parent has validated what it is
-responsible for.
+**Validation flows upward.** Each class calls `super().__init__()` first
+and wraps it, so a parent's error carries every prefix above it. Each level
+trusts that its parent has validated what it is responsible for.
 
 **Agreement functions are hot-path code.** They run inside bootstrap loops
 (thousands of calls), so they do no validation. All checking happens once,
 before the loop, in the analyzer.
 
 **Resampling is separated from computation.** Resampling functions yield
-modified arrays. Agreement functions compute coefficients on arrays. The
-analyzer composes them.
+resamples (EstimatorInputs or arrays). Agreement functions compute
+coefficients from an EstimatorInput. The analyzer composes them.
 
 **A step that drops raters measures only what is left.** A pair, a subset,
 or the panel without one rater computes its point, and resamples, only on
 the subjects still rated by at least two of its raters. With fewer than two
 such subjects, or a rater who rated none of them, it has no coefficient and
-says why. The rule is written once (`unit_problem` in
-`agreement_functions/rater_combinations.py`) and every such step calls it;
+says why. The rule is written once (`subset_problem` in
+`permutation_analysis/rater_combinations.py`) and every such step calls it;
 see `permutation_analysis/README.md`.

@@ -5,15 +5,13 @@ Everything here raises. Semantics declares what a rating task should look like b
 never sees an array; Ratings holds both, so this is where a declaration meets
 the data that is supposed to satisfy it.
 
-Kept apart from the arithmetic so that a bootstrapper can import the maths
-without dragging error machinery along.
+Kept apart from the arithmetic in array_utils, which only counts and never raises.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from .. import array_utils as _a
 from ..contracts import EMPTY, MIN_RATINGS_PER_SUBJECT, MIN_SUBJECTS
 from ..semantics.ratings_semantics import RatingsSemantics
 
@@ -21,8 +19,8 @@ def _prefix(cls_name: str) -> str:
     """
     Name the class the caller asked for, not the one defining the check.
 
-    A BalancedRatings that fails a base check -- a bad dtype, a value outside
-    the declared categories -- should say BalancedRatings. It is what the user named,
+    A subclass of Ratings that fails a base check -- a bad dtype, a value outside
+    the declared categories -- should say its own name. It is what the user named,
     and the check happening to live on the parent is an implementation detail
     they have no reason to know.
     """
@@ -33,6 +31,13 @@ def _prefix(cls_name: str) -> str:
 
 
 def validate_dtype(category_index: np.ndarray, cls_name: str) -> None:
+    """
+    The array holds integers: category positions, or EMPTY.
+
+    Floats get their own message, because they usually mean NaN was used
+    for an absent rating instead of EMPTY. Any other dtype (text, objects)
+    means the category names were never turned into positions.
+    """
     if category_index.dtype.kind == "f":
         raise TypeError(
             f"{_prefix(cls_name)}: category_index must be an integer array, got dtype "
@@ -44,8 +49,7 @@ def validate_dtype(category_index: np.ndarray, cls_name: str) -> None:
         raise TypeError(
             f"{_prefix(cls_name)}: category_index must be an integer array, got dtype "
             f"{category_index.dtype}. Category names are resolved to positions "
-            f"by the cleaner; by the time an array reaches me it holds "
-            f"integers."
+            f"by the cleaner, so the array should hold integers."
         )
 
 
@@ -68,14 +72,14 @@ def validate_shape(category_index: np.ndarray, cls_name: str) -> None:
 def validate_matches_raters(
     category_index: np.ndarray, semantics: RatingsSemantics, cls_name: str
 ) -> None:
-    """The check that makes declaring a rating task worth the trouble."""
+    """One column per declared rater; an extra or missing column is reported, not guessed at."""
     found = category_index.shape[1]
     if found != semantics.n_raters:
         raise ValueError(
             f"{_prefix(cls_name)}: was given {found} rater column(s) but its semantics declare "
             f"{semantics.n_raters}: {list(semantics.raters)}. A column that "
-            f"was not declared is a mistake to look into, not a rater to "
-            f"invent; if the extra column is real, add it to the semantics."
+            f"was not declared is a mistake to look into; "
+            f"if the extra column is real, add it to the semantics."
         )
 
 
@@ -98,14 +102,15 @@ def validate_matches_n_subjects(
 def validate_values_in_categories(
     category_index: np.ndarray, semantics: RatingsSemantics, cls_name: str
 ) -> None:
-    k       = semantics.n_categories
-    illegal = (category_index < EMPTY) | (category_index >= k)
-    n_bad   = int(illegal.sum())
+    n_categories = semantics.n_categories
+    illegal      = (category_index < EMPTY) | (category_index >= n_categories)
+    n_bad        = int(illegal.sum())
     if n_bad:
         examples = np.unique(category_index[illegal])[:3].tolist()
         raise ValueError(
             f"{_prefix(cls_name)}: category_index holds {n_bad:,} value(s) outside its "
-            f"categories (e.g. {examples}). Valid values are 0..{k - 1}, "
+            f"categories (e.g. {examples}). Valid values are "
+            f"0..{n_categories - 1}, "
             f"indexing {list(semantics.categories.names)}, or EMPTY ({EMPTY}). "
             f"Use a cleaner to map raw responses onto the categories first."
         )
@@ -176,26 +181,4 @@ def validate_subjects_rated_twice(
             f"ratings per subject; has {' and '.join(found)} (e.g. "
             f"{subject_ids[short][:3].tolist()}). A subject with fewer than two "
             f"ratings joins no comparison; drop these in the cleaner."
-        )
-
-
-# What the narrower types add -------------------------------------------------  #
-#
-# These take the concrete class name, so that a subclass of BalancedRatings
-# that fails the balance check says its own name rather than the class that
-# happens to define the check.
-
-
-def validate_balanced(category_index: np.ndarray, cls_name: str) -> None:
-    """Every subject rated the same number of times."""
-    counts   = _a.n_per_subject(category_index)
-    distinct = np.unique(counts)
-    if distinct.size != 1:
-        offenders = np.flatnonzero(counts != distinct[0])[:3]
-        raise ValueError(
-            f"{_prefix(cls_name)}: every subject must be rated the same number "
-            f"of times, but found {distinct.size} distinct counts "
-            f"{distinct[:5].tolist()} (e.g. rows {offenders.tolist()}). Hold "
-            f"this as Ratings and accept the approximated Fleiss' kappa, or "
-            f"drop the odd subjects first."
         )

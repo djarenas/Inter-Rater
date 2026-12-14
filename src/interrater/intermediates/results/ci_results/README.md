@@ -1,28 +1,35 @@
 # CI Results
 
-CI intervals with the information that helps them be more interpretable.
+Confidence intervals, with the information needed for interpretation.
 
-Every class here descends from `CIResult`, which
-holds the two bounds and the level they were taken at. The subclasses differ
-in what can go wrong on the way to them.
+Every class here descends from `CIResult`, which holds the two bounds and
+the level they were taken at. The subclasses differ in what can go wrong on
+the way to them.
 
 ```
-CIResult (ABC)             lower, upper, alpha
-├── BootstrapCIResult      from resampling: counts, methods, diagnostics
-└── ParametricCIResult     from a variance formula: no counts, no fallback
+CIResult (ABC)                      lower, upper, alpha, methods
+├── BootstrapCIResult (ABC)         from resampling: draws and counts
+│   ├── PercentileBootstrapCIResult bounds = quantiles of the draws
+│   ├── BCABootstrapCIResult        point_estimate, jackknife, z0, acceleration
+│   └── EmptyBootstrapCIResult      every draw failed: no bounds
+└── ParametricCIResult              from a variance formula: no counts, no fallback
 ```
 
 | Class                | What It Holds                                                                 | Why It Exists                                                             |
 |----------------------|-------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| `CIResult`           | lower, upper, alpha; `is_defined`, `confidence_level`, `as_tuple()`           | What every interval has, whatever produced it.                            |
-| `BootstrapCIResult`  | n_resamples, n_failed, method_intended, method_used, acceleration, bias_correction; `n_usable`, `degraded`, `recommended_resamples`, `below_recommended_resamples` | A resampled interval, with what failed, what actually ran, and how many draws it ran on. |
-| `ParametricCIResult` | variance_source                                                               | A closed-form interval. Nothing to fall back to.                          |
+| `CIResult`           | lower, upper, alpha, method_intended, method_used; properties `is_defined`, `degraded`, `confidence_level`; method `as_tuple()` | What every interval has, whatever produced it.                            |
+| `BootstrapCIResult`  | n_resamples, n_failed, draws; properties `n_usable`, `recommended_resamples`, `below_recommended_resamples`; methods `compute_draw_moments()`, `notes()` | A resampled interval, with its draws, what failed, and how many draws it ran on. Checks the draws against its counts. |
+| `PercentileBootstrapCIResult` | method `compute_bounds()` | Percentile ran (asked for, or BCa fell back). Checks its bounds are the quantiles of its draws. |
+| `BCABootstrapCIResult` | point_estimate, jackknife_estimates, acceleration, bias_correction; methods `compute_acceleration()`, `compute_bias_correction()`, `compute_bounds()` | BCa ran. Checks its acceleration, z0 and bounds follow from its jackknife, point estimate and draws. |
+| `EmptyBootstrapCIResult` | | Every draw failed, so no method ran and there are no bounds. |
+| `ParametricCIResult` | variance_source, variance_reference                                           | A closed-form interval. Nothing to fall back to.                          |
 
-## Not analysis results
+## Not panel results
 
-`CIResult` does not descend from `AnalysisResult`. The interval holds no point
-estimate and no coefficient name; a `PointEstimateResult` holds the interval.
-So an interval never checks itself against a point estimate: a strongly
+`CIResult` does not descend from `PanelResult`. An interval holds no
+coefficient name; a `PointEstimateResult` holds the interval. Only a BCa
+interval holds a point estimate, the one its z0 was measured against. No
+interval checks that the point estimate lies inside it: a strongly
 bias-corrected BCa interval can sit entirely to one side of the estimate,
 correctly. `PointEstimateResult` reports that case as
 `point_outside_interval`.
@@ -33,12 +40,12 @@ correctly. `PointEstimateResult` reports that case as
 including anything that qualifies its bounds. Real output examples:
 
 ```
-[0.481, 0.565] (95% CI, bca, n=1000)
-[0.481, 0.565] (95% CI, percentile [bca requested], n=1000)
-[0.481, 0.565] (95% CI, bca, n=1200, 12 failed)
-[0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
-[undefined] (95% CI, no method ran [bca requested], n=200, all 200 failed)
-[0.401, 0.639] (95% CI, null variance -- width assumes kappa = 0, reproduction only)
+[0.481, 0.565] (95% CI, method: bca, n=1000)
+[0.481, 0.565] (95% CI, method: percentile [bca requested], n=1000)
+[0.481, 0.565] (95% CI, method: bca, n=1200, 12 failed)
+[0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
+[undefined] (95% CI, method: none [bca requested], n=200, all 200 failed)
+[0.401, 0.639] (95% CI, method: parametric null, null variance of Fleiss, Nee & Landis (1979), Eq. 12; width assumes coefficient = 0, reproduction only)
 ```
 
 Each stays on one line, because the holder prints it inside its own line.
@@ -48,8 +55,9 @@ has 999 usable draws, below the minimum, and would also print
 
 ## BootstrapCIResult
 
-- **Failed draws.** A draw fails when its coefficient is undefined (a
-  resample with a single category drives Pe to 1). Failed draws are left out
+- **Failed draws.** A draw fails when its coefficient is undefined (for
+  Cohen's, Scott's and Fleiss' kappa, for example, a resample with a single
+  category drives Pe to 1). Failed draws are left out
   of the bounds and counted in `n_failed`. There is no threshold: whether
   failures matter depends on whether failing correlates with the
   coefficient's value, which a count cannot show.
@@ -78,8 +86,10 @@ has 999 usable draws, below the minimum, and would also print
 Its half-width comes from the null variance, the spread of the coefficient
 when the true value is zero. That is right for a hypothesis test and wrong
 for an interval around a non-zero estimate, so the interval is centred on the
-estimate but scaled as if the estimate were zero. It is kept for reproducing
-published numbers and comparing with other packages.
+estimate but scaled as if the estimate were zero. It is kept so that an
+interval built from a published null variance can be reproduced or compared
+against (Fleiss, Cohen & Everitt 1969, p. 324; Fleiss, Nee & Landis 1979,
+p. 974).
 
 It warns once at construction (there is one per analysis, and only when
 someone chose `parametric_null`) and prints its caveat every time. The config
@@ -87,10 +97,10 @@ warns earlier, about the setting itself. The warning is raised after the
 bounds are validated, so an interval that cannot exist raises instead of
 being explained.
 
-`BootstrapCIResult` and the analyzers do not use warnings for few draws. This is to prevent
-warning burnout. For example, a pairwise run builds one per pair, and fifteen
-identical warnings teach people to switch warnings off. A note about too few
-draws is instead in the result object printed line and `summary()`.
+`BootstrapCIResult` and the analyzers do not warn about too few draws, to
+prevent warning burnout: a pairwise run builds one interval per pair, and
+fifteen identical warnings teach people to switch warnings off. Instead, a
+note about too few draws goes in the printed line and in `summary()`.
 
 ## Checked against known answers
 
@@ -108,24 +118,11 @@ data and published values in `tests/fixtures/efron1986_lawschool_*`.
   this package's formula for `a` (their eq. 8.5), they give -0.0817, the
   published value. The remaining difference in `a` comes from its input:
   Efron uses the infinitesimal jackknife (their eq. 10.11), this package the
-  delete-one jackknife, as in Efron & Tibshirani (1993).
+  delete-one jackknife (their eq. 10.8).
 - The published interval is 90%, so `alpha=0.10`; a 95% interval will look
   wrong against it.
 - The paper used B = 100,000, "about 100 times more than actually
   necessary"; at 10,000 the bounds move by about .01 and z0 by about .015.
-
-**The null-variance width against the bootstrap,** on the shipped datasets
-(percentile, B = 1000, `random_state=42`):
-
-| dataset / coefficient | bootstrap width | null-variance width | |
-|---|---|---|---|
-| Fleiss 1971 / Fleiss κ | 0.2186 | 0.0955 | -56% |
-| SR1 prelim / Fleiss κ | 0.2298 | 0.0942 | -59% |
-| Gwet cont3x3 / Cohen κ | 0.2332 | 0.2979 | +28% |
-| Synthetic / Scott π | 0.2627 | 0.2948 | +12% |
-
-Too narrow for Fleiss, too wide for Cohen and Scott, so there is no
-correction factor and no safe direction to assume.
 
 ## Where the minimums live
 
@@ -136,8 +133,12 @@ reach into this package.
 
 ## Dependencies
 
-- `numpy` (finiteness checks, numeric coercion). No `scipy`; the arithmetic
-  is in `analyzers/ci_methods.py`.
+- `not_computed` (NotComputed)
+- `numpy`
+- `scipy.stats.norm`, imported inside the BCa methods
+
+The formulas live in the interval classes, and `analyzers/ci_methods.py`
+calls them.
 
 ## References
 
@@ -145,5 +146,11 @@ reach into this package.
   Confidence Intervals, and Other Measures of Statistical Accuracy."
   *Statistical Science* 1(1): 54-77. §9 p. 72 for the resample minimums;
   eq. 8.5 for the acceleration; Example 3 p. 71 for the law school check.
-- Efron, B. & Tibshirani, R. J. 1993. *An Introduction to the Bootstrap.*
-  Chapman & Hall.
+- Fleiss, J. L., Cohen, J. & Everitt, B. S. 1969. "Large Sample Standard
+  Errors of Kappa and Weighted Kappa." *Psychological Bulletin* 72(5):
+  323-327. p. 324: the null variance for testing, a separate one for
+  confidence limits.
+- Fleiss, J. L., Nee, J. C. M. & Landis, J. R. 1979. "Large Sample Variance
+  of Kappa in the Case of Different Sets of Raters." *Psychological
+  Bulletin* 86(5): 974-977. p. 974: the null variance, valid when the null
+  hypothesis is true.

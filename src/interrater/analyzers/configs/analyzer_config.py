@@ -7,74 +7,81 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
-    from ..convergence_test import ConvergenceTest
+    from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
 _ERROR_PREFIX = "[AnalyzerConfig] Error"
 _WARNING_PREFIX = "[AnalyzerConfig] Warning"
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, kw_only=True)
 class AnalyzerConfig:
     """
     I am the base configuration for all inter-rater agreement analyzers.
 
     Every analyzer needs these decisions: how many bootstrap resamples, what
-    confidence level, which CI method, and what random seed for
-    reproducibility. I enforce these choices upfront so they're documented in
-    YAML and auditable in every analysis.
+    confidence level, which confidence-interval (CI) method, and what random
+    seed for reproducibility. I validate these choices upfront so they're
+    documented in YAML and auditable in every analysis.
 
-    I also hold a placeholder for convergence diagnostics -- the ability to
-    verify that your n_resamples is large enough that CI bounds have
-    stabilized. This is computationally expensive but statistically rigorous,
-    and it is what separates responsible analysis from wishful thinking.
+    There is currently a placeholder for convergence diagnostics, the ability
+    to verify that your n_resamples is large enough that CI bounds have
+    stabilized.
 
-    Every analysis includes package version in its audit trail for
-    reproducibility.
+    My summary includes the package version, for reproducibility.
 
     Attributes
     ----------
     n_resamples : int, default 1000
         Number of bootstrap draws to take. Higher is more stable but slower.
     alpha : float, default 0.05
-        Significance level. For alpha=0.05, compute 95% CI via [0.025, 0.975].
-    random_state : int | None, default 42
-        Random seed for reproducibility. None for unseeded randomness.
+        Significance level. For alpha=0.05, a 95% interval.
+    random_state : int, default 42
+        Random seed for reproducibility. None is refused, so every run can
+        be reproduced.
     ci_method : str, default "percentile"
-        Method for computing confidence interval: "percentile" or "bca"
-        (bias-corrected and accelerated).
-    convergence_test : ConvergenceTest | None, default None
+        Method for computing confidence interval: "percentile", "bca"
+        (bias-corrected and accelerated), or "parametric_null" (Fleiss,
+        Cohen and Scott only; the other configs refuse it).
+    convergence_test_config : ConvergenceTestConfig | None, default None
         Convergence diagnostics are not supported in this version yet, so
         anything but None is refused when the config is built. The field
-        stays so that configs carrying ``convergence_test: null`` load.
+        stays so that configs carrying ``convergence_test: null`` load
+        (``convergence_test`` is accepted in YAML as an alias).
     hypothesis_test_config : HypothesisTestConfig | None, default None
-        Optional configuration for hypothesis testing against H₀: coefficient = 0.
-        When set, defines the method (permutation or parametric_null), permutation
-        scheme, and number of permutations. None means no hypothesis test.
+        Optional configuration for hypothesis testing against
+        H₀: raters rate independently (coefficient = 0 for the kappa family
+        and alpha). When set, defines the method (permutation or
+        parametric_null), permutation scheme, and number of permutations.
+        None means no hypothesis test.
     injection : tuple[InjectorConfig, ...] | None, default None
-        Injection pipeline -- a sequence of injection steps applied to
+        Injection pipeline: a sequence of injection steps applied to
         the Ratings before analysis. Each step adds synthetic raters.
         Steps are applied in order (chaining). None means no injection.
-        Accepts a single InjectorConfig, a list, or a tuple -- all are
+        Accepts a single InjectorConfig, a list, or a tuple; all are
         normalized to a tuple in __post_init__.
         In YAML, this is a list of dicts, each with a ``type`` key that
         dispatches to the appropriate injector config class.
     """
 
+    # Attribute declarations
+    # Populated at this level
     n_resamples: int = 1000
     alpha: float = 0.05
-    random_state: int | None = 42
+    random_state: int = 42
     ci_method: str = "percentile"
-    convergence_test: ConvergenceTest | None = None
+    convergence_test_config: ConvergenceTestConfig | None = None
     hypothesis_test_config: HypothesisTestConfig | None = None
-    injection: tuple[InjectorConfig] | None = None
+    injection: tuple[InjectorConfig, ...] | None = None
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate configuration after construction."""
 
-        # Check the bool python bug. After around Python2.3, bools were made to inherit
-        # int for backwards compatibility 
+        # Check that numeric fields are not fed as booleans.
+        # bool is a subclass of int (PEP 285); True would pass the int
+        # check
         for name in ("n_resamples", "alpha", "random_state"):
             if isinstance(getattr(self, name), bool):
                 raise TypeError(
@@ -105,13 +112,13 @@ class AnalyzerConfig:
                 f"got {self.alpha}"
             )
 
-        # Validate random_state
-        if self.random_state is not None:
-            if not isinstance(self.random_state, int):
-                raise TypeError(
-                    f"{_ERROR_PREFIX}: random_state must be int or None, "
-                    f"got {type(self.random_state).__name__}"
-                )
+        # Validate random_state: no None, so every run can be reproduced
+        if not isinstance(self.random_state, int):
+            raise TypeError(
+                f"{_ERROR_PREFIX}: random_state must be an int (default 42) "
+                f"so the run can be reproduced, "
+                f"got {type(self.random_state).__name__}"
+            )
 
         # Validate ci_method
         if not isinstance(self.ci_method, str):
@@ -122,25 +129,29 @@ class AnalyzerConfig:
 
         if self.ci_method not in {"percentile", "bca", "parametric_null"}:
             raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method must be 'percentile', 'bca', or 'parametric_null', "
-                f"got '{self.ci_method}'"
+                f"{_ERROR_PREFIX}: ci_method must be 'percentile', 'bca', or "
+                f"'parametric_null', got '{self.ci_method}'"
             )
 
-        # Validate convergence_test type
-        if self.convergence_test is not None:
-            from ..convergence_test import ConvergenceTest
+        # Validate convergence_test_config type
+        if self.convergence_test_config is not None:
+            from .convergence_test_config import ConvergenceTestConfig
 
-            if not isinstance(self.convergence_test, ConvergenceTest):
+            if not isinstance(
+                self.convergence_test_config, ConvergenceTestConfig
+            ):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}: convergence_test must be ConvergenceTest or None, "
-                    f"got {type(self.convergence_test).__name__}"
+                    f"{_ERROR_PREFIX}: convergence_test_config must be "
+                    f"ConvergenceTestConfig or None, "
+                    f"got {type(self.convergence_test_config).__name__}"
                 )
             # Refused here, not in estimate(): a permutation analysis and
             # hypothesis_test() never reach that check, so they ran and
             # ignored the setting.
             raise ValueError(
-                f"{_ERROR_PREFIX}: convergence_test is not supported in this "
-                f"version yet. Set convergence_test: null."
+                f"{_ERROR_PREFIX}: convergence_test_config is not supported "
+                f"in this version yet. Set convergence_test: null in YAML, "
+                f"or leave convergence_test_config as None."
             )
 
         # Validate hypothesis_test_config type
@@ -149,7 +160,8 @@ class AnalyzerConfig:
 
             if not isinstance(self.hypothesis_test_config, HypothesisTestConfig):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}: hypothesis_test_config must be HypothesisTestConfig or None, "
+                    f"{_ERROR_PREFIX}: hypothesis_test_config must be "
+                    f"HypothesisTestConfig or None, "
                     f"got {type(self.hypothesis_test_config).__name__}"
                 )
 
@@ -198,27 +210,25 @@ class AnalyzerConfig:
         """
         Warn that ``ci_method='parametric_null'`` is a reproduction tool.
 
-        **I am not called from __post_init__.** Only the three configs whose
-        coefficient has a published closed-form null variance call me --
+        **Not called from __post_init__.** Only the three configs whose
+        coefficient has a published closed-form null variance call this:
         Fleiss, Cohen and Scott. The other five reject ``parametric_null``
-        outright, and they do it *after* calling ``super().__post_init__()``,
-        so a warning fired from the base class would tell someone how to
-        interpret an interval they are about to be told they cannot have.
+        outright, and they do it *after* calling ``super().__post_init__()``.
 
-        I fire at config construction rather than when the interval appears,
-        because this is the moment the choice was made and the moment the
-        caller still knows which parameter to change. The interval warns
-        again when it is built, in different words: by then the useful thing
-        to say is how far off the width is, not where the knob lives.
+        It fires at config construction rather than when the interval
+        appears, because this is the moment the choice was made and the
+        moment the caller still knows which parameter to change. The interval
+        warns again when it is built, in different words: by then the useful
+        thing to say is what the width is scaled as, not where the knob lives.
         """
         import warnings
 
         warnings.warn(
             f"{_WARNING_PREFIX}: ci_method='parametric_null' builds the "
-            f"interval from the variance under H0: kappa = 0, which is the "
-            f"right variance for a hypothesis test and the wrong one for an "
-            f"interval around a non-zero estimate. It is here to reproduce "
-            f"or compare against published analyses that used this formula. "
+            f"interval from the variance under H0: coefficient = 0, which is "
+            f"the right variance for a hypothesis test and the wrong one for an "
+            f"interval around a non-zero estimate. It is here so that such an "
+            f"interval can be reproduced or compared against. "
             f"For reporting uncertainty, set ci_method='percentile' or "
             f"'bca'.",
             UserWarning,
@@ -232,10 +242,10 @@ class AnalyzerConfig:
         """
         Build a config from a plain dictionary.
 
-        I normalize YAML key aliases and hydrate nested objects.
-        Hydration means converting a plain sub-dict into its typed
-        config object -- e.g. a ``hypothesis_test`` dict becomes a
-        ``HypothesisTestConfig``.
+        Normalizes YAML key aliases and hydrates nested objects.
+        Hydration here means converting a plain sub-dict into its typed
+        config object (e.g. a ``hypothesis_test`` dict becomes a
+        ``HypothesisTestConfig``).
 
         Parameters
         ----------
@@ -252,10 +262,11 @@ class AnalyzerConfig:
         Raises
         ------
         TypeError
-            If data_dict is not a dict.
+            If data_dict is not a dict, or it holds a key removed in 2.1.0
+            (weights_type, custom_weights_path).
         ValueError
-            If data_dict is None or configuration values fail
-            validation.
+            If data_dict is None, holds an unknown key, or configuration
+            values fail validation.
 
         Examples
         --------
@@ -291,6 +302,7 @@ class AnalyzerConfig:
 
         # Normalize alias → canonical key
         normalize_yaml_key(data_dict, "hypothesis_test_config")
+        normalize_yaml_key(data_dict, "convergence_test_config")
 
         # After the aliases, so 'hypothesis_test' is accepted; checked here,
         # not only in build_from_yaml, so a config nested in a pairwise or
@@ -301,8 +313,11 @@ class AnalyzerConfig:
         if "hypothesis_test_config" in data_dict:
             ht_data = data_dict["hypothesis_test_config"]
             if isinstance(ht_data, dict):
+                # n_permutations (renamed) goes to the constructor, which
+                # names the new key; it is not offered as a valid one
                 refuse_unknown_keys(
-                    ht_data, {f.name for f in fields(HypothesisTestConfig)},
+                    {k: v for k, v in ht_data.items() if k != "n_permutations"},
+                    {f.name for f in fields(HypothesisTestConfig)} - {"n_permutations"},
                     "HypothesisTestConfig",
                 )
                 data_dict["hypothesis_test_config"] = (
@@ -329,8 +344,10 @@ class AnalyzerConfig:
         """
         Load configuration from a YAML file.
 
-        I read the file and delegate to ``build_from_dict``, which
-        normalizes aliases, refuses unknown keys and hydrates the rest.
+        This method reads the file and then delegates to ``build_from_dict``,
+        which normalizes aliases, refuses unknown keys, and turns the nested
+        ``hypothesis_test`` and ``injection`` entries into their config
+        objects.
 
         Parameters
         ----------
@@ -346,13 +363,18 @@ class AnalyzerConfig:
         ------
         FileNotFoundError
             If the YAML file does not exist.
+        TypeError
+            If the file does not hold a mapping, or it holds a key removed in
+            2.1.0 (weights_type, custom_weights_path).
         ValueError
-            If the YAML contains unknown keys, or configuration values fail
-            validation.
+            If the file is empty, contains unknown keys, or configuration
+            values fail validation.
 
         Examples
         --------
-        >>> config = FleissKappaConfig.build_from_yaml("fleiss_config.yaml")
+        >>> config = FleissKappaConfig.build_from_yaml(
+        ...     "example_data/SR1_OSF2018/SR1_prelim_analyzer_config.yaml"
+        ... )
         """
         import yaml
 
@@ -378,8 +400,8 @@ class AnalyzerConfig:
             "ci_method": self.ci_method,
         }
 
-        if self.convergence_test is not None:
-            result["convergence_test"] = self.convergence_test.summary()
+        if self.convergence_test_config is not None:
+            result["convergence_test"] = self.convergence_test_config.summary()
 
         if self.hypothesis_test_config is not None:
             result["hypothesis_test"] = self.hypothesis_test_config.summary()

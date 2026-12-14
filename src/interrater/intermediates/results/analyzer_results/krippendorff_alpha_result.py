@@ -5,16 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-import numpy as np
-
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
 from .point_estimate_result import PointEstimateResult
 
 if TYPE_CHECKING:
-    from ...data_profiles.agreement_profile import AgreementProfile
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ...data_profiles.agreement_profile import AgreementProfile
     from ..ci_results.ci_result import CIResult
 
 _ERROR_PREFIX = "[KrippendorffAlphaResult] Error"
@@ -27,18 +25,23 @@ KAPPA_MAX_NOT_COMPUTED = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class KrippendorffAlphaResult(PointEstimateResult):
     """
-    I am Krippendorff's alpha, weighted or unweighted, with data context.
+    I am Krippendorff's alpha, weighted or unweighted, with additional
+    context.
 
-    I inherit point, confidence_interval, bootstrap_distribution, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers about the balance structure of the data.
+    I inherit point_estimate, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
+
+    balance_profile tells users and visualizers about the balance
+    structure of the data.
 
     Unlike the kappa family, alpha handles unbalanced data natively via
-    pair-pooling -- a subject rated by six raters contributes fifteen pairs
-    and one rated by two contributes a single pair. There is no
+    pair-pooling: a subject rated by six raters contributes fifteen
+    pairs and one rated by two contributes a single pair. There is no
     approximation involved: the unbalanced formula *is* the formula. So
     is_exact is always True, and the balance profile is informational
     context rather than a correctness flag.
@@ -57,112 +60,119 @@ class KrippendorffAlphaResult(PointEstimateResult):
     interpretations. A result must be self-describing.
 
     My parts are Do and De, the observed and expected disagreement, and
-    they are weighted exactly when I am. Unlike the kappa family, De is not
-    checked against my agreement profile: De pools every pairable rating,
-    while the profile's shares are averaged per subject, and the two differ
-    on unbalanced data. kappa_max is always NotComputed.
+    they are weighted exactly when I am. Unlike the kappa family, De is
+    not checked against my agreement profile: De pools every pairable
+    rating, while the profile's shares are averaged per subject, and the
+    two differ on unbalanced data. kappa_max is always NotComputed.
+
+    With ordered categories and quadratic weights on an evenly spaced
+    scale, I am Krippendorff's interval alpha: the quadratic cost is the
+    squared distance between categories divided by its largest value, and
+    alpha does not change when every distance is scaled by the same
+    constant. Squared rank distance is also what Hughes (2021) gives for
+    ordinal data. Krippendorff's frequency-based ordinal distance and his
+    ratio distance are not implemented.
+
+    My interval resamples subjects, each with all its ratings, and
+    recomputes me on every resample, as for every coefficient in this
+    package. Krippendorff's own bootstrap resamples pairs of ratings
+    instead, and so does not take the dependence between raters into
+    account; Zapf et al. (2016) found its coverage well below the nominal
+    level and used the subject bootstrap. My interval therefore will not
+    match one from Krippendorff's software, while my point estimate will.
+    My printed form says so: "subjects resampled, not pairs".
+
+    References
+    ----------
+    Hughes, J. (2021). krippendorffsalpha: An R package for measuring
+        agreement using Krippendorff's alpha coefficient. The R Journal,
+        13(1), 413--425.
+    Zapf, A., Castell, S., Morawietz, L., & Karch, A. (2016). Measuring
+        inter-rater reliability for nominal data -- which coefficients and
+        confidence intervals are appropriate? BMC Medical Research
+        Methodology, 16, 93.
 
     Attributes
     ----------
-    point : float
-        Krippendorff's alpha (inherited from PointEstimateResult).
-    confidence_interval : CIResult | None
-        The bootstrap interval (inherited).
-    bootstrap_distribution : np.ndarray | NotComputed | None
-        Bootstrap distribution (inherited); NotComputed when the draws were
-        not kept.
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Informational only --
-        alpha handles both balanced and unbalanced data exactly.
-    rater_profile : RaterProfile | NotComputed
-        The raters (inherited). NotComputed when built from counts.
-    parts : AgreementParts
-        Do and De, kind "disagreement" (inherited). Always computed for
-        alpha.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+    point_estimate : float
+        The coefficient value (from PointEstimateResult).
+    confidence_interval : CIResult
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Do
+        and De, kind "disagreement", weighted exactly when I am.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me:
+        informational only; alpha handles both balanced and unbalanced
+        data exactly.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile" or "bca".
+        The interval method (from PanelResult). For me: "percentile" or
+        "bca".
     weights_type : str
-        Weighting scheme: "identity" (unweighted), "linear", "quadratic",
-        or "custom". Determines what statistic this result represents.
-    weight_matrix : list[list[float]] | None, default None
-        The weight matrix that was used, as nested lists (row i, column j is
-        the credit for categories i and j). None when unweighted. Recorded so
-        a report shows the numbers, not only the name of the scheme.
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult).
+    weight_matrix : list[list[float]] | None
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
+    random_state : int | None
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult). For me: never None, since this coefficient has no
+        parametric interval.
+
+    Properties
+    ----------
+    is_exact : bool
+        Always True: alpha handles unbalanced data exactly.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "krippendorff_alpha"
-    NAME:        ClassVar[str] = "Krippendorff's α"
-    SYMBOL:      ClassVar[str] = "α"
+    COEFFICIENT_NAME: ClassVar[str] = "krippendorff_alpha"
+    PRINTED_NAME:     ClassVar[str] = "Krippendorff's α"
+    SYMBOL:           ClassVar[str] = "α"
+    CHANCE_MODEL:     ClassVar[str] = "krippendorff"
+    _ACCEPTS_WEIGHTS: ClassVar[bool] = True
+
+    # Inherited from parent class PanelResult
+    balance_profile: BalanceProfile
+    rater_profile: RaterProfile
+    ci_method: str
+    weights_type: str
+    weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PointEstimateResult
-    point: float
-    confidence_interval: CIResult | None
-    bootstrap_distribution: np.ndarray | NotComputed | None
-    balance_profile: BalanceProfile
-    rater_profile: RaterProfile | NotComputed
+    point_estimate: float
+    confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: NotComputed
     agreement_profile: AgreementProfile
-
-    # Populated at this level
-    ci_method: str
-    weights_type: str
-    weight_matrix: list[list[float]] | None = None
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate Krippendorff's alpha result attributes."""
 
-        # Validate ci_method
-        if not isinstance(self.ci_method, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ci_method must be str, "
-                f"got {type(self.ci_method).__name__}"
-            )
-        if self.ci_method not in {"percentile", "bca"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method must be 'percentile' or 'bca', "
-                f"got '{self.ci_method}'"
-            )
-
-        # Validate weights_type
-        if not isinstance(self.weights_type, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: weights_type must be str, "
-                f"got {type(self.weights_type).__name__}"
-            )
-        if self.weights_type not in {"identity", "linear", "quadratic", "custom"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: weights_type must be 'identity', 'linear', "
-                f"'quadratic', or 'custom', got '{self.weights_type}'"
-            )
-
-        # Validate weight_matrix: none when unweighted, square when given
-        if self.weight_matrix is not None:
-            if self.weights_type == "identity":
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: weight_matrix must be None when "
-                    f"weights_type is 'identity' (unweighted)"
-                )
-            matrix = np.asarray(self.weight_matrix, dtype=float)
-            if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: weight_matrix must be square, "
-                    f"got shape {matrix.shape}"
-                )
-
-        # Call parent validation (validates point, confidence_interval,
-        # bootstrap_distribution, balance_profile type)
+        # Call parent validation (profiles, interval method, weighting,
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -205,27 +215,28 @@ class KrippendorffAlphaResult(PointEstimateResult):
             "exact formula" if self.balance_profile.is_balanced
             else "exact formula (unbalanced data)"
         )
+        # Every interval of mine is a bootstrap over subjects, which is not
+        # how Krippendorff's own software resamples (see my docstring)
         return (
             f"{self._subjects_phrase()}; {self._raters_phrase()}; "
-            f"{self._weights_phrase(self.weights_type)}; {exact}"
+            f"{self._weights_phrase(self.weights_type)}; {exact}; "
+            f"subjects resampled, not pairs"
         )
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and alpha-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and alpha-specific
+        metadata.
 
         Returns
         -------
         dict
-            Keys from parent (including balance) plus 'is_exact', 'ci_method',
-            'weights_type', 'weight_matrix'.
+            Keys from parent (including balance, ci_method, weights_type,
+            weight_matrix) plus 'is_exact'.
         """
         result = super().summary()
         result.update({
             "is_exact": self.is_exact,
-            "ci_method": self.ci_method,
-            "weights_type": self.weights_type,
-            "weight_matrix": self.weight_matrix,
         })
         return result
 
@@ -235,7 +246,7 @@ class KrippendorffAlphaResult(PointEstimateResult):
         Whether this is the exact formula or an approximation.
 
         Always returns True for Krippendorff's alpha. Alpha handles
-        unbalanced data natively via pair-pooling -- the unbalanced
+        unbalanced data natively via pair-pooling; the unbalanced
         formula is the formula, not an approximation. The balance
         profile is available for informational context but does not
         affect the correctness of the result.

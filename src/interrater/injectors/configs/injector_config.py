@@ -9,33 +9,32 @@ from ...yaml_utils import refuse_unknown_keys
 _ERROR_PREFIX = "[InjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class InjectorConfig:
     """
     I am the base configuration for rater injection strategies.
 
     I hold parameters that every injector needs. Leaf configs inherit me
-    and add strategy-specific fields (prevalences, source rater index,
+    and add strategy-specific fields (prevalences, source raters,
     noise rate, etc.).
 
-    I am frozen -- once built, nothing changes. The injector reads me
+    I am frozen. Once built, nothing changes. The injector reads me
     but never writes me.
 
-    Every analysis includes package version in its audit trail for
-    reproducibility.
+    My summary includes the package version, for audit purposes.
 
     Attributes
     ----------
-    n_new_raters : int
+    n_new_raters : int, default 1
         How many synthetic raters to inject. Each draws independently.
-    random_state : int or None, default 42
-        Seed for reproducibility, as in every other config. None means
-        unseeded (non-reproducible). Every injector uses this, mixed with
+    random_state : int, default 42
+        Seed for reproducibility, as in every other config. None is refused,
+        so every run can be reproduced. Every injector uses this, mixed with
         its position in the pipeline, to initialise its RNG.
     """
 
     n_new_raters: int = 1
-    random_state: int | None = 42
+    random_state: int = 42
 
     # Constructor ------------------------------------------------------------ #
 
@@ -55,20 +54,20 @@ class InjectorConfig:
                 f"got {self.n_new_raters}"
             )
 
-        # random_state: int or None, no bools
-        if self.random_state is not None:
-            if isinstance(self.random_state, bool) or not isinstance(
-                self.random_state, int
-            ):
-                raise TypeError(
-                    f"{_ERROR_PREFIX}: random_state must be int or None, "
-                    f"got {type(self.random_state).__name__}"
-                )
-            if self.random_state < 0:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: random_state must be non-negative, "
-                    f"got {self.random_state}"
-                )
+        # random_state: int, no None (every run can be reproduced), no bools
+        if isinstance(self.random_state, bool) or not isinstance(
+            self.random_state, int
+        ):
+            raise TypeError(
+                f"{_ERROR_PREFIX}: random_state must be an int (default 42) "
+                f"so the run can be reproduced, "
+                f"got {type(self.random_state).__name__}"
+            )
+        if self.random_state < 0:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be non-negative, "
+                f"got {self.random_state}"
+            )
 
     # Public API ------------------------------------------------------------- #
 
@@ -78,9 +77,9 @@ class InjectorConfig:
         Build a config from a plain dictionary.
 
         I validate the dict, and delegate to ``cls(**data_dict)`` so
-        subclass constructors handle their own fields. Child classes
-        override me to hydrate nested sub-dicts, calling
-        ``super().build_from_dict(data_dict)`` after their hydration.
+        subclass constructors handle their own fields. Child classes with
+        tuple fields override this method to convert lists to tuples, then
+        call ``super().build_from_dict``.
 
         Parameters
         ----------
@@ -151,8 +150,8 @@ class InjectorConfig:
 
         Examples
         --------
-        >>> config = DistributionInjectorConfig.build_from_yaml(
-        ...     "distribution_config.yaml"
+        >>> config = ExtremalInjectorConfig.build_from_yaml(
+        ...     "example_data/SR1_OSF2018/SR1_prelim_extremal_injector_config.yaml"
         ... )
         """
         import yaml
@@ -166,8 +165,9 @@ class InjectorConfig:
         """
         Return configuration as a dictionary for documentation and audit.
 
-        Child classes override me, calling ``super().summary()`` to get
-        the base dict and extending it with their own fields.
+        Child classes may override this method, calling
+        ``super().summary()`` to get the base dict and extending it with
+        their own fields.
 
         Returns
         -------

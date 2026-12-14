@@ -21,30 +21,28 @@ class Categories(ABC):
     """
     I am the set of responses a rater was allowed to give.
 
-    I am the rating task's design, not a summary of the data. I list what was offered,
-    never what was chosen. If I name five grades and nobody earned a D, I still
-    have five categories, because the raters could have said D and did not --
-    and any coefficient whose chance term divides by the number of categories
-    would move if I quietly shrank. This may not be relevant to all agreement statistics,
-    but it is relevant to some.
+    I am the rating task's design. I list the categories that were offered,
+    instead of limiting to those that were chosen in the panel. For example,
+    if a study design offers five grades to choose from, and no rater chose "D", I still
+    own the five categories; this is because the raters could have said D and did not.
+    This is important for archiving and computationally relevant for coefficients whose chance term
+    divides by the number of categories.
 
-    I own K. Nothing else in the package may infer it: the largest code present
-    in a dataset is a lower bound on K and never K itself, and that gap is
-    exactly where a bootstrap draw goes wrong when a rare category happens to
-    miss a resample.
+    I own K, the number of categories. The package is designed so that nothing else infers K. The
+    reasoning is that K should be set by the semantics, a choice by the
+    designer of the study. It also keeps K fixed when a bootstrap draw
+    happens to miss a category.
 
-    I hold no ratings and do no counting. My position in a list is the integer
-    a ratings array stores, so my order is my encoding.
+    I hold no ratings and do no counting. A name's position in ``names`` is the integer
+    a ratings array stores; my order is in the encoding.
 
     Attributes
     ----------
     names:
-        The allowed responses, in encoding order. Position i is code i.
-        Always text: a number such as ``1`` or ``-1`` (what YAML gives for
-        unquoted ``1`` and ``-1``) is stored as ``'1'`` and ``'-1'``, because
-        ratings are matched as strings. A boolean is refused rather than
-        converted: YAML reads unquoted ``yes``/``no`` as True/False, and
-        ``'True'`` is not what anyone meant to declare.
+        The allowed responses, in encoding order: position i is code i.
+        Stored as text, because ratings are matched as strings, so YAML's
+        unquoted ``1`` and ``-1`` become ``'1'`` and ``'-1'``. Booleans are
+        refused: YAML reads unquoted yes/no as True/False.
     labels:
         Optional display names. Cosmetic; never used in arithmetic.
     """
@@ -107,7 +105,7 @@ class Categories(ABC):
 
     @property
     def n_categories(self) -> int:
-        """K. What the raters could have said, not what they did say."""
+        """K. The number of options presented to the raters."""
         return len(self.names)
 
     def index_of(self, category: str) -> int:
@@ -126,35 +124,29 @@ class Categories(ABC):
 
     def to_dict(self) -> dict:
         """
-        The mapping ``build_categories`` would rebuild me from.
+        The function ``build_categories`` uses this method to rebuild me
+        as a new object.
 
-        The inverse of construction, so a rating task's declaration can be
-        written back out -- which is what lets a cleaner offer corrected
-        semantics for the user's records rather than asking them to edit by
-        hand. Subclasses add whatever they own.
+        The inverse of construction. It could be used to rewrite a new rating task's
+        declaration. Subclasses add whatever they own.
         """
         spec: dict = {"kind": self._KIND, "names": list(self.names)}
         if self.labels:
             spec["labels"] = dict(self.labels)
         return spec
 
-    def _eq_extras(self, other: "Categories") -> bool:
-        """
-        Whatever a subclass owns beyond type and names.
-
-        Names alone are not identity. Two ordered scales over the same names
-        with different weighting produce different distances between every
-        pair, and comparing equal would make a round trip through to_dict look
-        correct while silently losing the weighting.
-        """
-        return True
-
     def __eq__(self, other: object) -> bool:
+        """
+        Equal when the other object is the same class with the same names.
+
+        Child classes may hold more and extend; they would use this method
+        in the base class as well.
+
+        Labels are cosmetic and not compared.
+        """
         if not isinstance(other, Categories):
             return NotImplemented
-        if type(self) is not type(other) or self.names != other.names:
-            return False
-        return self._eq_extras(other)
+        return type(self) is type(other) and self.names == other.names
 
     __hash__ = None  # type: ignore[assignment]
 
@@ -171,15 +163,12 @@ class UnorderedCategories(Categories):
     """
     I am categories with no ranking and no notion of distance.
 
-    Nominal. 'include', 'unsure' and 'exclude' are three different answers, and
-    nothing in me says 'unsure' sits between the other two -- even when a human
-    reading the words would assume it does. If you want that assumption in the
+    Nominal. For example, 'include', 'unsure' and 'exclude' are three different answers,
+    and nothing in me says 'unsure' sits between the other two (even when a human
+    reading the words would assume it does). If you want that assumption in the
     arithmetic, say so with OrderedCategories.
 
-    Every disagreement I describe is equally wrong, which is what unweighted
-    kappa already computes. A weighted coefficient handed me would reduce to
-    the unweighted one, so analysers that need distance should refuse me rather
-    than silently return the same number under a different name.
+    Every disagreement I describe is equally wrong.
     """
 
     _KIND = "unordered"
@@ -192,11 +181,10 @@ class DistanceCategories(Categories, ABC):
     """
     I am categories that know how wrong each disagreement is.
 
-    My children disagree about where that knowledge comes from -- derived from
-    rank, or supplied outright -- but both can answer the same question, so a
-    weighted coefficient can take either and need not care which.
+    My children disagree about where that knowledge comes from (derived from
+    rank, or supplied outright) but both can answer the same question.
 
-    I exist because that question has exactly one form: a K x K matrix of
+    I exist to enforce forms: a K x K matrix of
     agreement weights, 1.0 on the diagonal, falling towards 0.0 as two
     categories grow further apart.
     """
@@ -216,16 +204,16 @@ class OrderedCategories(DistanceCategories):
     """
     I am categories on a ranked scale, and I derive distance from position.
 
-    'mild' < 'moderate' < 'severe'. My order is not merely an encoding, it is a
-    claim: adjacent categories are more alike than distant ones, so a rater
-    who says 'mild' where another said 'moderate' has disagreed less than one
-    who said 'severe'.
+    Adjacent categories are more alike than distant ones.
 
     I compute weights from rank distance, either linearly or quadratically.
-    Quadratic is the common default in the medical literature and forgives
-    near-misses more readily; linear penalises distance evenly. Neither is more
-    correct, so I make you say which -- the choice changes the coefficient and
-    ought to appear in a methods section.
+    Linear penalises distance evenly; quadratic forgives near-misses. The choice
+    changes the coefficient and ought to appear in a methods section, and as an
+    object I help the configs and result objects in the interrater code keep track of
+    me.
+
+    Although I default to quadratic, this package does not take the position
+    of any being more correct.
 
     Attributes
     ----------
@@ -270,13 +258,24 @@ class OrderedCategories(DistanceCategories):
         spec["weighting"] = self.weighting
         return spec
 
-    def _eq_extras(self, other: "OrderedCategories") -> bool:
+    def __eq__(self, other: object) -> bool:
+        """
+        Also compares weighting.
+
+        Names alone are not identity. Two ordered scales over the same names
+        with different weighting produce different distances between every
+        pair, and comparing equal would make a round trip through to_dict look
+        correct while silently losing the weighting.
+        """
+        same = super().__eq__(other)
+        if same is not True:
+            return same
         return self.weighting == other.weighting
 
     def weight_matrix(self) -> np.ndarray:
-        k        = self.n_categories
-        rank     = np.arange(k)
-        distance = np.abs(rank[:, None] - rank[None, :]).astype(np.float64)
+        n_categories = self.n_categories
+        rank         = np.arange(n_categories)
+        distance     = np.abs(rank[:, None] - rank[None, :]).astype(np.float64)
         if self.weighting == "quadratic":
             distance = distance ** 2
         return 1.0 - distance / distance.max()
@@ -284,11 +283,10 @@ class OrderedCategories(DistanceCategories):
 
 class WeightedCategories(DistanceCategories):
     """
-    I am categories with distances supplied outright, not inferred.
+    I am categories with distances supplied outright, instead of inferred.
 
-    I do not require a ranking. 'cat' and 'dog' may be closer to each other
-    than either is to 'car' without any of the three being greater or less than
-    another, and no ordered scale can express that.
+    For example, 'cat' and 'dog' may be closer to each other
+    than either is to 'car'.
 
     Use me when the similarity you mean cannot be recovered from an order:
     grouped diagnoses, a coding frame where two labels are near-synonyms, or a
@@ -322,14 +320,15 @@ class WeightedCategories(DistanceCategories):
             super()._validate()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{self._ERROR_PREFIX}: {exc}") from exc
-        
-        name = type(self).__name__
-        k    = self.n_categories
 
-        if self.weights.shape != (k, k):
+        name = type(self).__name__
+        n_categories = self.n_categories
+
+        if self.weights.shape != (n_categories, n_categories):
             raise ValueError(
-                f"{name}.weights must be ({k}, {k}) to match its {k} "
-                f"categories, got {self.weights.shape}."
+                f"{name}.weights must be ({n_categories}, {n_categories}) "
+                f"to match its {n_categories} categories, got "
+                f"{self.weights.shape}."
             )
         if not np.allclose(self.weights, self.weights.T):
             raise ValueError(
@@ -363,7 +362,11 @@ class WeightedCategories(DistanceCategories):
         spec["weights"] = [[float(x) for x in row] for row in self.weights]
         return spec
 
-    def _eq_extras(self, other: "WeightedCategories") -> bool:
+    def __eq__(self, other: object) -> bool:
+        """Also compares the matrix."""
+        same = super().__eq__(other)
+        if same is not True:
+            return same
         return bool(np.array_equal(self.weights, other.weights))
 
     def weight_matrix(self) -> np.ndarray:
@@ -381,7 +384,7 @@ def _as_name(value: object, owner: str) -> str:
     unquoted ``yes``, ``no``, ``on`` and ``off`` into True and False, and the
     original word cannot be recovered from that. Anything else is refused too.
 
-    I raise ValueError, not TypeError, because ``build_categories`` reads a
+    Raises ValueError, not TypeError, because ``build_categories`` reads a
     TypeError from a constructor as a misspelt key.
     """
     if isinstance(value, (bool, np.bool_)):
@@ -470,9 +473,9 @@ def _load_weights_file(
     The file holds exactly ``names`` and ``matrix``. The names are there so
     that the matrix cannot be read against the wrong categories: a bare matrix
     depends on row order, and reordering the categories in the semantics would
-    otherwise move every weight onto the wrong pair without a word.
+    otherwise move every weight onto the wrong pair.
 
-    I return the matrix as parsed. ``WeightedCategories`` then validates it
+    Returns the matrix as parsed. ``WeightedCategories`` then validates it
     exactly as it would an inline one.
     """
     import yaml
@@ -486,8 +489,7 @@ def _load_weights_file(
     if "weights" in spec:
         raise ValueError(
             f"{_BUILD_ERROR_PREFIX}: categories gives both 'weights' and "
-            f"'weights_file'. Give the matrix in one place only, so there is "
-            f"one answer to what it is."
+            f"'weights_file'. Give the matrix in one place only."
         )
 
     path = Path(file)

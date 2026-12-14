@@ -1,0 +1,11 @@
+# Every pair of reviewers by Cohen's kappa, as in the README's pairwise example
+coefficient_to_compute: 'cohen_kappa'
+config_of_coefficient:
+  n_resamples: 4000
+  alpha: 0.05
+  random_state: 42
+  ci_method: bca
+  convergence_test: null
+  rater_jackknife: false
+bootstrap_mean_config:
+  method: 'correlated'

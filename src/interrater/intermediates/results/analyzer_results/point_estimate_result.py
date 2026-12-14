@@ -9,60 +9,70 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 
 from ...data_profiles.agreement_profile import AgreementProfile
-from ...data_profiles.rater_profile import RaterProfile
 from ...not_computed import NotComputed
-from .._bootstrap_draws import check_draws_match_interval, draw_moments
 from ..agreement_parts import AgreementParts
-from ..analysis_result import AnalysisResult
+from ..panel_result import PanelResult
+from ..ci_results.bootstrap_ci_result import BootstrapCIResult
 from ..ci_results.ci_result import CIResult
 
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
+    from ...data_profiles.rater_profile import RaterProfile
 
 _ERROR_PREFIX = "[PointEstimateResult] Error"
 _TOL = 1e-9
+# Printed by Gwet's AC1 and Brennan-Prediger on unbalanced data: both use
+# Gwet's (2016) formula for missing ratings, which is not an approximation
+GWET_2016_UNBALANCED_LABEL = "unbalanced data: Gwet (2016) formula for missing ratings"
 
-@dataclass(frozen=True)
-class PointEstimateResult(AnalysisResult):
+# How a coefficient builds its chance agreement, one word each, so that
+# coefficients that differ can be told apart by the reason they differ:
+#   pooled        category shares pooled over all raters (Fleiss, Scott)
+#   per_rater     each rater's own shares (Cohen, Conger, Light)
+#   uniform       1/K for every category (Brennan-Prediger)
+#   gwet          Gwet's own term on the pooled shares (AC1)
+#   krippendorff  pooled pairable ratings, drawn without replacement (alpha)
+CHANCE_MODELS = ("pooled", "per_rater", "uniform", "gwet", "krippendorff")
+
+
+@dataclass(frozen=True, kw_only=True)
+class PointEstimateResult(PanelResult):
     """
-    I hold a point estimate, optionally a confidence interval, and optionally
-    a bootstrap distribution.
+    I hold a point estimate and its confidence interval.
 
-    I am the result for any coefficient that produces a single number: Fleiss'
-    kappa, Cohen's kappa, Conger's kappa, Gwet's AC1, Brennan-Prediger,
-    Krippendorff's alpha, etc...    
-    
-    I am immutable (frozen dataclass) because a result is a snapshot of what the data 
-    said at one moment and should never change.
+    I am the result for any coefficient that produces a single number:
+    Fleiss', Cohen's, Conger's and Light's kappa, Scott's pi, Gwet's AC1,
+    Brennan-Prediger and Krippendorff's alpha.
 
-    I do not compute my own confidence interval. That is the analyzer's job.
-    If confidence_interval is None, no interval was computed (perhaps the user
-    asked only for a point estimate, or the data was too sparse to resample).
-    When one was computed it arrives as a BootstrapCIResult, which carries not
-    only the bounds but which method was asked for, which one ran, and how many
-    resamples failed.
+    I am immutable (frozen dataclass) because a result is a snapshot of what
+    the data said at one moment and should never change.
+
+    I do not compute my own confidence interval. That is the analyzer's job,
+    and it always computes one, so I require it. The confidence interval
+    must be a CIResult object (a BootstrapCIResult or a ParametricCIResult),
+    which carries what is needed to understand the interval; when every
+    resample failed it must be an EmptyBootstrapCIResult: a BootstrapCIResult
+    with no bounds.
 
     I do not require my point estimate to fall inside my interval. A strongly
-    bias-corrected BCa interval can sit entirely to one side of it -- that is
-    correct behaviour, not a contradiction, and refusing to exist would be the
-    wrong response to it. I warn instead, loudly and three ways, because it is
-    also the signature of a degenerate bootstrap and a reader should not have
-    to notice it for themselves.
+    bias-corrected BCa interval can sit entirely to one side of it, which is
+    correct behaviour, and refusing to exist would be the wrong rule.
+    Instead, I state this in three ways (point_outside_interval,
+    summary()["point_outside_interval"], and POINT OUTSIDE INTERVAL in my
+    printed form), because it is also the signature of a degenerate
+    bootstrap.
 
-    If bootstrap_distribution is provided, it contains all coefficient values
-    computed during resampling. This is useful for visualization, diagnostics,
-    and convergence checking. It and the interval are two views of one
-    bootstrap, so I refuse them if they disagree: draws come exactly with a
-    BootstrapCIResult, one per resample it counted, with as many non-finite
-    draws as it counted failed.
+    A bootstrap interval holds its draws, every coefficient value computed
+    during resampling, useful for visualization, diagnostics and convergence
+    checking. It checks them itself: its counts, and its bounds recomputed
+    from them.
 
-    I carry a balance_profile so every result is self-describing: the number
-    of subjects and whether the data was balanced are available without
-    needing to go back to the input data. Who the raters were and how much
-    each rated is my rater_profile.
+    My parent, PanelResult, holds and checks what I share with a
+    permutation result: the balance and rater profiles (so every result is
+    self-describing without going back to the input data), the interval
+    method, the weighting and the seed.
 
-    I also carry what the coefficient is made of, so a reader can tell two
-    equal coefficients apart: the observed and chance terms (``parts``), the
+    I also carry the observed and chance terms (``parts``), the
     largest value the coefficient could reach with these marginals
     (``kappa_max``), and the agreement profile of the data (prevalence,
     rater marginals, specific agreement). These three are required. Where one
@@ -74,26 +84,12 @@ class PointEstimateResult(AnalysisResult):
 
     Attributes
     ----------
-    point : float
+    point_estimate : float
         The coefficient value.
-    confidence_interval : CIResult | None
-        The interval and an account of how it was produced: bounds, alpha,
-        the method asked for against the one that ran, and the number of
-        resamples that failed. None if no interval was computed.
-    bootstrap_distribution : np.ndarray | NotComputed | None
-        Array of shape (n_resamples,) containing coefficient values from each
-        bootstrap resample, NaN where a resample's coefficient was undefined.
-        Present exactly when confidence_interval is a BootstrapCIResult; None
-        otherwise (no interval, or a parametric one). NotComputed when the
-        bootstrap ran but its draws were not kept (a permutation analysis
-        with keep_draws false), saying so.
-    balance_profile : BalanceProfile
-        Structural metadata about the subjects: n_subjects and how many
-        ratings each got.
-    rater_profile : RaterProfile | NotComputed
-        The raters: names, how much each rated, and how much each pair
-        overlapped. NotComputed when the result was built from counts,
-        which carry no rater identity.
+    confidence_interval : CIResult
+        The interval and an account of how it was produced: its bounds and
+        alpha, and, for a bootstrap interval, the method asked for against
+        the one that ran and the number of resamples that failed.
     parts : AgreementParts | NotComputed
         The observed and chance terms (Po and Pe, or Do and De) the point
         estimate is built from. NotComputed when the coefficient is not one
@@ -105,20 +101,37 @@ class PointEstimateResult(AnalysisResult):
     agreement_profile : AgreementProfile
         Category prevalence, per-rater marginals, specific agreement, and the
         prevalence and bias indices where they apply.
+    (balance_profile, rater_profile, ci_method, weights_type,
+    weight_matrix and random_state are inherited from PanelResult.
+    random_state is None exactly when my interval is parametric.)
     """
 
     # What a coefficient is called: its config name, printed name and
     # symbol. Empty here; each coefficient's result declares its own, and
     # every name shown anywhere comes from those (see COEFFICIENT_RESULTS).
-    COEFFICIENT: ClassVar[str] = ""
-    NAME:        ClassVar[str] = ""
-    SYMBOL:      ClassVar[str] = ""
+    COEFFICIENT_NAME: ClassVar[str] = ""
+    PRINTED_NAME:     ClassVar[str] = ""
+    SYMBOL:           ClassVar[str] = ""
 
-    point: float
-    confidence_interval: CIResult | None
-    bootstrap_distribution: np.ndarray | NotComputed | None
+    # How the coefficient builds its chance agreement: one of CHANCE_MODELS.
+    # Empty here; each coefficient's result declares its own.
+    CHANCE_MODEL:     ClassVar[str] = ""
+
+    # Whether the coefficient has a weighted form. Each coefficient's result
+    # with one sets True; PanelResult refuses weights otherwise.
+    _ACCEPTS_WEIGHTS: ClassVar[bool] = False
+
+    # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
-    rater_profile: RaterProfile | NotComputed
+    rater_profile: RaterProfile
+    ci_method: str
+    weights_type: str
+    weight_matrix: list[list[float]] | None
+    random_state: int | None
+
+    # Populated at this level
+    point_estimate: float
+    confidence_interval: CIResult
     parts: AgreementParts | NotComputed
     kappa_max: float | NotComputed
     agreement_profile: AgreementProfile
@@ -128,88 +141,73 @@ class PointEstimateResult(AnalysisResult):
     def __post_init__(self) -> None:
         """Validate my attributes after construction, before I freeze."""
 
-        # point must be a float
-        if not isinstance(self.point, (int, float)):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: point must be float, got {type(self.point).__name__}"
-            )
-
-        # If confidence_interval is provided, it must be a BootstrapCIResult.
-        # Its own bounds, counts and methods were validated when it was built,
-        # so there is nothing here to re-check -- only the relationship between
-        # it and my point estimate, which it cannot see.
-        if self.confidence_interval is not None:
-            if not isinstance(self.confidence_interval, CIResult):
-                raise TypeError(
-                    f"{_ERROR_PREFIX}: confidence_interval must be a CIResult "
-                    f"or None, got {type(self.confidence_interval).__name__}"
-                )
-
-            # The point estimate falling outside the interval is permitted --
-            # strong bias correction does that legitimately -- but it is also
-            # what a degenerate bootstrap looks like, so it is never silent.
-            # I say so myself rather than warning: point_outside_interval,
-            # summary()["point_outside_interval"], and POINT OUTSIDE INTERVAL
-            # in my printed form (and in a permutation table's row). A
-            # warning per result would flood a run with many pairs.
-
-        # If bootstrap_distribution is provided, validate it
-        if self.bootstrap_distribution is not None and not isinstance(
-            self.bootstrap_distribution, NotComputed
-        ):
-            if not isinstance(self.bootstrap_distribution, np.ndarray):
-                raise TypeError(
-                    f"{_ERROR_PREFIX}: bootstrap_distribution must be np.ndarray, NotComputed or None, "
-                    f"got {type(self.bootstrap_distribution).__name__}"
-                )
-
-            if self.bootstrap_distribution.ndim != 1:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: bootstrap_distribution must be 1-dimensional, "
-                    f"got shape {self.bootstrap_distribution.shape}"
-                )
-
-            if len(self.bootstrap_distribution) == 0:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: bootstrap_distribution must have at least 1 value"
-                )
-
-        # My draws and my interval must describe the same bootstrap
+        # The profiles, interval method and weighting, checked by my parent
         try:
-            check_draws_match_interval(
-                self.bootstrap_distribution,
-                self.confidence_interval,
-                draws_name="bootstrap_distribution",
-                interval_name="confidence_interval",
-            )
-        except ValueError as exc:
-            raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
+            super().__post_init__()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        # Every result carries the balance profile of its data
-        if self.balance_profile is None:
-            raise ValueError(f"{_ERROR_PREFIX}: balance_profile must not be None")
-
-        from ...data_profiles.balance_profile import BalanceProfile
-
-        if not isinstance(self.balance_profile, BalanceProfile):
+        # point_estimate must be a number
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.point_estimate, bool) or not isinstance(self.point_estimate, (int, float, np.integer, np.floating)):
             raise TypeError(
-                f"{_ERROR_PREFIX}: balance_profile must be BalanceProfile, "
-                f"got {type(self.balance_profile).__name__}"
+                f"{_ERROR_PREFIX}: point_estimate must be float, got {type(self.point_estimate).__name__}"
             )
 
-        if not isinstance(self.rater_profile, (RaterProfile, NotComputed)):
+        # confidence_interval must be a CIResult.
+        # Its own bounds, counts and methods were validated when it was built,
+        # so there is nothing here to re-check, only the relationship between
+        # it and my point estimate, which it cannot see.
+        if not isinstance(self.confidence_interval, CIResult):
             raise TypeError(
-                f"{_ERROR_PREFIX}: rater_profile must be RaterProfile or "
-                f"NotComputed, got {type(self.rater_profile).__name__}"
+                f"{_ERROR_PREFIX}: confidence_interval must be a CIResult, "
+                f"got {type(self.confidence_interval).__name__}"
             )
-        # Both profiles describe the same data
-        if isinstance(self.rater_profile, RaterProfile):
-            if self.rater_profile.n_subjects != self.balance_profile.n_subjects:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: rater_profile has "
-                    f"{self.rater_profile.n_subjects} subjects but "
-                    f"balance_profile has {self.balance_profile.n_subjects}"
-                )
+
+        # My interval was asked for with my ci_method. What actually ran may
+        # still differ (a BCa fallback to percentile); the interval records
+        # that in method_used.
+        if self.confidence_interval.method_intended != self.ci_method:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: ci_method is '{self.ci_method}' but "
+                f"confidence_interval was asked for with "
+                f"'{self.confidence_interval.method_intended}'"
+            )
+
+        # The point estimate falling outside the interval is permitted
+        # (strong bias correction does that legitimately), but it is also
+        # what a degenerate bootstrap looks like, so it is never silent.
+        # I say so myself rather than warning: point_outside_interval,
+        # summary()["point_outside_interval"], and POINT OUTSIDE INTERVAL
+        # in my printed form (and in a permutation table's row). A
+        # warning per result would flood a run with many pairs.
+
+        # A BCa interval measured its bias correction against my point_estimate
+        from ..ci_results.bca_bootstrap_ci_result import BCABootstrapCIResult
+        if isinstance(self.confidence_interval, BCABootstrapCIResult) and not (
+            self.confidence_interval.point_estimate == self.point_estimate
+            or (math.isnan(self.confidence_interval.point_estimate) and math.isnan(self.point_estimate))
+        ):
+            raise ValueError(
+                f"{_ERROR_PREFIX}: the BCa interval was computed at point "
+                f"estimate {self.confidence_interval.point_estimate}, but my "
+                f"point estimate is {self.point_estimate}"
+            )
+
+        # A bootstrap interval was drawn with a seed; a parametric one used
+        # no random numbers, which results in no seed to record
+        from ..ci_results.parametric_ci_result import ParametricCIResult
+        is_parametric = isinstance(self.confidence_interval, ParametricCIResult)
+        if is_parametric and self.random_state is not None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be None for a parametric "
+                f"interval, which uses no random numbers; got {self.random_state}"
+            )
+        if not is_parametric and self.random_state is None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be the seed the bootstrap "
+                f"was drawn with, got None"
+            )
 
         self._check_parts()
         self._check_kappa_max()
@@ -220,13 +218,32 @@ class PointEstimateResult(AnalysisResult):
                 f"got {type(self.agreement_profile).__name__}"
             )
 
+        self._check_rater_names()
         self._check_subjects()
+
+    def _accepts_weights(self) -> bool:
+        """Whether my coefficient has a weighted form: my _ACCEPTS_WEIGHTS."""
+        return self._ACCEPTS_WEIGHTS
+
+    def _check_rater_names(self) -> None:
+        """My agreement profile's raters are my rater profile's, in order."""
+        # rater_profile is where a result's rater names live. The agreement
+        # profile keeps its own copy because it prints and plots on its own,
+        # so here that copy is checked against the original.
+        profile_names = tuple(self.agreement_profile.rater_marginals)
+        rater_names = tuple(self.rater_profile.rater_names)
+        if profile_names != rater_names:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: the agreement profile's raters are "
+                f"{list(profile_names)}, but rater_profile's are "
+                f"{list(rater_names)}; they must be the same, in the same order"
+            )
 
     def _check_subjects(self) -> None:
         """Every subject in my data is one the coefficient used."""
-        # Ratings and build_from_nij_matrix refuse subjects rated fewer than
-        # twice, so none can be left out. If one is, something built me from
-        # data that skipped that rule.
+        # Ratings refuses subjects rated fewer than twice, so none can be
+        # left out. If one is, something built me from data that skipped
+        # that rule.
         total = self.balance_profile.n_subjects
         used  = self.agreement_profile.n_subjects
         if used != total:
@@ -245,19 +262,20 @@ class PointEstimateResult(AnalysisResult):
                 f"{_ERROR_PREFIX}: parts must be AgreementParts or NotComputed, "
                 f"got {type(self.parts).__name__}"
             )
-        if not self.parts.reproduces(float(self.point)):
+        if not self.parts.reproduces(float(self.point_estimate)):
             raise ValueError(
                 f"{_ERROR_PREFIX}: parts ({self.parts}) make "
-                f"{self.parts.coefficient():.6f}, but the point estimate is "
-                f"{self.point:.6f}"
+                f"{self.parts.compute_coefficient():.6f}, but the point "
+                f"estimate is {self.point_estimate:.6f}"
             )
 
     def _check_kappa_max(self) -> None:
         """kappa_max is in [0, 1], and my point estimate is at most kappa_max."""
         if isinstance(self.kappa_max, NotComputed):
             return
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
         if isinstance(self.kappa_max, bool) or not isinstance(
-            self.kappa_max, (int, float)
+            self.kappa_max, (int, float, np.integer, np.floating)
         ):
             raise TypeError(
                 f"{_ERROR_PREFIX}: kappa_max must be a number or NotComputed, "
@@ -272,9 +290,9 @@ class PointEstimateResult(AnalysisResult):
                 f"{_ERROR_PREFIX}: kappa_max must be in [0, 1], "
                 f"got {self.kappa_max}"
             )
-        if not math.isnan(self.point) and self.point > self.kappa_max + _TOL:
+        if not math.isnan(self.point_estimate) and self.point_estimate > self.kappa_max + _TOL:
             raise ValueError(
-                f"{_ERROR_PREFIX}: the point estimate {self.point:.6f} exceeds "
+                f"{_ERROR_PREFIX}: the point estimate {self.point_estimate:.6f} exceeds "
                 f"kappa_max {self.kappa_max:.6f}, the most these marginals "
                 f"allow"
             )
@@ -286,25 +304,25 @@ class PointEstimateResult(AnalysisResult):
         """
         Whether my point estimate falls outside my own interval.
 
-        False when there is no interval, and when the interval exists but has
-        no bounds because nothing ran. Legitimate under strong bias
-        correction; also the signature of a degenerate bootstrap.
+        False when the interval has no bounds because nothing ran.
+        Legitimate under strong bias correction; also the signature of a
+        degenerate bootstrap.
         """
         ci = self.confidence_interval
-        if ci is None or not ci.is_defined:
+        if not ci.is_defined:
             return False
-        return not (ci.lower <= self.point <= ci.upper)
+        return not (ci.lower <= self.point_estimate <= ci.upper)
 
     def __str__(self) -> str:
         """
         Return my printed form: up to three lines.
 
-            Fleiss' κ = 0.493 [0.382, 0.609] (95% CI, bca, n=1000)
+            Fleiss' κ = 0.493 [0.382, 0.609] (95% CI, method: bca, n=1000)
               Po = 0.853, Pe = 0.709; κ_max not computed (pooled shares)
-              199 subjects; 4 raters; unweighted; exact formula
+              199 subjects; 4 raters; unweighted; exact formula; seed 42
 
         The first line is the coefficient's name, my point estimate and my
-        interval. The interval describes itself -- I do not inspect it, so
+        interval. The interval describes itself; I do not inspect it, so
         whatever qualifies it travels with it unchanged, whether that is a
         fallback, a count of failed resamples, or a caveat about the
         variance it was built from. I add only what it cannot know, which is
@@ -313,13 +331,19 @@ class PointEstimateResult(AnalysisResult):
 
         The second line is what the coefficient is made of, and the third
         the data it was computed on. Each coefficient supplies its own; a
-        line it has nothing for is left out. The agreement profile's tables
-        print separately: ``print(result.agreement_profile)``.
+        line it has nothing for is left out. A bootstrap interval adds the
+        seed to the third line, which reproduces its draws; a parametric one
+        used no random numbers, so it has none. The agreement profile's
+        tables print separately: ``print(result.agreement_profile)``.
         """
         name = self._name()
         first = f"{name} {self._headline()}" if name else self._headline()
         lines = [first]
-        for line in (self._made_of_line(), self._data_line()):
+        data = self._data_line()
+        if isinstance(self.confidence_interval, BootstrapCIResult):
+            seed = self._seed_phrase()
+            data = f"{data}; {seed}" if data else seed
+        for line in (self._made_of_line(), data):
             if line:
                 lines.append(f"  {line}")
         return "\n".join(lines)
@@ -327,19 +351,24 @@ class PointEstimateResult(AnalysisResult):
     # Printed-form pieces, supplied by each coefficient ---------------------- #
 
     def _headline(self) -> str:
-        """= point [interval] (interval's own description), and where the point sits."""
-        parts = [f"= {self.point:.3f}"]
+        """
+        = point_estimate [interval] (the interval's own description), and
+        where the point estimate sits.
+        """
+        parts = [f"= {self.point_estimate:.3f}"]
 
-        if self.confidence_interval is not None:
-            parts.append(str(self.confidence_interval))
-            if self.point_outside_interval:
-                parts.append("POINT OUTSIDE INTERVAL")
+        parts.append(str(self.confidence_interval))
+        if self.point_outside_interval:
+            parts.append("POINT OUTSIDE INTERVAL")
 
         return " ".join(parts)
 
     def _name(self) -> str:
-        """The coefficient's printed name: NAME, declared by each coefficient."""
-        return self.NAME
+        """
+        The coefficient's printed name: PRINTED_NAME, declared by each
+        coefficient.
+        """
+        return self.PRINTED_NAME
 
     def _kappa_max_note(self) -> str:
         """A few words on kappa_max, to fit on one line."""
@@ -360,20 +389,16 @@ class PointEstimateResult(AnalysisResult):
         return None
 
     # Shared phrases for the data line -------------------------------------- #
-
-    def _subjects_phrase(self) -> str:
-        """'1,617 subjects'. All of them are used: _check_subjects sees to it."""
-        return f"{self.balance_profile.n_subjects:,} subjects"
-
-    def _raters_phrase(self) -> str:
-        """'4 raters', or 'at least 3 raters' when only counts were given."""
-        if isinstance(self.rater_profile, RaterProfile):
-            return f"{self.rater_profile.n_raters} raters"
-        return f"at least {self.balance_profile.n_raters_lower_bound} raters"
+    #
+    # _subjects_phrase and _raters_phrase come from PanelResult. All my
+    # subjects are used: _check_subjects sees to it.
 
     @staticmethod
     def _weights_phrase(weights_type: str) -> str:
-        """'unweighted', or 'linear weights', 'quadratic weights', 'custom weights'."""
+        """
+        'unweighted', or 'linear weights', 'quadratic weights', 'custom
+        weights'.
+        """
         return "unweighted" if weights_type == "identity" else f"{weights_type} weights"
 
     def summary(self) -> dict:
@@ -384,32 +409,35 @@ class PointEstimateResult(AnalysisResult):
         Returns
         -------
         dict
-            Keys: 'point' (float); if confidence_interval is not None, 'ci'
-            (the interval's own summary dict) plus 'ci_lower', 'ci_upper' and
-            'point_outside_interval' hoisted to the top level, since those are
-            what a reader scans for; if bootstrap_distribution is not None,
+            Keys: 'point_estimate' (float); 'ci' (the interval's own summary dict)
+            plus 'ci_lower', 'ci_upper' and 'point_outside_interval' hoisted
+            to the top level, since those are
+            what a reader scans for; for a bootstrap interval,
             'bootstrap_draws_mean' and 'bootstrap_se' (the mean and standard
-            error of the usable draws, None when too few are usable -- the
+            error of the usable draws, None when too few are usable; the
             draw counts are in 'ci'; ``{"not_computed": reason}`` when the
-            draws were not kept); 'balance'; and 'raters', 'parts', 'kappa_max' and
-            'agreement_profile', each a plain value or
-            ``{"not_computed": reason}``.
+            draws were not kept); 'ci_method', 'weights_type',
+            'weight_matrix', 'random_state', 'balance' and 'raters' (from
+            PanelResult); 'chance_model' (my CHANCE_MODEL); and
+            'parts', 'kappa_max' and 'agreement_profile', each a plain value
+            or ``{"not_computed": reason}``.
         """
-        result = {"point": self.point}
-        if self.confidence_interval is not None:
-            result["ci"] = self.confidence_interval.summary()
-            result["ci_lower"] = self.confidence_interval.lower
-            result["ci_upper"] = self.confidence_interval.upper
-            result["point_outside_interval"] = self.point_outside_interval
-        if isinstance(self.bootstrap_distribution, NotComputed):
-            result["bootstrap_draws_mean"] = self.bootstrap_distribution.summary()
-            result["bootstrap_se"] = self.bootstrap_distribution.summary()
-        elif self.bootstrap_distribution is not None:
-            mean, se = draw_moments(self.bootstrap_distribution)
-            result["bootstrap_draws_mean"] = mean
-            result["bootstrap_se"] = se
-        result["balance"] = self.balance_profile.summary()
-        result["raters"] = self.rater_profile.summary()
+        result = {"point_estimate": float(self.point_estimate)}
+        result["ci"] = self.confidence_interval.summary()
+        result["ci_lower"] = self.confidence_interval.lower
+        result["ci_upper"] = self.confidence_interval.upper
+        result["point_outside_interval"] = self.point_outside_interval
+        ci = self.confidence_interval
+        if isinstance(ci, BootstrapCIResult):
+            if isinstance(ci.draws, NotComputed):
+                result["bootstrap_draws_mean"] = ci.draws.summary()
+                result["bootstrap_se"] = ci.draws.summary()
+            else:
+                mean, se = ci.compute_draw_moments()
+                result["bootstrap_draws_mean"] = mean
+                result["bootstrap_se"] = se
+        result.update(self._panel_summary())
+        result["chance_model"] = self.CHANCE_MODEL
         result["parts"] = self.parts.summary()
         result["kappa_max"] = (
             self.kappa_max.summary() if isinstance(self.kappa_max, NotComputed)

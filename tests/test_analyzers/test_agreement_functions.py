@@ -1,9 +1,10 @@
 """
-Tests for the agreement_functions sub-package.
+Tests for the agreement_functions sub-package, and for
+permutation_analysis/rater_combinations.
 
-I cover the four modules -- group_agreement, individual_marginals,
-krippendorff, and rater_combinations -- with hand-computed expected
-values verified against the published formulas.
+I cover group_agreement, individual_marginals, krippendorff and
+rater_combinations with hand-computed expected values verified against the
+published formulas.
 
 Every expected value is a fraction rather than a rounded decimal, so a
 failing assertion points to a logic error rather than a tolerance
@@ -13,6 +14,7 @@ with no resampling.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import numpy as np
@@ -60,21 +62,36 @@ from interrater.analyzers.agreement_functions.krippendorff import (
 )
 
 # -- rater_combinations ----------------------------------------------------- #
-from interrater.analyzers.agreement_functions.rater_combinations import (
-    estimate_unit,
-    leave_one_rater_out,
+from interrater.analyzers.permutation_analysis.rater_combinations import (
+    estimate_subset,
     mean_over_same_subsets,
     mean_over_subsets,
-    over_pairs,
-    over_subsets,
+    estimate_pairs,
+    estimate_subsets,
     rater_subsets,
-    subjects_per_leave_one_out,
     subjects_per_subset,
-    unit_problem,
+    subset_problem,
 )
 
 
 TOL = 1e-12
+
+
+def _input(nij: NijMatrix, weights: Weights | None = None) -> EstimatorInput:
+    """
+    An EstimatorInput whose counts are nij exactly, K from its width.
+
+    Each row is written out left to right in category order, EMPTY after;
+    the coefficient functions read only the counts, so the order is arbitrary.
+    At least two slots, which EstimatorInput requires.
+    """
+    counts = nij.matrix
+    n_slots = max(2, int(counts.sum(axis=1).max()))
+    index = np.full((counts.shape[0], n_slots), EMPTY, dtype=np.int8)
+    for row, row_counts in enumerate(counts):
+        written = np.repeat(np.arange(counts.shape[1]), row_counts)
+        index[row, : written.size] = written
+    return EstimatorInput(category_index=index, n_categories=counts.shape[1], weights=weights, subject_ids=None)
 
 
 # ========================================================================== #
@@ -84,7 +101,7 @@ TOL = 1e-12
 # -- NijMatrix fixtures ---------------------------------------------------- #
 
 # 4 subjects, 2 categories, 3 raters each (balanced).
-BALANCED_NIJ = NijMatrix(np.array([
+BALANCED_NIJ = NijMatrix(matrix=np.array([
     [3, 0],
     [3, 0],
     [2, 1],
@@ -92,28 +109,28 @@ BALANCED_NIJ = NijMatrix(np.array([
 ], dtype=np.int64))
 
 # Perfect agreement: 3 subjects, 3 categories, 2 raters.
-PERFECT_NIJ = NijMatrix(np.array([
+PERFECT_NIJ = NijMatrix(matrix=np.array([
     [2, 0, 0],
     [0, 2, 0],
     [0, 0, 2],
 ], dtype=np.int64))
 
 # Degenerate: every rating in one category.
-DEGENERATE_NIJ = NijMatrix(np.array([
+DEGENERATE_NIJ = NijMatrix(matrix=np.array([
     [3, 0],
     [3, 0],
     [3, 0],
 ], dtype=np.int64))
 
 # 3 subjects, 3 categories, 2 raters (for weighted tests).
-THREE_CAT_NIJ = NijMatrix(np.array([
+THREE_CAT_NIJ = NijMatrix(matrix=np.array([
     [2, 0, 0],
     [0, 2, 0],
     [1, 1, 0],
 ], dtype=np.int64))
 
 # Unbalanced: subject 2 has a single rater (skipped in all computations).
-UNBALANCED_NIJ = NijMatrix(np.array([
+UNBALANCED_NIJ = NijMatrix(matrix=np.array([
     [2, 1],
     [1, 1],
     [1, 0],
@@ -131,7 +148,7 @@ TWO_RATER_INPUT = EstimatorInput(
         [0, 1],
         [0, 0],
     ], dtype=np.int64),
-    n_categories=2,
+    n_categories=2, weights=None, subject_ids=None,
 )
 
 # Three raters, 2 categories, 4 subjects, no missingness.
@@ -142,7 +159,7 @@ THREE_RATER_INPUT = EstimatorInput(
         [0, 1, 0],
         [0, 0, 1],
     ], dtype=np.int64),
-    n_categories=2,
+    n_categories=2, weights=None, subject_ids=None,
 )
 
 # Two raters, 3 categories, 4 subjects (for weighted Cohen).
@@ -153,7 +170,7 @@ TWO_RATER_K3_INPUT = EstimatorInput(
         [0, 1],
         [2, 2],
     ], dtype=np.int64),
-    n_categories=3,
+    n_categories=3, weights=None, subject_ids=None,
 )
 
 # Sparse: two raters, only one shared subject.
@@ -163,7 +180,7 @@ SPARSE_INPUT = EstimatorInput(
         [1, EMPTY],
         [EMPTY, 1],
     ], dtype=np.int64),
-    n_categories=2,
+    n_categories=2, weights=None, subject_ids=None,
 )
 
 
@@ -247,8 +264,8 @@ class TestCategoryProportions:
         count as much as the 2,000 thin ones.
         """
         counts = np.array([[2, 0]] * 950 + [[1, 1]] * 50 + [[5, 45]] * 20)
-        nij = NijMatrix(counts)
-        per_subject = fleiss_kappa(nij)
+        nij = NijMatrix(matrix=counts)
+        per_subject = fleiss_kappa(_input(nij))
         assert per_subject == pytest.approx(0.348, abs=5e-4)
 
         pooled_pj = counts.sum(axis=0) / counts.sum()
@@ -297,59 +314,59 @@ class TestGroupCoefficients:
 
     def test_fleiss_balanced(self):
         # (5/6 - 5/9) / (1 - 5/9) = 5/8.
-        assert abs(fleiss_kappa(BALANCED_NIJ) - 5 / 8) < TOL
+        assert abs(fleiss_kappa(_input(BALANCED_NIJ)) - 5 / 8) < TOL
 
     def test_fleiss_degenerate_is_nan(self):
         # Pe = 1 -- denominator = 0.
-        assert math.isnan(fleiss_kappa(DEGENERATE_NIJ))
+        assert math.isnan(fleiss_kappa(_input(DEGENERATE_NIJ)))
 
     def test_fleiss_negative(self):
         # UNBALANCED_NIJ: Po=1/6, Pe_fleiss=37/72. fleiss = -5/7.
-        assert abs(fleiss_kappa(UNBALANCED_NIJ) - (-5 / 7)) < TOL
+        assert abs(fleiss_kappa(_input(UNBALANCED_NIJ)) - (-5 / 7)) < TOL
 
     def test_fleiss_three_rater(self):
         nij = THREE_RATER_INPUT.nij
-        assert abs(fleiss_kappa(nij) - 11 / 35) < TOL
+        assert abs(fleiss_kappa(_input(nij)) - 11 / 35) < TOL
 
     # -- Gwet AC1 ---------------------------------------------------------- #
 
     def test_ac1_balanced(self):
         # (5/6 - 4/9) / (1 - 4/9) = 7/10.
-        assert abs(gwet_ac1(BALANCED_NIJ) - 7 / 10) < TOL
+        assert abs(gwet_ac1(_input(BALANCED_NIJ)) - 7 / 10) < TOL
 
     def test_ac1_degenerate_is_one(self):
         # Po=1, Pe=0 -- ac1 = 1.
-        assert abs(gwet_ac1(DEGENERATE_NIJ) - 1.0) < TOL
+        assert abs(gwet_ac1(_input(DEGENERATE_NIJ)) - 1.0) < TOL
 
     def test_ac1_three_rater(self):
         nij = THREE_RATER_INPUT.nij
-        assert abs(gwet_ac1(nij) - 13 / 37) < TOL
+        assert abs(gwet_ac1(_input(nij)) - 13 / 37) < TOL
 
     # -- Brennan-Prediger -------------------------------------------------- #
 
     def test_bp_balanced(self):
         # (5/6 - 1/2) / (1 - 1/2) = 2/3.
-        assert abs(brennan_prediger(BALANCED_NIJ) - 2 / 3) < TOL
+        assert abs(brennan_prediger(_input(BALANCED_NIJ)) - 2 / 3) < TOL
 
     def test_bp_degenerate_is_one(self):
         # Pe = 1/2, Po = 1 -- bp = 1.
-        assert abs(brennan_prediger(DEGENERATE_NIJ) - 1.0) < TOL
+        assert abs(brennan_prediger(_input(DEGENERATE_NIJ)) - 1.0) < TOL
 
     def test_bp_three_rater(self):
         nij = THREE_RATER_INPUT.nij
-        assert abs(brennan_prediger(nij) - 1 / 3) < TOL
+        assert abs(brennan_prediger(_input(nij)) - 1 / 3) < TOL
 
     # -- percent agreement ------------------------------------------------- #
 
     def test_percent_agreement_is_po(self):
-        assert abs(percent_agreement(BALANCED_NIJ) - 5 / 6) < TOL
+        assert abs(percent_agreement(_input(BALANCED_NIJ)) - 5 / 6) < TOL
 
     # -- perfect agreement ------------------------------------------------- #
 
     def test_perfect_agreement_all_one(self):
-        assert abs(fleiss_kappa(PERFECT_NIJ) - 1.0) < TOL
-        assert abs(gwet_ac1(PERFECT_NIJ) - 1.0) < TOL
-        assert abs(brennan_prediger(PERFECT_NIJ) - 1.0) < TOL
+        assert abs(fleiss_kappa(_input(PERFECT_NIJ)) - 1.0) < TOL
+        assert abs(gwet_ac1(_input(PERFECT_NIJ)) - 1.0) < TOL
+        assert abs(brennan_prediger(_input(PERFECT_NIJ)) - 1.0) < TOL
 
 
 class TestScottsPi:
@@ -357,25 +374,25 @@ class TestScottsPi:
 
     def test_scotts_pi_balanced(self):
         # Same chance term as Fleiss (unweighted). fleiss = 5/8.
-        assert abs(scotts_pi(BALANCED_NIJ) - 5 / 8) < TOL
+        assert abs(scotts_pi(_input(BALANCED_NIJ)) - 5 / 8) < TOL
 
     def test_scotts_pi_equals_fleiss_unweighted(self):
         # For unweighted data, Scott's pi = Fleiss' kappa.
         assert abs(
-            scotts_pi(BALANCED_NIJ) - fleiss_kappa(BALANCED_NIJ)
+            scotts_pi(_input(BALANCED_NIJ)) - fleiss_kappa(_input(BALANCED_NIJ))
         ) < TOL
 
     def test_scotts_pi_with_identity_weights(self):
         wi = Weights.identity(2)
-        assert abs(scotts_pi(BALANCED_NIJ, wi) - 5 / 8) < TOL
+        assert abs(scotts_pi(_input(BALANCED_NIJ, wi)) - 5 / 8) < TOL
 
     def test_scotts_pi_rejects_non_identity_weights(self):
         wq = Weights.quadratic(3)
         with pytest.raises(ValueError, match="nominal"):
-            scotts_pi(THREE_CAT_NIJ, wq)
+            scotts_pi(_input(THREE_CAT_NIJ, wq))
 
     def test_scotts_pi_degenerate_is_nan(self):
-        assert math.isnan(scotts_pi(DEGENERATE_NIJ))
+        assert math.isnan(scotts_pi(_input(DEGENERATE_NIJ)))
 
 
 class TestGroupWeighted:
@@ -395,7 +412,7 @@ class TestGroupWeighted:
 
     def test_fleiss_kappa_weighted(self, wq):
         # (11/12 - 7/8) / (1 - 7/8) = 1/3.
-        assert abs(fleiss_kappa(THREE_CAT_NIJ, wq) - 1 / 3) < TOL
+        assert abs(fleiss_kappa(_input(THREE_CAT_NIJ, wq)) - 1 / 3) < TOL
 
     def test_chance_bp_weighted(self, wq):
         # sum(W) / K^2 = 6/9 = 2/3.
@@ -403,10 +420,10 @@ class TestGroupWeighted:
 
     def test_bp_weighted(self, wq):
         # (11/12 - 2/3) / (1 - 2/3) = 3/4.
-        assert abs(brennan_prediger(THREE_CAT_NIJ, wq) - 3 / 4) < TOL
+        assert abs(brennan_prediger(_input(THREE_CAT_NIJ, wq)) - 3 / 4) < TOL
 
     def test_percent_agreement_weighted(self, wq):
-        assert abs(percent_agreement(THREE_CAT_NIJ, wq) - 11 / 12) < TOL
+        assert abs(percent_agreement(_input(THREE_CAT_NIJ, wq)) - 11 / 12) < TOL
 
 
 # ========================================================================== #
@@ -530,7 +547,7 @@ class TestCohenKappa:
     def test_cohen_weighted(self):
         wq = Weights.quadratic(3)
         # Po_w = 15/16, Pe_w = 11/16. kappa_w = 4/5.
-        assert abs(cohen_kappa(TWO_RATER_K3_INPUT, wq) - 4 / 5) < TOL
+        assert abs(cohen_kappa(dataclasses.replace(TWO_RATER_K3_INPUT, weights=wq)) - 4 / 5) < TOL
 
     def test_cohen_sparse_too_few_shared(self):
         # SPARSE_INPUT: 1 shared subject < 2 -- NaN.
@@ -539,7 +556,7 @@ class TestCohenKappa:
     def test_cohen_perfect(self):
         perfect = EstimatorInput(
             category_index=np.array([[0, 0], [1, 1], [0, 0]], dtype=np.int64),
-            n_categories=2,
+            n_categories=2, weights=None, subject_ids=None,
         )
         assert abs(cohen_kappa(perfect) - 1.0) < TOL
 
@@ -566,13 +583,25 @@ class TestLightKappa:
         # Pairwise Cohens: (0,1)=1/2, (0,2)=1/2, (1,2)=0. Mean = 1/3.
         assert abs(light_kappa(THREE_RATER_INPUT) - 1 / 3) < TOL
 
+    def test_light_1971_figure_6(self):
+        """Light (1971), Figure 6 and Eq. 6, p. 369: 100 families, three
+        raters, two categories. Light reports A = 6.1e9 and B = 6.15e11,
+        so kappa_m = 1 - nA/B = 1 - 610/615 = 1/123 (printed as .01)."""
+        cells = {
+            (0, 0, 0): 5, (0, 0, 1): 5, (0, 1, 0): 40, (0, 1, 1): 40,
+            (1, 0, 0): 0, (1, 0, 1): 0, (1, 1, 0): 5, (1, 1, 1): 5,
+        }
+        rows = [cell for cell, count in cells.items() for _ in range(count)]
+        data = EstimatorInput(category_index=np.array(rows), n_categories=2, weights=None, subject_ids=None)
+        assert abs(light_kappa(data) - 1 / 123) < TOL
+
     def test_every_pair_undefined_is_nan_without_a_warning(self):
         """All ratings in one category: every pair's kappa is undefined. The
         mean is NaN, returned quietly -- np.nanmean used to warn "Mean of
         empty slice", once per bootstrap draw that met it."""
         import warnings
 
-        data = EstimatorInput(category_index=np.zeros((5, 3), dtype=np.int8), n_categories=2)
+        data = EstimatorInput(category_index=np.zeros((5, 3), dtype=np.int8), n_categories=2, weights=None, subject_ids=None)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             assert math.isnan(light_kappa(data))
@@ -625,22 +654,22 @@ class TestKrippendorff:
 
     def test_alpha_balanced(self):
         # 1 - (1/6) / (16/33) = 21/32.
-        assert abs(krippendorff_alpha(BALANCED_NIJ) - 21 / 32) < TOL
+        assert abs(krippendorff_alpha(_input(BALANCED_NIJ)) - 21 / 32) < TOL
 
     def test_alpha_perfect(self):
-        assert abs(krippendorff_alpha(PERFECT_NIJ) - 1.0) < TOL
+        assert abs(krippendorff_alpha(_input(PERFECT_NIJ)) - 1.0) < TOL
 
     def test_alpha_degenerate_is_nan(self):
         # De = 0 -- NaN.
-        assert math.isnan(krippendorff_alpha(DEGENERATE_NIJ))
+        assert math.isnan(krippendorff_alpha(_input(DEGENERATE_NIJ)))
 
     def test_alpha_negative(self):
         # UNBALANCED_NIJ: alpha = -1/3.
-        assert abs(krippendorff_alpha(UNBALANCED_NIJ) - (-1 / 3)) < TOL
+        assert abs(krippendorff_alpha(_input(UNBALANCED_NIJ)) - (-1 / 3)) < TOL
 
     def test_alpha_three_rater(self):
         nij = THREE_RATER_INPUT.nij
-        assert abs(krippendorff_alpha(nij) - 13 / 35) < TOL
+        assert abs(krippendorff_alpha(_input(nij)) - 13 / 35) < TOL
 
     # -- weighted ---------------------------------------------------------- #
 
@@ -657,7 +686,7 @@ class TestKrippendorff:
     def test_alpha_weighted(self):
         wq = Weights.quadratic(3)
         # THREE_CAT_NIJ: alpha_w = 4/9.
-        assert abs(krippendorff_alpha(THREE_CAT_NIJ, wq) - 4 / 9) < TOL
+        assert abs(krippendorff_alpha(_input(THREE_CAT_NIJ, wq)) - 4 / 9) < TOL
 
 
 # ========================================================================== #
@@ -715,19 +744,6 @@ class TestSubjectsPerSubset:
         assert result == {(0, 1): 1}
 
 
-class TestSubjectsPerLeaveOneOut:
-    """I test subjects_per_leave_one_out: keyed by dropped rater."""
-
-    def test_complete_data(self):
-        result = subjects_per_leave_one_out(THREE_RATER_INPUT)
-        assert result == {0: 4, 1: 4, 2: 4}
-
-    def test_sparse_data(self):
-        # SPARSE_INPUT: 2 raters. Dropping either leaves 1 rater per subject.
-        # No subject has >= 2 ratings from 1 rater -- 0 each.
-        result = subjects_per_leave_one_out(SPARSE_INPUT)
-        assert result == {0: 0, 1: 0}
-
 
 # -- Test estimator for rater_combinations --------------------------------- #
 
@@ -738,33 +754,33 @@ def _po_estimator(data: EstimatorInput) -> float:
 
 
 class TestOverPairs:
-    """I test over_pairs: run an estimator on every rater pair."""
+    """I test estimate_pairs: run an estimator on every rater pair."""
 
     def test_three_rater_po(self):
         # Raters (0,1): Po=3/4. (0,2): Po=3/4. (1,2): Po=1/2.
-        result = over_pairs(THREE_RATER_INPUT, _po_estimator)
+        result = estimate_pairs(THREE_RATER_INPUT, _po_estimator)
         assert abs(result[(0, 1)] - 3 / 4) < TOL
         assert abs(result[(0, 2)] - 3 / 4) < TOL
         assert abs(result[(1, 2)] - 1 / 2) < TOL
 
     def test_result_keys_match_subsets(self):
-        result = over_pairs(THREE_RATER_INPUT, _po_estimator)
+        result = estimate_pairs(THREE_RATER_INPUT, _po_estimator)
         expected_keys = {(0, 1), (0, 2), (1, 2)}
         assert set(result.keys()) == expected_keys
 
 
 class TestOverSubsets:
-    """I test over_subsets: generalisation of over_pairs to any subset size."""
+    """I test estimate_subsets: generalisation of estimate_pairs to any subset size."""
 
     def test_size_two_equals_over_pairs(self):
-        pairs = over_pairs(THREE_RATER_INPUT, _po_estimator)
-        subsets = over_subsets(THREE_RATER_INPUT, _po_estimator, 2)
+        pairs = estimate_pairs(THREE_RATER_INPUT, _po_estimator)
+        subsets = estimate_subsets(THREE_RATER_INPUT, _po_estimator, 2)
         assert pairs.keys() == subsets.keys()
         for key in pairs:
             assert abs(pairs[key] - subsets[key]) < TOL
 
     def test_full_panel(self):
-        result = over_subsets(THREE_RATER_INPUT, _po_estimator, 3)
+        result = estimate_subsets(THREE_RATER_INPUT, _po_estimator, 3)
         # One subset: all 3 raters. Po = 2/3.
         assert len(result) == 1
         assert abs(result[(0, 1, 2)] - 2 / 3) < TOL
@@ -788,7 +804,7 @@ class TestUnitProblem:
 
     def _problem(self, unit):
         present = self.INDEX[:, list(unit)] != EMPTY
-        return unit_problem(present, ["abcd"[i] for i in unit])
+        return subset_problem(present, ["abcd"[i] for i in unit])
 
     def test_pair_with_subjects_has_none(self):
         assert self._problem((0, 1)) is None
@@ -802,7 +818,7 @@ class TestUnitProblem:
     def test_subset_whose_raters_have_too_few_subjects_together(self):
         """Each subject has one rating among x, y, z: none is usable."""
         present = np.array([[True, False, False], [False, True, False]])
-        assert unit_problem(present, ["x", "y", "z"]) == (
+        assert subset_problem(present, ["x", "y", "z"]) == (
             "raters x, y, z: 0 subjects rated by at least two of them"
         )
 
@@ -814,48 +830,26 @@ class TestUnitProblem:
         """x and y share both subjects; z rated neither. The subset is
         really the pair x, y, so it gets no number of its own."""
         present = np.array([[True, True, False], [True, True, False]])
-        assert unit_problem(present, ["x", "y", "z"]) == (
+        assert subset_problem(present, ["x", "y", "z"]) == (
             "rater z rated none of the 2 subjects the others share"
         )
 
     def test_estimate_unit_is_nan_when_there_is_a_problem(self):
-        data = EstimatorInput(category_index=self.INDEX[:, [0, 2]], n_categories=2)
-        assert math.isnan(estimate_unit(data, _po_estimator))
+        data = EstimatorInput(category_index=self.INDEX[:, [0, 2]], n_categories=2, weights=None, subject_ids=None)
+        assert math.isnan(estimate_subset(data, _po_estimator))
 
     def test_estimate_unit_runs_the_estimator_otherwise(self):
-        data = EstimatorInput(category_index=self.INDEX[:, [0, 1]], n_categories=2)
-        assert estimate_unit(data, _po_estimator) == _po_estimator(data)
+        data = EstimatorInput(category_index=self.INDEX[:, [0, 1]], n_categories=2, weights=None, subject_ids=None)
+        assert estimate_subset(data, _po_estimator) == _po_estimator(data)
 
     def test_over_subsets_follows_the_rule(self):
         """(0, 2) shares one subject: NaN, though Po on it would be 1."""
-        data = EstimatorInput(category_index=self.INDEX, n_categories=2)
-        values = over_pairs(data, _po_estimator)
+        data = EstimatorInput(category_index=self.INDEX, n_categories=2, weights=None, subject_ids=None)
+        values = estimate_pairs(data, _po_estimator)
         assert math.isnan(values[(0, 2)])
         assert math.isnan(values[(2, 3)])
         assert values[(0, 1)] == pytest.approx(2 / 4, abs=TOL)
 
-
-class TestLeaveOneRaterOut:
-    """I test leave_one_rater_out: keyed by the dropped rater."""
-
-    def test_three_rater_po(self):
-        result = leave_one_rater_out(THREE_RATER_INPUT, _po_estimator)
-        # Drop 0 -- raters 1,2 -- Po = 1/2.
-        assert abs(result[0] - 1 / 2) < TOL
-        # Drop 1 -- raters 0,2 -- Po = 3/4.
-        assert abs(result[1] - 3 / 4) < TOL
-        # Drop 2 -- raters 0,1 -- Po = 3/4.
-        assert abs(result[2] - 3 / 4) < TOL
-
-    def test_result_keys_are_rater_indices(self):
-        result = leave_one_rater_out(THREE_RATER_INPUT, _po_estimator)
-        assert set(result.keys()) == {0, 1, 2}
-
-    def test_two_raters_raises(self):
-        # With 2 raters, leave-one-out needs subsets of size 1,
-        # which is below MIN_RATERS -- ValueError.
-        with pytest.raises(ValueError, match="at least"):
-            leave_one_rater_out(TWO_RATER_INPUT, _po_estimator)
 
 
 class TestMeanOverSubsets:
@@ -872,11 +866,6 @@ class TestMeanOverSubsets:
     def test_all_nan_returns_nan(self):
         values = {(0, 1): float("nan"), (0, 2): float("nan")}
         assert math.isnan(mean_over_subsets(values))
-
-    def test_leave_one_out_mean(self):
-        result = leave_one_rater_out(THREE_RATER_INPUT, _po_estimator)
-        # mean(1/2, 3/4, 3/4) = 2/3.
-        assert abs(mean_over_subsets(result) - 2 / 3) < TOL
 
 
 class TestMeanOverSameSubsets:
@@ -920,7 +909,7 @@ class TestKappaMax:
         """The LP path, with weights a hair away from identity."""
         a = np.array([0.5, 0.3, 0.2])
         b = np.array([0.2, 0.2, 0.6])
-        near = Weights(matrix=np.eye(3) + 1e-6 * (1 - np.eye(3)))
+        near = Weights(matrix=np.eye(3) + 1e-6 * (1 - np.eye(3)), kind="custom")
         assert not near.is_identity
         assert max_observed_agreement(a, b, near) == pytest.approx(
             max_observed_agreement(a, b), abs=1e-5
@@ -931,7 +920,7 @@ class TestKappaMax:
         a = np.array([0.7, 0.3])
         b = np.array([0.4, 0.6])
         w = 0.5
-        weights = Weights(matrix=np.array([[1.0, w], [w, 1.0]]))
+        weights = Weights(matrix=np.array([[1.0, w], [w, 1.0]]), kind="custom")
         overlap = 0.4 + 0.3
         assert max_observed_agreement(a, b, weights) == pytest.approx(
             overlap + w * (1 - overlap)
@@ -944,9 +933,11 @@ class TestKappaMax:
         weights = None if weighting is None else getattr(Weights, weighting)(4)
         for _ in range(25):
             index = rng.integers(0, 4, size=(30, 2)).astype(np.int8)
-            data = EstimatorInput(category_index=index, n_categories=4)
+            data = EstimatorInput(
+                category_index=index, n_categories=4, weights=weights, subject_ids=None
+            )
             marg = rater_marginals(data)
-            kappa = cohen_kappa(data, weights)
+            kappa = cohen_kappa(data)
             assert kappa <= cohen_kappa_max(marg[0], marg[1], weights) + 1e-9
 
 
@@ -955,21 +946,28 @@ class TestKappaMax:
 # ========================================================================== #
 
 
+def _three_raters_weighted() -> EstimatorInput:
+    """THREE_RATER_INPUT declared over 3 categories with quadratic weights."""
+    return EstimatorInput(
+        category_index=THREE_RATER_INPUT.category_index, n_categories=3, weights=Weights.quadratic(3), subject_ids=None
+    )
+
+
 class TestEdgeCases:
     """I test cross-cutting edge cases: NaN returns, degenerate inputs."""
 
     def test_all_one_category_nij(self):
         # Single-category data: Po=1, Pe_fleiss=1 -- NaN, Pe_gwet=0 -- 1.
-        nij = NijMatrix(np.array([[4, 0], [4, 0]], dtype=np.int64))
-        assert math.isnan(fleiss_kappa(nij))
-        assert abs(gwet_ac1(nij) - 1.0) < TOL
-        assert math.isnan(krippendorff_alpha(nij))
+        nij = NijMatrix(matrix=np.array([[4, 0], [4, 0]], dtype=np.int64))
+        assert math.isnan(fleiss_kappa(_input(nij)))
+        assert abs(gwet_ac1(_input(nij)) - 1.0) < TOL
+        assert math.isnan(krippendorff_alpha(_input(nij)))
 
     def test_no_usable_subjects(self):
         # Every subject rated by at most 1 rater.
-        nij = NijMatrix(np.array([[1, 0], [0, 1]], dtype=np.int64))
+        nij = NijMatrix(matrix=np.array([[1, 0], [0, 1]], dtype=np.int64))
         assert math.isnan(observed_agreement(nij))
-        assert math.isnan(krippendorff_alpha(nij))
+        assert math.isnan(krippendorff_alpha(_input(nij)))
 
     def test_identity_weights_equal_unweighted(self):
         wi = Weights.identity(2)
@@ -978,28 +976,37 @@ class TestEdgeCases:
             - observed_agreement(BALANCED_NIJ)
         ) < TOL
         assert abs(
-            fleiss_kappa(BALANCED_NIJ, wi)
-            - fleiss_kappa(BALANCED_NIJ)
+            fleiss_kappa(_input(BALANCED_NIJ, wi))
+            - fleiss_kappa(_input(BALANCED_NIJ))
         ) < TOL
         assert abs(
-            krippendorff_alpha(BALANCED_NIJ, wi)
-            - krippendorff_alpha(BALANCED_NIJ)
+            krippendorff_alpha(_input(BALANCED_NIJ, wi))
+            - krippendorff_alpha(_input(BALANCED_NIJ))
         ) < TOL
 
-    def test_gwet_ac1_rejects_weights(self):
-        # AC1 takes no weights argument -- TypeError.
+    def test_gwet_ac2_quadratic(self):
+        # AC2 by hand. Quadratic weights for K=3: 1, 3/4, 0; T_w = 6.
+        # pj = [1/2, 1/2, 0], sum pj(1-pj) = 1/2, Pe = 6 / (3 * 2) * 1/2 = 1/2.
+        # Po: subjects 1 and 2 agree (1 each); subject 3 splits 0/1, weight
+        # 3/4, so Po_3 = (1 + 1 + 2 * 3/4 - 2) / 2 = 3/4. Po = 11/12.
+        # AC2 = (11/12 - 1/2) / (1 - 1/2) = 5/6. Unweighted AC1 is 5/9.
         wq = Weights.quadratic(3)
-        with pytest.raises(TypeError):
-            gwet_ac1(THREE_CAT_NIJ, wq)
+        assert abs(chance_gwet_ac1(THREE_CAT_NIJ, wq) - 1 / 2) < TOL
+        assert abs(gwet_ac1(_input(THREE_CAT_NIJ, wq)) - 5 / 6) < TOL
+        assert abs(gwet_ac1(_input(THREE_CAT_NIJ)) - 5 / 9) < TOL
+
+    def test_gwet_ac2_identity_is_ac1(self):
+        # T_w = K under identity weights, so AC2 reduces to AC1 exactly.
+        wi = Weights.identity(3)
+        assert chance_gwet_ac1(THREE_CAT_NIJ, wi) == chance_gwet_ac1(THREE_CAT_NIJ)
+        assert gwet_ac1(_input(THREE_CAT_NIJ, wi)) == gwet_ac1(_input(THREE_CAT_NIJ))
 
     def test_conger_rejects_weights(self):
-        # conger_kappa takes no weights -- TypeError at call site.
-        wq = Weights.quadratic(3)
-        with pytest.raises(TypeError):
-            conger_kappa(THREE_RATER_INPUT, wq)
+        # No weighted Conger's kappa -- NotImplementedError, not ignored.
+        with pytest.raises(NotImplementedError):
+            conger_kappa(_three_raters_weighted())
 
     def test_light_rejects_weights(self):
-        # light_kappa takes no weights -- TypeError at call site.
-        wq = Weights.quadratic(3)
-        with pytest.raises(TypeError):
-            light_kappa(THREE_RATER_INPUT, wq)
+        # No weighted Light's kappa -- ValueError, not ignored.
+        with pytest.raises(ValueError, match="no weighted form"):
+            light_kappa(_three_raters_weighted())

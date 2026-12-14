@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .weightable_group_analyzer import WeightableGroupAnalyzer
+from .group_analyzer import GroupAnalyzer
 
 from ..data_objects.ratings import Ratings
 from ..intermediates.results import FleissKappaResult, HypothesisTestResult
@@ -12,13 +12,12 @@ from ..intermediates.results.ci_results import ParametricCIResult
 from .configs import FleissKappaConfig
 
 from .agreement_functions.group_agreement import (
+    category_proportions,
     chance_fleiss,
     fleiss_kappa,
     observed_agreement,
 )
-from ..array_utils import category_counts
-
-from ..intermediates.estimator_parts import NijMatrix, Weights
+from ..intermediates.estimator_parts import EstimatorInput, NijMatrix, Weights
 from ..intermediates.data_profiles import BalanceProfile, RaterProfile
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
@@ -29,56 +28,59 @@ from ..intermediates.results.analyzer_results.fleiss_kappa_result import (
 _ERROR_PREFIX = "[FleissKappaAnalyzer] Error"
 
 
-class FleissKappaAnalyzer(WeightableGroupAnalyzer):
+class FleissKappaAnalyzer(GroupAnalyzer):
     """
-    I am the analyzer for Fleiss' kappa, the multi-rater agreement coefficient.
+    I am the analyzer for Fleiss' kappa, the multi-rater agreement
+    coefficient. It reads how many raters chose each category for each
+    subject, not who chose it, and has a weighted form.
 
-    Fleiss' kappa measures agreement among many raters (n >= 2) on categorical
-    data. It discards rater identity and reads a counts matrix. It supports
-    weighting for ordinal data.
-
-    I validate that:
-    - Config is FleissKappaConfig
-    - Ratings are balanced (or auto-convert if needed)
-    - Data structure is appropriate for Fleiss' kappa
-
-    I compute:
-    - Point estimate of Fleiss' kappa
-    - Bootstrap confidence interval (percentile or BCa)
-    - Balance profile and exact/approximate flag
-    - Return FleissKappaResult with all metadata
+    I check that the config is a FleissKappaConfig and that parametric_null
+    is asked for only on balanced, unweighted data. I supply the coefficient
+    (``_estimate_from_input``), my result (``_result``), and the parametric
+    null interval and test (Fleiss, Nee & Landis 1979). Analyzer does the
+    bootstrap and the permutation test.
 
     Attributes
     ----------
-    ratings : Ratings | None
-        The ratings data (from Analyzer, can be None if initialized from nij_matrix).
+    ratings : Ratings
+        The ratings data (from Analyzer).
     balance_profile : BalanceProfile
         Describes the data structure (from Analyzer).
-    rater_profile : RaterProfile | NotComputed
+    rater_profile : RaterProfile
         Computed from ratings: who the raters are, how much each
-        rated, how much each pair overlapped. NotComputed when built
-        from an nij_matrix, which carries no rater identity.
+        rated, how much each pair overlapped.
     config : FleissKappaConfig
         The analysis configuration for Fleiss' kappa.
-    nij_matrix : NijMatrix | None
-        The counts matrix (from GroupAnalyzer, populated if built from nij_matrix).
     weights : Weights | None
-        The weights object (from WeightableGroupAnalyzer).
+        The weights object (from Analyzer).
+    estimator_input : EstimatorInput
+        What my coefficient is computed from (from Analyzer).
     is_exact : bool
-        Whether the exact formula applies (data is perfectly balanced).
-        Computed during initialization based on balance_profile.
+        Whether every subject has the same number of raters. Fleiss' kappa is
+        exact then; on unbalanced data it is an approximation (and the result
+        object explicitly states it).
+
+    References
+    ----------
+    Fleiss, J. L., Nee, J. C. M., & Landis, J. R. (1979). Large sample
+        variance of kappa in the case of different sets of raters.
+        Psychological Bulletin, 86(5), 974-977.
     """
 
-    # Attribute declaration
+    # Has a weighted form: Analyzer reads the weights from the semantics
+    _ACCEPTS_WEIGHTS = True
 
-    # Populated at parent class Analyzer
-    ratings: Ratings | None
+    # Label in hypothesis test results
+    _COEFFICIENT_KEY = "fleiss_kappa"
+
+    # Attribute declarations
+
+    # Inherited from parent class Analyzer
+    ratings: Ratings
     balance_profile: BalanceProfile
-    rater_profile: RaterProfile | NotComputed
-    # Populated at parent class GroupAnalyzer
-    nij_matrix: NijMatrix | None
-    # Populated at parent class WeightableGroupAnalyzer
+    rater_profile: RaterProfile
     weights: Weights | None
+    estimator_input: EstimatorInput
     # Checked at this level
     config: FleissKappaConfig
     # Populated at this level
@@ -88,7 +90,8 @@ class FleissKappaAnalyzer(WeightableGroupAnalyzer):
 
     def __init__(self, ratings: Ratings, config: FleissKappaConfig) -> None:
         """
-        Initialize Fleiss' kappa analyzer: validate config and convert ratings if needed.
+        Run the parent's checks, then check the config type and
+        parametric_null.
 
         Parameters
         ----------
@@ -100,32 +103,13 @@ class FleissKappaAnalyzer(WeightableGroupAnalyzer):
         Raises
         ------
         TypeError
-            If config is not FleissKappaConfig.
-            If ratings is not a Ratings object.
+            If ratings is not a Ratings object, or config is not
+            FleissKappaConfig.
         ValueError
-            If config.balanced_data_only=True but data is not balanced.
+            If config.balanced_data_only=True but data is not balanced, or
+            parametric_null is asked for on unbalanced or weighted data.
         """
-        from ..data_objects.ratings import Ratings as RatingsBase
-        from ..data_objects.balanced_ratings import BalancedRatings
-
-        # Validate ratings is at least a Ratings object
-        if not isinstance(ratings, RatingsBase):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ratings must be a Ratings object, "
-                f"got {type(ratings).__name__}"
-            )
-
-        # Auto-convert Ratings to BalancedRatings if config requires it
-        if config.balanced_data_only and not isinstance(ratings, BalancedRatings):
-            try:
-                ratings = BalancedRatings.build_from_ratings(ratings)
-            except ValueError as e:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: config.balanced_data_only=True but data is not balanced. "
-                    f"Details: {str(e)}"
-                ) from e
-
-        # Call parent __init__ (validates weightable config, builds Weights)
+        # Call parent __init__ (validates group config; Analyzer builds the Weights)
         # Wrap to propagate errors with FleissKappaAnalyzer context
         try:
             super().__init__(ratings, config)
@@ -137,177 +121,77 @@ class FleissKappaAnalyzer(WeightableGroupAnalyzer):
         self.is_exact = self.balance_profile.is_balanced
         self._refuse_parametric_null_if_invalid(allow_weights=False)
 
-    @classmethod
-    def build_from_nij_matrix(
-        cls, nij, config: FleissKappaConfig
-    ) -> FleissKappaAnalyzer:
-        """
-        Build Fleiss' kappa analyzer from NijMatrix directly.
-
-        Calls parent build_from_nij_matrix() to set ratings, config,
-        balance_profile, nij_matrix, and weights, then sets is_exact flag.
-
-        Parameters
-        ----------
-        nij : NijMatrix
-            The counts matrix (n_subjects x n_categories).
-        config : FleissKappaConfig
-            The analysis configuration for Fleiss' kappa.
-
-        Returns
-        -------
-        FleissKappaAnalyzer
-            An initialized analyzer ready to call estimate_from_nij_matrix().
-
-        Raises
-        ------
-        TypeError
-            If config is not FleissKappaConfig.
-        ValueError
-            If config is invalid.
-        """
-        # Call parent build_from_nij_matrix (sets ratings, config, balance_profile, nij_matrix, weights)
-        # Wrap to propagate errors with FleissKappaAnalyzer context
-        try:
-            instance = super().build_from_nij_matrix(nij, config)
-        except (TypeError, ValueError) as e:
-            raise type(e)(f"{_ERROR_PREFIX}: {str(e)}") from e
-
-        # Validate config type and compute is_exact flag
-        instance._validate_fleiss_config()
-        instance.is_exact = instance.balance_profile.is_balanced
-        instance._refuse_parametric_null_if_invalid(allow_weights=False)
-
-        return instance
-
     # Public API ------------------------------------------------------------- #
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H₀: κ = 0 using the method specified in config.hypothesis_test_config.
+        Test H₀: κ = 0 by the method in config.hypothesis_test_config:
+        "parametric_null" (``_parametric_null_test``) or "permutation"
+        (``_permutation_test``).
+        """
+        if self._hypothesis_test_config().method == "parametric_null":
+            return self._parametric_null_test()
+        return self._permutation_test()
 
-        Two methods are supported:
-        - "parametric_null": uses Fleiss (1979) null variance formula.
-          Works with both Ratings and NijMatrix.
-        - "permutation": builds null distribution by shuffling ratings.
-          Requires Ratings data (not NijMatrix).
+    def _parametric_null_test(self) -> HypothesisTestResult:
+        """
+        Test H₀: κ = 0 with the Fleiss, Nee & Landis (1979) null variance
+        (Eq. 12) and the bias correction of Eq. 17.
 
-        Returns
-        -------
-        HypothesisTestResult
-            Test statistic, p-value, and metadata.
-
-        Raises
-        ------
-        ValueError
-            If config.hypothesis_test_config is None.
-            If method="permutation" but ratings is None.
+        FNL's bias term approximates E[chi-square] by N - 1, which overstates
+        the bias for small N, so this test can reject slightly more often
+        than alpha. The permutation test does not rely on it.
         """
         from ..intermediates.results import HypothesisTestResult
+        from .variance_functions import (
+            FLEISS_NULL_VARIANCE_REFERENCE,
+            fleiss_null_variance,
+        )
 
-        # Guard: hypothesis_test_config must be set
-        if self.config.hypothesis_test_config is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis_test_config is None. "
-                f"Set hypothesis_test_config in your config to use hypothesis testing."
-            )
+        ht_config = self._hypothesis_test_config()
+        nij = self.estimator_input.nij
+        point = fleiss_kappa(self.estimator_input)
+        pj = category_proportions(nij)
 
-        ht_config = self.config.hypothesis_test_config
+        n_subjects = nij.n_subjects
+        # Balanced: _refuse_parametric_null_if_invalid refused anything else
+        n_raters = int(nij.n_per_subject[0])
 
-        # Compute point estimate from whichever data source is available
-        nij = self._get_nij()
-        point = fleiss_kappa(nij, weights=self.weights)
-        pj = self._compute_pj(nij)
+        # Fleiss, Nee & Landis (1979), Psychological Bulletin 86(5), Eq. 12
+        var_null = fleiss_null_variance(pj, n_subjects, n_raters)
+        se_null = np.sqrt(var_null)
 
-        if ht_config.method == "parametric_null":
-            # Fleiss (1979) Eq. 12: null variance, Eq. 17: z-test with bias correction
-            from .variance_functions import fleiss_null_variance
+        # Bias correction from Fleiss, Nee & Landis (1979) Eq. 17:
+        # Kappa is slightly negatively biased by -1/(N(n-1)).
+        # Adding 1/(N(n-1)) to the observed kappa before computing z
+        # corrects for this bias.
+        bias_correction = 1.0 / (n_subjects * (n_raters - 1))
+        z = (point + bias_correction) / se_null
 
-            n_subjects = nij.n_subjects
-            n_raters = int(nij.n_per_subject[0])  # Assumes balanced
+        p_value = self._parametric_p_value(z, ht_config.alternative)
 
-            var_null = fleiss_null_variance(pj, n_subjects, n_raters)
-            se_null = np.sqrt(var_null)
-
-            # Bias correction from Fleiss (1979) Eq. 17:
-            # Kappa is slightly negatively biased by -1/(N(n-1)).
-            # Adding 1/(N(n-1)) to the observed kappa before computing z
-            # corrects for this bias.
-            bias_correction = 1.0 / (n_subjects * (n_raters - 1))
-            z = (point + bias_correction) / se_null
-
-            p_value = self._parametric_p_value(z, ht_config.alternative)
-
-            return HypothesisTestResult(
-                p_value=p_value,
-                alpha=ht_config.alpha,
-                reject_null=self._reject_null(p_value, ht_config.alpha),
-                method="parametric_null",
-                coefficient="fleiss_kappa",
-                point=point,
-                z_statistic=z,
-                null_variance=var_null,
-                alternative=ht_config.alternative,
-            )
-
-        elif ht_config.method == "permutation":
-            # Guard: permutation requires Ratings
-            self._check_permutation_available()
-
-            # Select permutation scheme
-            from .resampling_functions.permutation_resampling import (
-                within_rater_shuffle,
-                pool_and_redistribute,
-            )
-
-            scheme_map = {
-                "within_rater_shuffle": within_rater_shuffle,
-                "pool_and_redistribute": pool_and_redistribute,
-            }
-
-            scheme_fn = scheme_map.get(ht_config.scheme)
-            if scheme_fn is None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: unknown permutation scheme '{ht_config.scheme}'. "
-                    f"Expected one of: {set(scheme_map.keys())}."
-                )
-
-            # Build null distribution
-            n_categories = nij.n_categories
-            null_values = []
-
-            for permuted_array in scheme_fn(
-                self.ratings.category_index,
-                n_permutations=ht_config.n_permutations,
-                random_state=ht_config.random_state,
-            ):
-                nij_array_perm = category_counts(permuted_array, n_categories)
-                nij_permuted = NijMatrix(matrix=nij_array_perm)
-                kappa_perm = fleiss_kappa(nij_permuted, weights=self.weights)
-                null_values.append(kappa_perm)
-
-            null_distribution = np.array(null_values)
-
-            counts = self._permutation_p_value(
-                null_distribution, point, ht_config.alternative
-            )
-
-            return HypothesisTestResult(
-                alpha=ht_config.alpha,
-                reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-                method="permutation",
-                coefficient="fleiss_kappa",
-                point=point,
-                null_distribution=null_distribution,
-                n_permutations=ht_config.n_permutations,
-                **counts,
-            )
-
-        else:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: unknown hypothesis test method '{ht_config.method}'. "
-                f"Expected 'parametric_null' or 'permutation'."
-            )
+        return HypothesisTestResult(
+            coefficient_name=self._COEFFICIENT_KEY,
+            weights_type=self._weights_kind(),
+            weight_matrix=self._weight_matrix(),
+            point_estimate=point,
+            method="parametric_null",
+            alternative=ht_config.alternative,
+            p_value=p_value,
+            alpha=ht_config.alpha,
+            reject_null=self._reject_null(p_value, ht_config.alpha),
+            z_statistic=z,
+            null_variance=var_null,
+            null_variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
+            # A parametric test draws no permutations
+            null_distribution=None,
+            n_resamples=None,
+            scheme=None,
+            random_state=None,
+            n_usable=None,
+            n_at_or_above=None,
+            n_at_or_below=None,
+        )
 
     # Private helpers -------------------------------------------------------- #
 
@@ -326,148 +210,92 @@ class FleissKappaAnalyzer(WeightableGroupAnalyzer):
                 f"got {type(self.config).__name__}"
             )
 
-    def _get_nij(self) -> NijMatrix:
+    def _estimate_from_input(self, data: EstimatorInput) -> float:
         """
-        Get the NijMatrix from whichever data source is available.
+        Fleiss' kappa from an EstimatorInput.
 
-        Returns NijMatrix from self.nij_matrix if available,
-        otherwise computes it from self.ratings.
-
-        Returns
-        -------
-        NijMatrix
-
-        Raises
-        ------
-        ValueError
-            If neither ratings nor nij_matrix is available.
+        The only coefficient-specific step in my resampling.
         """
-        if self.nij_matrix is not None:
-            return self.nij_matrix
-        elif self.ratings is not None:
-            n_categories = self.ratings.semantics.n_categories
-            nij_array = category_counts(self.ratings.category_index, n_categories)
-            return NijMatrix(matrix=nij_array)
-        else:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: neither ratings nor nij_matrix is available."
-            )
+        return fleiss_kappa(data)
 
-    def _compute_pj(self, nij: NijMatrix) -> np.ndarray:
+    def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Compute category proportions (pj) from NijMatrix.
-
-        Each subject contributes equally: pj is the mean of per-subject
-        proportions, not the global pooled proportion.
-
-        Parameters
-        ----------
-        nij : NijMatrix
-            The counts matrix.
-
-        Returns
-        -------
-        np.ndarray
-            Category proportions, shape (n_categories,), summing to 1.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
-        n_per_subject = nij.n_per_subject
-        proportions_per_subject = nij.matrix / n_per_subject[:, np.newaxis]
-        return np.mean(proportions_per_subject, axis=0)
-
-    def _estimate_from_nij(self, nij_array: np.ndarray) -> float:
-        """
-        Fleiss' kappa from a counts matrix.
-
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples -- bootstrap or jackknife, from ratings or from counts
-        -- is written once on my base classes in terms of this.
-        """
-        return fleiss_kappa(NijMatrix(matrix=nij_array), weights=self.weights)
-
-    def _agreement_parts(self, nij_array: np.ndarray) -> AgreementParts:
-        """
-        Po and Pe on the counts the point estimate was computed from.
-
-        The same two functions fleiss_kappa combines, so the result can check
-        that they rebuild the point estimate.
-        """
-        nij = NijMatrix(matrix=nij_array)
         return AgreementParts(
             observed=observed_agreement(nij, self.weights),
             chance=chance_fleiss(nij, self.weights),
             kind="agreement",
-            weighted=self.weights is not None and not self.weights.is_identity,
-        )
-
-    def _parametric_null_ci(
-        self, point: float, pj: np.ndarray
-    ) -> ParametricCIResult:
-        """
-        Compute confidence interval using Fleiss (1979) null variance.
-
-        The half-width comes from the variance of kappa under H0: kappa = 0,
-        so the interval is centred on the observed estimate but scaled as
-        though the estimate were zero. The returned ParametricCIResult says
-        so whenever it is printed -- see its docstring for why that matters.
-
-        Parameters
-        ----------
-        point : float
-            The point estimate of kappa.
-        pj : np.ndarray
-            Category proportions.
-
-        Returns
-        -------
-        ParametricCIResult
-            Bounds, the level, and the variance they were built from.
-        """
-        from scipy import stats
-        from .variance_functions import fleiss_null_variance
-
-        nij = self._get_nij()
-        n_subjects = nij.n_subjects
-        n_raters = int(nij.n_per_subject[0])  # Assumes balanced
-
-        var_null = fleiss_null_variance(pj, n_subjects, n_raters)
-        se_null = np.sqrt(var_null)
-        z_crit = stats.norm.ppf(1.0 - self.config.alpha / 2.0)
-
-        return ParametricCIResult(
-            lower=point - z_crit * se_null,
-            upper=point + z_crit * se_null,
-            alpha=self.config.alpha,
-            variance_source="null",
+            # Declared weights label the result, identity included
+            weighted=self.weights is not None,
         )
 
     def _parametric_null_interval(self, point: float) -> ParametricCIResult:
         """
-        The interval from Fleiss (1979) null variance, for
-        ``ci_method="parametric_null"``: no bootstrap, so no draws.
+        The interval from the Fleiss, Nee & Landis (1979) null variance
+        (Eq. 12), for ``ci_method="parametric_null"``: no bootstrap, so no
+        draws.
+
+        The half-width comes from the variance of kappa under H₀: kappa = 0,
+        so the interval is centered on the observed estimate but scaled as
+        though the estimate were zero. The returned ParametricCIResult says
+        so whenever it is printed; see its docstring for why that matters.
         """
-        nij_array = self._nij_array()
-        return self._parametric_null_ci(
-            point, self._compute_pj(NijMatrix(matrix=nij_array))
+        from scipy import stats
+        from .variance_functions import (
+            FLEISS_NULL_VARIANCE_REFERENCE,
+            fleiss_null_variance,
         )
 
-    def _result(
-        self, point: float, ci, bootstrap_distribution: np.ndarray | None
-    ) -> FleissKappaResult:
+        nij = self.estimator_input.nij
+        n_subjects = nij.n_subjects
+        # Balanced: _refuse_parametric_null_if_invalid refused anything else
+        n_raters = int(nij.n_per_subject[0])
+
+        var_null = fleiss_null_variance(
+            category_proportions(nij), n_subjects, n_raters
+        )
+        se_null = np.sqrt(var_null)
+        z_crit = stats.norm.ppf(1.0 - self.config.alpha / 2.0)
+
+        lower = point - z_crit * se_null
+        upper = point + z_crit * se_null
+        return ParametricCIResult(
+            lower=lower,
+            upper=upper,
+            alpha=self.config.alpha,
+            method_intended="parametric_null",
+            # No method ran when the formula gave no bounds (a NaN variance)
+            method_used=(
+                "parametric_null"
+                if np.isfinite(lower) and np.isfinite(upper) else None
+            ),
+            variance_source="null",
+            variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
+        )
+
+    def _result(self, point: float, ci) -> FleissKappaResult:
         """
-        My result: the point, interval and draws ``estimate()`` (or a
+        My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
-        nij_array = self._nij_array()
         return FleissKappaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
-            bootstrap_distribution=bootstrap_distribution,
-            parts=self._agreement_parts(nij_array),
-            kappa_max=NotComputed(KAPPA_MAX_NOT_COMPUTED),
+            parts=self._agreement_parts(self.estimator_input.nij),
+            kappa_max=NotComputed(reason=KAPPA_MAX_NOT_COMPUTED),
             agreement_profile=self._agreement_profile(),
             ci_method=self.config.ci_method,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
+            # A parametric interval uses no random numbers, which results
+            # in no seed to record
+            random_state=(
+                None if self.config.ci_method == "parametric_null"
+                else self.config.random_state
+            ),
         )

@@ -4,7 +4,7 @@
 
 - **Confidence intervals that estimate what they claim to.** Bootstrap
   intervals from resampled subjects, with the null test kept separate and
-  separately named. 
+  separately named.
 
 - **Intervals that account for shared subjects.** The mean over rater pairs is
   bootstrapped by resampling subjects once and recomputing every pair, because
@@ -22,14 +22,15 @@
   repaired and into what, how thin the data was allowed to get: declared in a
   versioned config file and reported afterwards, rather than reconstructed from
   memory when a reviewer asks. If cleaning changed what the data describes
-  (a rater dropped, a category removed), the report says so and hands back a
+  (a rater dropped), the report says so and hands back a
   corrected declaration.
 
 - **Preconditions checked, not assumed.** Exact Fleiss' kappa requires a
   constant number of raters per subject; Conger's and Light's kappas require
   every rater to rate every subject, as their definitions say. Those are
   properties of the data, so they are checked before the coefficient is
-  computed (by a data object or by the analyzer) rather than assumed by it. See [Why objects](why_objects.md).
+  computed (by a data object or by the analyzer) rather than assumed by it.
+  See [Why objects](why_objects.md).
 
 - **Results that cannot contradict themselves.** A bootstrap result is refused
   if its interval does not follow from its draws; a permutation test is
@@ -37,9 +38,9 @@
   the method requested, the method that ran, how many draws were usable, the
   weight matrix if any, and the package version.
 
-- **Support for unbalanced designs.** Where each subject is rated by a subset
-  of the rater pool rather than all of them, which is the usual case outside a
-  designed reliability study.
+- **Support for incomplete and unbalanced designs.** Each subject may be
+  rated by a subset of the panel's raters, and by different numbers of them,
+  which is the usual case outside a designed reliability study.
 
 - **Pairwise and subset permutation, with visualization.** Compute a
   coefficient for every pair of raters, or every subset of a given size,
@@ -66,8 +67,10 @@
   load from files, so an analysis is recoverable from what it declared.
   Plotting is the exception, below.
 
-The changes between 2.0 and 2.1, several of which alter numbers on the same
-data, are listed in the
+Version 2.2 added Gwet's AC2 (AC1 with weights), Krippendorff's alpha on an
+interval scale through quadratic weights, and plots of the data profiles:
+rater overlap, balance, and agreement by category. The changes in each
+release, several of which alter numbers on the same data, are listed in the
 [changelog](https://github.com/djarenas/Inter-Rater/blob/master/CHANGELOG.md).
 
 ## What is coming next
@@ -85,16 +88,18 @@ direction, not a schedule.
   Plotting will move to the config-plus-plotter pattern already used for
   cleaning and analysis, and used throughout
   [eventus](https://github.com/djarenas/eventus), so that a figure is
-  reproducible from a declared file. The standalone functions stay, with the
-  config objects built on top.
+  reproducible from a declared file. The five result plots will become
+  plotter classes, as the three profile plotters already are.
 
-- **Gwet's AC2 and extended weighting schemes.** AC2 is AC1 with weights, so
-  it waits on extending the weight set beyond identity, linear and quadratic
-  to ordinal, interval and ratio, which also widens Krippendorff's alpha to
-  the variants its literature defines. Further coefficients follow once that
-  foundation is in place.
+- **Extended weighting schemes.** Extending the weight set beyond identity,
+  linear and quadratic to ordinal, interval and ratio, which also widens
+  Krippendorff's alpha to the variants its literature defines. Further
+  coefficients follow once that foundation is in place. (Gwet's AC2 arrived
+  in 2.2.0, with the existing weights. Ordinal alpha in the sense of
+  Hughes (2021), squared rank distance, is quadratic weights already;
+  Krippendorff's frequency-based ordinal distance is still to come.)
 
-- **Subset permutation, properly visualised.** The current plots show subsets
+- **Subset permutation, properly visualized.** The current plots show subsets
   sorted by value and as a strip. Neither yet shows what the analysis is for:
   how agreement degrades as raters are removed, and whose absence accounts
   for it. A panel across subset sizes is planned.
@@ -129,12 +134,11 @@ direction, not a schedule.
   needs an injector calibrated to the panel's observed disagreement, which
   the current eight are not.
 
-- **Rater influence by replacement.** For each rater: drop them, inject a
-  synthetic replacement (a contrarian, a draw from a declared distribution, a
-  resample of the rest of the panel) and re-run. One coefficient per "what if
-  this rater were someone else" scenario, which distinguishes a rater who was
-  already noise from one who was holding the panel together. The injectors
-  ship now; the loop around them does not.
+- **Leave one rater out.** `rater_jackknife: true` will run a subset
+  permutation analysis at k = n - 1 on the analyzer's own ratings: for each
+  rater, the coefficient without them, on the subjects still rated at least
+  twice. Replacing a rater is already possible: leave their column out and
+  inject a synthetic rater of a declared kind.
 
 - **Fewer lines, without losing the account of what was decided.** Building
   an analysis today means naming every config explicitly. That is deliberate
@@ -149,19 +153,15 @@ direction, not a schedule.
   takes a bare array and hands back a coefficient, because that is the
   interface where the guarantees are lost.
 
-None of this is scheduled for 2.1.x. Version 2.1.0 is large enough already,
-and already does several things no other agreement package does; the next
-release can be allowed to be small.
+None of this is in 2.2.0.
 
 Also planned, less immediately: diagnostics for agreement by category and rater
-confusion, convergence checking cheap enough to leave on by default,
-leave-one-rater-out as a diagnostic (the `rater_jackknife` flag is refused
-today rather than silently ignored, as it was in 2.0), pairwise variants of
-the individual-marginal coefficients, a clustered bootstrap for subjects that
-are not independent draws, and generating ratings from a declared true
-coefficient, so that an estimator can be checked against an answer known in
-advance, an interval checked for covering it, and a review powered before it
-starts.
+confusion, convergence checking cheap enough to leave on by default, pairwise
+variants of the individual-marginal coefficients, a clustered bootstrap for
+subjects that are not independent draws, and generating ratings from a
+declared true coefficient, so that an estimator can be checked against an
+answer known in advance, an interval checked for covering it, and a review
+powered before it starts.
 
 One thing is deliberately not planned: rater bootstrap will not be offered as
 a confidence interval method, because a rater drawn twice agrees perfectly

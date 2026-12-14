@@ -17,7 +17,7 @@ _REMOVED = {
 }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PermutationBootstrapMeanConfig:
     """
     I choose how the mean coefficient across rater combinations (pairs or
@@ -25,11 +25,11 @@ class PermutationBootstrapMeanConfig:
 
     I am bundled as one object so that ``None`` on the parent
     PermutationConfig means "no mean-level bootstrap." When I am present,
-    the permutation analyzer bootstraps the mean and builds its interval.
+    the permutation analysis bootstraps the mean and builds its interval.
 
     I hold only the method. The draw count, interval method, level and
-    seed come from the parent's ``config_of_coefficient``, the same ones
-    the per-combination intervals use.
+    seed come from the parent's ``config_of_coefficient`` attribute. This is
+    the same information the per-combination intervals use.
 
     Two bootstrap procedures are supported:
 
@@ -37,21 +37,24 @@ class PermutationBootstrapMeanConfig:
       combinations on the same resampled data, then average. Preserves
       the correlation structure between combinations that share a rater.
     - "independent": draw one value from each combination's own
-      bootstrap draws, then average. It ignores the correlation between
-      combinations that share raters, so its interval tends to be too
-      narrow. It needs at least 2 draws per combination and
+      bootstrap draws, then average. Ignores the covariance between
+      combinations sharing raters, so when that covariance is positive the
+      interval is too narrow. It needs at least 2 draws per combination and
       ci_method='percentile'; the parent config checks both.
+
+    Note: n_bootstraps, ci_method, alpha and random_state were removed in
+    2.1.0. They are kept as fields only so that a call or a config that still
+    sets one is told where it moved, instead of failing on an unknown
+    argument. Any value is refused.
 
     Attributes
     ----------
     method : str
         Bootstrap procedure: "correlated" or "independent".
-    n_bootstraps, ci_method, alpha, random_state : None
-        Removed in 2.1.0. Kept as fields only so that a call or a config
-        that still sets one is told where it moved, instead of failing on
-        an unknown argument. Any value is refused.
     """
 
+    # Attribute declarations
+    # Populated at this level
     method: str
 
     # Removed in 2.1.0; any value is refused with where it moved
@@ -75,7 +78,9 @@ class PermutationBootstrapMeanConfig:
                 f"'independent', got '{self.method}'"
             )
 
-        removed = [name for name in _REMOVED if getattr(self, name) is not None]
+        removed = [
+            name for name in _REMOVED if getattr(self, name) is not None
+        ]
         if removed:
             moved = ", ".join(f"{name} -> {_REMOVED[name]}" for name in removed)
             raise TypeError(

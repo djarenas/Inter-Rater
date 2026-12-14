@@ -16,20 +16,16 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[RaterProfile] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class RaterProfile:
     """
-    I describe the raters: who they are, how much each one rated, and how
-    much each pair of them overlapped.
+    I describe the raters as a group: who they are, how much each one rated,
+    and how much each pair of them overlapped.
 
-    I need rater identity, so I am built only from Ratings. A counts matrix
-    keeps how many raters chose each category, not who they were, so a
-    result built from one holds NotComputed in my place. What a counts
-    matrix does know -- how many ratings each subject got -- is
-    BalanceProfile.
+    I need rater identity, so I am built from Ratings. How many ratings each
+    subject got, without who gave them, is BalanceProfile.
 
-    I am the place a result's rater names come from: the printed tables,
-    to_frame, summaries and plots of pairs and subsets name raters as I do.
+    Result objects use me for rater names.
 
     Attributes
     ----------
@@ -39,9 +35,18 @@ class RaterProfile:
     n_subjects : int
         How many subjects there were to rate.
     n_per_rater : ndarray
-        (n_raters,) -- how many subjects each rater rated.
+        How many subjects each rater rated: a 1-D array with one count per
+        rater, in rater_names order. For two raters, e.g. [10, 167].
     rater_overlap : RaterSharedMatrix
         How many subjects each pair of raters both rated.
+
+    Properties
+    ----------
+    n_raters : int
+        How many raters there are.
+    fill_rate : float
+        Fraction of cells filled in the (n_subjects, n_raters) grid; 1.0
+        means every rater rated every subject.
     """
 
     rater_names: tuple[str, ...]
@@ -54,16 +59,26 @@ class RaterProfile:
     def __post_init__(self) -> None:
         """Validate my attributes, then keep my own copy of the counts."""
         names = self.rater_names
-        if not isinstance(names, tuple) or not all(isinstance(n, str) for n in names):
+        if not isinstance(names, tuple) or not all(
+            isinstance(n, str) for n in names
+        ):
             raise TypeError(
-                f"{_ERROR_PREFIX}: rater_names must be a tuple of str, got {names!r}"
+                f"{_ERROR_PREFIX}: rater_names must be a tuple of str, "
+                f"got {names!r}"
             )
         if len(set(names)) != len(names):
-            raise ValueError(f"{_ERROR_PREFIX}: rater_names must not repeat, got {names!r}")
-
-        if not isinstance(self.n_subjects, int) or isinstance(self.n_subjects, bool) or self.n_subjects < 1:
             raise ValueError(
-                f"{_ERROR_PREFIX}: n_subjects must be a positive int, got {self.n_subjects!r}"
+                f"{_ERROR_PREFIX}: rater_names must not repeat, got {names!r}"
+            )
+
+        if (
+            not isinstance(self.n_subjects, int)
+            or isinstance(self.n_subjects, bool)
+            or self.n_subjects < 1
+        ):
+            raise ValueError(
+                f"{_ERROR_PREFIX}: n_subjects must be a positive int, "
+                f"got {self.n_subjects!r}"
             )
 
         if not isinstance(self.n_per_rater, np.ndarray):
@@ -71,12 +86,19 @@ class RaterProfile:
                 f"{_ERROR_PREFIX}: n_per_rater must be numpy array, "
                 f"got {type(self.n_per_rater).__name__}"
             )
+        if self.n_per_rater.dtype.kind not in "iu":
+            raise TypeError(
+                f"{_ERROR_PREFIX}: n_per_rater must hold integers (counts of "
+                f"subjects), got dtype {self.n_per_rater.dtype}"
+            )
         if self.n_per_rater.shape != (len(names),):
             raise ValueError(
-                f"{_ERROR_PREFIX}: n_per_rater has shape {self.n_per_rater.shape} "
-                f"but there are {len(names)} raters"
+                f"{_ERROR_PREFIX}: n_per_rater has shape "
+                f"{self.n_per_rater.shape} but there are {len(names)} raters"
             )
-        if np.any(self.n_per_rater < 0) or np.any(self.n_per_rater > self.n_subjects):
+        if np.any(self.n_per_rater < 0) or np.any(
+            self.n_per_rater > self.n_subjects
+        ):
             raise ValueError(
                 f"{_ERROR_PREFIX}: each rater rated between 0 and the "
                 f"{self.n_subjects} subjects, but n_per_rater is "
@@ -96,13 +118,18 @@ class RaterProfile:
                 f"n_per_rater says {self.n_per_rater.tolist()}"
             )
 
-        object.__setattr__(self, "n_per_rater", np.array(self.n_per_rater, copy=True))
+        object.__setattr__(
+            self, "n_per_rater", np.array(self.n_per_rater, copy=True)
+        )
 
     # Properties ------------------------------------------------------------- #
 
     @property
     def n_raters(self) -> int:
-        """How many raters there are, exactly."""
+        """How many raters there are."""
+        # Exact: the Ratings constructor refuses rater columns that do not
+        # match the declared raters, which results in n_per_rater having one
+        # entry per name
         return len(self.rater_names)
 
     @property

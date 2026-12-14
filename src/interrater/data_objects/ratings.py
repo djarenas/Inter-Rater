@@ -14,29 +14,23 @@ from . import _ratings_validation as _v
 
 class Ratings:
     """
-    I am a validated array of ratings. If I exist, I am complete.
+    I am a validated array of ratings with the semantics that
+    give me context. If I exist, I am complete and do not require validation of
+    my data.
 
     I hold three things: a dense ``(n_subjects, n_raters)`` array of category
     positions, a label for each row, and the semantics that say what all of it
-    means. That is the whole of me. I do not clean, analyse, transform, or
-    count -- a numpy array does not know what it is, and my job is to be the
-    array that does.
+    means. I do not clean, analyse, or transform the data.
 
-    My constructor raises rather than repair. Anything holding me may assume my
+    My constructor raises rather than repairs. Anything holding me may assume my
     values are in range, my shape matches what my semantics declare, no
     declared rater of mine sat idle, and every subject was rated at least twice.
 
-    I describe my contents, not my history. Nothing about what a cleaner
-    discarded to make me survives in me; that lives in the cleaner report, alongside
-    the config that produced it.
+    I describe my contents but not any history. I do not store any information
+    about what a cleaner discarded to create me; that information lives in a cleaner report,
+    alongside the cleaner config.
 
-    I compute nothing about myself either. How skewed my categories are,
-    whether every subject was rated the same number of times, which raters
-    overlap -- those are facts *about* me, not part of me. Keeping them out
-    means I stay cheap to build; this is a deliberate choice as it matters when a bootstrapper is making
-    thousands of arrays a second.
-
-    I allow empties freely. Raters need not have rated the same subjects, which
+    I allow empty ratings freely. Raters need not have rated the same subjects, which
     is ordinary in some use cases (such as systematic review) where each subject goes to a
     subset of raters. An empty says only that no rating exists there, never
     why: 'unsure' and 'abstain' are categories the rating task offered and a
@@ -44,7 +38,8 @@ class Ratings:
 
     I cannot be changed once built. I copy what I am given, so a later edit to
     the caller's array does not reach me; my arrays are read-only; and my
-    attributes cannot be reassigned. To change the data, build a new me.
+    attributes cannot be reassigned. To change the data, build a new object of my
+    kind.
 
     Attributes
     ----------
@@ -86,8 +81,8 @@ class Ratings:
 
     subject_ids:    np.ndarray
     # (n_subjects,) object, holding real Python strings so long ids survive.
-    # Row order is meaningful -- it is what distinguishes a bootstrap draw from
-    # the sample it came from.
+    # Row order is part of the data: the same rows in another order are not
+    # equal.
 
     semantics:      RatingsSemantics
     # The declaration my contents were checked against.
@@ -137,8 +132,8 @@ class Ratings:
         """
         Every check I make, in order.
 
-        Each is told the concrete class name, so a BalancedRatings failing one
-        of these says BalancedRatings. The check living on me is an
+        Each is told the concrete class name, so a subclass of Ratings failing
+        one of these says its own name. The check living on me is an
         implementation detail the caller has no reason to know.
         """
         name = type(self).__name__
@@ -180,10 +175,12 @@ class Ratings:
 
     @property
     def n_subjects(self) -> int:
+        """Rows: one per subject."""
         return int(self.category_index.shape[0])
 
     @property
     def n_raters(self) -> int:
+        """Columns: one per rater."""
         return int(self.category_index.shape[1])
 
     @property
@@ -200,8 +197,7 @@ class Ratings:
         twice. This is what exact Fleiss' kappa asks for, and it is weaker
         than a complete rectangle.
 
-        I compute this rather than hold it, because I hold only what I was
-        given. Ask me once if you need to know; don't ask me repeatedly.
+        I compute this rather than hold it.
         """
         return _a.is_balanced(self.category_index)
 
@@ -209,20 +205,15 @@ class Ratings:
         """
         Did every rater rate every subject? No empties anywhere.
 
-        Implies balance. Beyond that it makes every pair fully overlapping, so
-        pairwise coefficients rest on the same subjects and are comparable to
-        one another rather than merely each valid on its own footing.
+        Completeness implies balance.
         """
         return _a.is_crossed(self.category_index)
 
     def check_my_pairing(self) -> bool:
         """
-        Am I two raters with no gaps between them?
+        Am I a panel of two raters without empties?
 
-        The shape Cohen's kappa consumes. Two raters with gaps are not paired:
-        a paired comparison is defined on the subjects both of them rated, so
-        reducing to that overlap is part of what makes a pair rather than
-        something done to one afterwards.
+        The shape Cohen's kappa consumes.
         """
         return self.n_raters == 2 and self.check_my_crossing()
 
@@ -255,8 +246,7 @@ class Ratings:
 
         Contents only. Where the data came from is not part of the comparison,
         because I do not carry that. Positional on both axes: rater order is
-        declared order, and subject order distinguishes a bootstrap draw from
-        the sample it came from.
+        declared order, and the same rows in another order are not equal.
         """
         if not isinstance(other, Ratings):
             return NotImplemented

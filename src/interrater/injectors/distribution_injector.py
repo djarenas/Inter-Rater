@@ -18,7 +18,7 @@ class DistributionInjector(RaterInjector):
 
     Each injected rater's ratings are independent draws from the
     prevalence vector. The rater has no relationship to the real
-    data -- they rate based on base rates alone.
+    data.
 
     This is the null model injector. "What does agreement look like
     if we add someone who is just guessing at these base rates?"
@@ -83,7 +83,7 @@ class DistributionInjector(RaterInjector):
 
         When prevalences is None, I draw uniformly. Otherwise I draw
         from the specified categorical distribution. All draws are
-        independent -- no subject-level structure.
+        independent, meaning there is no subject-level structure.
 
         Returns
         -------

@@ -5,40 +5,37 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .weightable_group_config import WeightableGroupConfig
+from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
-    from ...injectors import InjectorConfig
-    from ..convergence_test import ConvergenceTest
+    from ...injectors.configs import InjectorConfig
+    from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
 _ERROR_PREFIX = "[BrennanPredigerConfig] Error"
 
 
-@dataclass(frozen=True)
-class BrennanPredigerConfig(WeightableGroupConfig):
+@dataclass(frozen=True, kw_only=True)
+class BrennanPredigerConfig(GroupCoefficientConfig):
     """
     I am the configuration for Brennan-Prediger analysis.
 
     Brennan and Prediger's coefficient defines chance agreement as a uniform
     guess among K categories, making it independent of the observed category
-    proportions. That independence is its distinguishing property: unlike
-    Fleiss' kappa, it does not collapse under skew, and unlike Gwet's AC1,
-    it does not model rater uncertainty -- it simply asks how much better
-    the raters did than picking at random.
+    proportions.
 
     The weighted form replaces 1/K with sum(W) / K^2, where W is the weight
-    matrix. The chance term remains independent of what the raters actually
-    did -- the hallmark of Brennan-Prediger -- and the weighted coefficient
-    is the unweighted one with identity W as a special case. The formula is
-    from Gwet (2014), implemented in irrCAC as ``bp.coeff.raw``.
+    matrix. The formula is the one in Gwet's irrCAC 1.4 (``bp.coeff.raw``).
+    The chance term remains independent of what the raters actually did
+    (the hallmark of Brennan-Prediger) and the weighted coefficient is the
+    unweighted one with identity W as a special case.
 
     Weights are declared in the semantics of the ratings (categories kind
     'ordered' or 'weighted'). The analyzer reads the weight matrix from there
-    at construction time, exactly as FleissKappaAnalyzer does.
+    at construction time.
 
-    There is no parametric null variance formula for Brennan-Prediger, so
-    ``ci_method='parametric_null'`` and hypothesis test
+    The package does not implement a parametric null for Brennan-Prediger,
+    so ``ci_method='parametric_null'`` and hypothesis test
     ``method='parametric_null'`` are both rejected. Use bootstrap CIs
     (percentile or BCa) and permutation tests instead.
 
@@ -46,32 +43,32 @@ class BrennanPredigerConfig(WeightableGroupConfig):
     ----------
     - Brennan, R. L., & Prediger, D. J. (1981). Coefficient kappa: Some
       uses, misuses, and alternatives. Educational and Psychological
-      Measurement, 41(3), 687--699.
-    - Gwet, K. L. (2014). Handbook of Inter-Rater Reliability (4th ed.).
-      Advanced Analytics, LLC.
+      Measurement, 41(3), 687-699.
+    - Gwet, K. L. (2026). irrCAC: Computing the Extent of Agreement among
+      Raters with Chance-Corrected Agreement Coefficient (CAC). R package
+      version 1.4.
 
     Attributes
     ----------
     balanced_data_only : bool, default False
         Brennan-Prediger works on both balanced and unbalanced data.
         The formula naturally generalizes to varying raters per subject.
-    (all other fields inherited from WeightableGroupConfig and parents)
+    (all other fields inherited from GroupCoefficientConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
-    n_resamples: int 
-    alpha: float 
-    random_state: int | None
+    n_resamples: int
+    alpha: float
+    random_state: int
     ci_method: str
-    convergence_test: ConvergenceTest | None
+    convergence_test_config: ConvergenceTestConfig | None
     hypothesis_test_config: HypothesisTestConfig | None
-    injection: tuple[InjectorConfig] | None
+    injection: tuple[InjectorConfig, ...] | None
     # Inherited from parent class GroupCoefficientConfig
     balanced_data_only: bool
-    rater_jackknife: bool 
-    # Inherited from parent class WeightableGroupConfig
+    rater_jackknife: bool
 
     # Constructor ------------------------------------------------------------ #
 
@@ -84,13 +81,13 @@ class BrennanPredigerConfig(WeightableGroupConfig):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        # B-P has no parametric null variance formula, so reject it as ci_method
+        # No parametric null is implemented for B-P, so refuse it
         if self.ci_method == "parametric_null":
             raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method='parametric_null' is not available "
-                f"for Brennan-Prediger. The parametric null variance formula is "
-                f"specific to Fleiss' kappa (Fleiss 1979, Eq. 12). "
-                f"Use 'percentile' or 'bca' instead."
+                f"{_ERROR_PREFIX}: ci_method='parametric_null' is not "
+                f"available for Brennan-Prediger. The package does not "
+                f"implement a parametric null for it. Use 'percentile' or "
+                f"'bca' instead."
             )
 
         # Also reject parametric_null as hypothesis test method
@@ -99,13 +96,8 @@ class BrennanPredigerConfig(WeightableGroupConfig):
             and self.hypothesis_test_config.method == "parametric_null"
         ):
             raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis test method='parametric_null' is not "
-                f"available for Brennan-Prediger. There is no closed-form null "
-                f"variance for this coefficient. Use method='permutation' instead."
+                f"{_ERROR_PREFIX}: hypothesis test method='parametric_null' "
+                f"is not available for Brennan-Prediger. The package does not "
+                f"implement a parametric null for it. Use "
+                f"method='permutation' instead."
             )
-
-    # Public API ------------------------------------------------------------- #
-
-    def summary(self) -> dict:
-        """Return configuration (inherits parent's summary)."""
-        return super().summary()

@@ -16,46 +16,45 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[RaterSharedMatrix] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class RaterSharedMatrix:
     """
     I count, for every pair of raters, how many subjects both of them rated.
 
-    Every pairwise coefficient rests on one of my off-diagonal cells. Two
-    raters who co-rated eight subjects produce a kappa, and it is worth
-    almost nothing; two who co-rated four hundred produce one worth reading.
-    Nothing in the coefficient itself says which you are looking at, which is
-    why I am worth keeping beside it.
+    I hold the counts as a square numpy array, one row and one column per
+    rater. My diagonal is each rater's own total, the number of subjects that
+    rater rated at all. That repeats RaterProfile.n_per_rater, but it is
+    useful for validation: no pair can share more subjects than either of its
+    members rated.
 
-    My diagonal is each rater's own total -- the number of subjects that rater
-    rated at all, since a rater trivially shares every one of them with
-    themselves. That makes it redundant with ``n_per_rater``, but it is the
-    natural value for the cell and it is useful to have to hand: no pair can
-    share more subjects than either of its members rated, which is a check
-    worth being able to make.
+    Every pair question I answer reports each pair once, as ``(a, b, value)``
+    with ``a < b``, and never the diagonal. So a list of them has one entry
+    per pair rather than one per ordered pair.
 
-    Every question I answer is about pairs, so I never report a cell twice and
-    never report the diagonal. Pairs come back as ``(a, b, value)`` with
-    ``a < b``, so a list of them has one entry per pair rather than one per
-    ordered pair.
+    I hold indices, not names. Whoever renders me passes the names.
 
-    I hold indices, not names. A bootstrapper resampling rows has no use for
-    rater names and should not have to carry them; whoever renders me has the
-    semantics to hand and can supply them. That is also why my shape does not
-    depend on where I came from: a two-rater dataset gives me a 2x2 matrix
-    whose only pair is (0, 1), and every method behaves the same as it would
-    on twenty raters.
+    Two raters are not a special case: they give me a 2x2 matrix whose only
+    pair is (0, 1), and every method behaves as it would on twenty.
 
     Attributes
     ----------
     shared:
-        (n_raters, n_raters) integer, symmetric. Cell (a, b) is how many
-        subjects both a and b rated.
+        (n_raters, n_raters) matrix, integers, symmetric. Cell (a, b) is how
+        many subjects both a and b rated.
+
+    Properties
+    ----------
+    n_raters : int
+        How many raters: one row and one column each.
+    n_pairs : int
+        How many unordered pairs: n(n-1)/2.
+    per_rater : ndarray
+        My diagonal: how many subjects each rater rated.
 
     Examples
     --------
     >>> import numpy as np
-    >>> m = RaterSharedMatrix(np.array([[10, 4, 1], [4, 8, 2], [1, 2, 9]]))
+    >>> m = RaterSharedMatrix(shared=np.array([[10, 4, 1], [4, 8, 2], [1, 2, 9]]))
     >>> m.thinnest_pair()
     (0, 2, 1)
     >>> m.below(2)
@@ -69,14 +68,16 @@ class RaterSharedMatrix:
     # Constructor ------------------------------------------------------------  #
 
     def __post_init__(self) -> None:
-        # My own copy, so a later edit to the caller's array cannot reach me
+        # Keep my own copy: a numpy array can be changed in place even inside
+        # a frozen dataclass, so without a copy, a later edit to the caller's
+        # array would change me too
         object.__setattr__(self, "shared", np.array(self.shared, copy=True))
         self._validate()
 
     @classmethod
     def build_from_ratings(cls, ratings: Ratings) -> RaterSharedMatrix:
-        """Count, for every pair of raters in ``ratings``, the subjects both rated."""
-        return cls(pairwise_overlap(ratings.category_index))
+        """Count the subjects each pair of raters in ``ratings`` both rated."""
+        return cls(shared=pairwise_overlap(ratings.category_index))
 
     def _validate(self) -> None:
         shared = self.shared
@@ -96,8 +97,8 @@ class RaterSharedMatrix:
 
         if shared.dtype.kind not in "iu":
             raise TypeError(
-                f"{_ERROR_PREFIX}: shared must hold integers -- these are "
-                f"counts of subjects -- got dtype {shared.dtype}."
+                f"{_ERROR_PREFIX}: shared must hold integers, "
+                f"instead got dtype {shared.dtype}."
             )
 
         if not np.array_equal(shared, shared.T):
@@ -128,6 +129,7 @@ class RaterSharedMatrix:
 
     @property
     def n_raters(self) -> int:
+        """How many raters: one row and one column each."""
         return int(self.shared.shape[0])
 
     @property
@@ -154,10 +156,9 @@ class RaterSharedMatrix:
         """
         My off-diagonal cells once, as parallel arrays of a, b and value.
 
-        Every pair question starts here. ``triu_indices`` with ``k=1`` skips
-        the diagonal and takes each pair once, in row-major order -- which is
-        already sorted by rater index, so a stable sort on the values keeps
-        that as the tie-break without sorting on it explicitly.
+        Every pair question starts here. Each pair comes once (a < b, no
+        diagonal), ordered by rater index, so a stable sort on the values
+        breaks ties by rater index.
         """
         rows, cols = np.triu_indices(self.n_raters, k=1)
         return rows, cols, self.shared[rows, cols]
@@ -184,13 +185,11 @@ class RaterSharedMatrix:
         """
         The pair sharing the fewest subjects, as ``(a, b, shared)``.
 
-        The weakest link: whatever coefficient this pair produces is the least
-        trustworthy one in the set.
+        The pair whose coefficient rests on the fewest subjects.
 
-        Found by a single pass rather than by sorting, because the ordering of
-        everything else is not wanted here. That matters at crowdsourcing
-        scale, where sorting half a million pairs to read the first is most of
-        a second for no reason.
+        Found in a single pass, without sorting or building the list
+        sorted_pairs makes; at a thousand raters that list has half a million
+        entries.
         """
         rows, cols, values = self._upper_triangle()
         i = int(np.argmin(values))
@@ -202,12 +201,10 @@ class RaterSharedMatrix:
 
         At the default a coefficient cannot be computed for these at all:
         with fewer than two co-rated subjects there is nothing to estimate
-        expected agreement from. Above that floor a pair may still be
-        untrustworthy, and how far above depends on prevalence -- so a higher
-        threshold here is a judgement, not a rule.
+        expected agreement from. Higher thresholds are a judgement call on
+        what is trustworthy, so the threshold is a parameter.
 
-        Filtered before sorting, so the cost follows the number of thin pairs
-        rather than the number of pairs.
+        Filtered before sorting.
         """
         rows, cols, values = self._upper_triangle()
         keep = values < threshold
@@ -242,12 +239,13 @@ class RaterSharedMatrix:
         header:      bool = True,
     ) -> str:
         """
-        Me, as a person would want to read me.
+        Me as text, for printing: a grid or a list of pairs, returned as a
+        string.
 
         Two views, because they answer different questions. The grid shows a
         whole row at once, which is how you notice a rater who is thin against
-        *everybody* rather than thin against one partner -- a difference the
-        sorted list hides. The list shows the weak pairs first and stays
+        *everybody* rather than thin against one partner (a difference the
+        sorted list hides). The list shows the weak pairs first and stays
         readable at any number of raters, which the grid does not.
 
         Names are a parameter rather than something I hold: whoever has the
@@ -259,6 +257,11 @@ class RaterSharedMatrix:
 
         ``header`` names me at the top, which is right when I am printed on my
         own and redundant when a parent has already said what I am.
+
+        Returns
+        -------
+        str
+            The grid or the list of pairs, ready to print.
         """
         if style not in self._STYLES:
             raise ValueError(
@@ -295,9 +298,8 @@ class RaterSharedMatrix:
 
         Only the upper half is filled. The lower half repeats it, and leaving
         it blank makes the symmetry visible rather than something you check by
-        eye. The diagonal is set apart in brackets because it is a rater's own
-        total, not a pair -- printing it as a bare number invites reading it as
-        one.
+        eye. The diagonal is set apart in brackets to avoid confusion of a
+        rater's own total with pair quantities.
         """
         cells = [
             [

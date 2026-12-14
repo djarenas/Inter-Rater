@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from .agreement_functions.krippendorff import (
     expected_disagreement,
     observed_disagreement,
 )
-from .weightable_group_analyzer import WeightableGroupAnalyzer
-from ..intermediates.estimator_parts import NijMatrix
+from .group_analyzer import GroupAnalyzer
+from ..intermediates.estimator_parts import EstimatorInput, NijMatrix
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
 from ..intermediates.results.analyzer_results.krippendorff_alpha_result import (
@@ -28,7 +26,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[KrippendorffAlphaAnalyzer] Error"
 
 
-class KrippendorffAlphaAnalyzer(WeightableGroupAnalyzer):
+class KrippendorffAlphaAnalyzer(GroupAnalyzer):
     """
     I am the analyzer for Krippendorff's alpha.
 
@@ -38,64 +36,75 @@ class KrippendorffAlphaAnalyzer(WeightableGroupAnalyzer):
 
     where Do is the observed disagreement pooled across all pairable rating
     pairs, and De is the expected disagreement under random permutation of
-    the same ratings. This is not the same expression as the kappa family's
-    ``(Po - Pe) / (1 - Pe)`` rearranged -- the two use different units
-    (pairs pooled vs. subjects averaged) and different chance models
-    (finite-sample permutation vs. population rates).
+    the same ratings. Written with Po = 1 - Do and Pe = 1 - De, this is the
+    kappa family's ``(Po - Pe) / (1 - Pe)``, but the two compute Po and Pe
+    differently: different units (pairs pooled vs. subjects averaged) and
+    different chance models (drawing without vs. with replacement).
 
     Alpha handles missing data natively. There is no assumption that every
     subject was rated the same number of times or by the same raters. A
     subject rated once contributes no pairs and therefore contributes
-    nothing. Therefore, the alpha coefficient is frequently utilized for
-    unbalanced data.
+    nothing.
 
     The weighted form uses a cost function d_ab = 1 - w_ab entering both
     the observed and expected disagreement terms identically. Identity
-    weights give the nominal (unweighted) case.
+    weights give the nominal (unweighted) case. Quadratic weights on an
+    evenly spaced scale give Krippendorff's interval alpha, and squared
+    rank distance is what Hughes (2021) gives for ordinal data.
 
-    There is no parametric null variance formula for Krippendorff's alpha,
+    The package does not implement a parametric null for Krippendorff's alpha,
     so confidence intervals use bootstrap (percentile or BCa) and hypothesis
-    tests use permutation only (Hayes & Krippendorff 2007).
+    tests use permutation only. The bootstrap resamples subjects, as Zapf et
+    al. (2016) recommend, not pairs of ratings as Krippendorff's own
+    software does, so its interval differs from that software's.
 
-    I validate that:
-    - Config is KrippendorffAlphaConfig
-    - Data structure is appropriate for Krippendorff's alpha
-
-    I compute:
-    - Point estimate of Krippendorff's alpha
-    - Bootstrap confidence interval (percentile or BCa)
-    - Balance profile
-    - Return KrippendorffAlphaResult with all metadata
+    I check that the config is a KrippendorffAlphaConfig. I supply the
+    coefficient (``_estimate_from_input``) and my result (``_result``);
+    Analyzer does the bootstrap and the permutation test.
 
     Attributes
     ----------
-    ratings : Ratings | None
-        The validated ratings data (inherited from Analyzer).
-        None if initialized from NijMatrix via build_from_nij_matrix().
+    ratings : Ratings
+        The validated ratings data (from Analyzer).
+    balance_profile : BalanceProfile
+        Describes the balance structure of the data (from Analyzer).
+    rater_profile : RaterProfile
+        Computed from ratings: who the raters are, how much each
+        rated, how much each pair overlapped.
+    weights : Weights | None
+        The weights object (from Analyzer).
+    estimator_input : EstimatorInput
+        What my coefficient is computed from (from Analyzer).
     config : KrippendorffAlphaConfig
         The analysis configuration for Krippendorff's alpha.
-    balance_profile : BalanceProfile
-        Describes the balance structure of the data (inherited from Analyzer).
-    rater_profile : RaterProfile | NotComputed
-        Computed from ratings: who the raters are, how much each
-        rated, how much each pair overlapped. NotComputed when built
-        from an nij_matrix, which carries no rater identity.
-    nij_matrix : NijMatrix | None
-        The counts matrix (from GroupAnalyzer, populated if built from nij_matrix).
-    weights : Weights | None
-        The weights object (from WeightableGroupAnalyzer).
+
+    References
+    ----------
+    Hughes, J. (2021). krippendorffsalpha: An R package for measuring
+        agreement using Krippendorff's alpha coefficient. The R Journal,
+        13(1), 413-425.
+    Krippendorff, K. (2004). Content Analysis: An Introduction to Its
+        Methodology (2nd ed.), chapter 11. Sage.
+    Zapf, A., Castell, S., Morawietz, L., & Karch, A. (2016). Measuring
+        inter-rater reliability for nominal data: which coefficients and
+        confidence intervals are appropriate? BMC Medical Research
+        Methodology, 16, 93.
     """
 
-    # Attribute declaration
+    # Has a weighted form: Analyzer reads the weights from the semantics
+    _ACCEPTS_WEIGHTS = True
 
-    # Populated at parent class Analyzer
-    ratings: Ratings | None
+    # Label in hypothesis test results
+    _COEFFICIENT_KEY = "krippendorff_alpha"
+
+    # Attribute declarations
+
+    # Inherited from parent class Analyzer
+    ratings: Ratings
     balance_profile: BalanceProfile
-    rater_profile: RaterProfile | NotComputed
-    # Populated at parent class GroupAnalyzer
-    nij_matrix: NijMatrix | None
-    # Populated at parent class WeightableGroupAnalyzer
+    rater_profile: RaterProfile
     weights: Weights | None
+    estimator_input: EstimatorInput
     # Checked at this level
     config: KrippendorffAlphaConfig
 
@@ -103,7 +112,7 @@ class KrippendorffAlphaAnalyzer(WeightableGroupAnalyzer):
 
     def __init__(self, ratings: Ratings, config: KrippendorffAlphaConfig) -> None:
         """
-        Initialize Krippendorff's alpha analyzer: validate config and ratings.
+        Run the parent's checks, then check the config type.
 
         Parameters
         ----------
@@ -115,21 +124,13 @@ class KrippendorffAlphaAnalyzer(WeightableGroupAnalyzer):
         Raises
         ------
         TypeError
-            If config is not KrippendorffAlphaConfig.
-            If ratings is not a Ratings object.
+            If ratings is not a Ratings object, or config is not
+            KrippendorffAlphaConfig.
         ValueError
             If config.balanced_data_only=True but data is unbalanced.
         """
-        from ..data_objects.ratings import Ratings as RatingsBase
-
-        # Validate ratings is at least a Ratings object
-        if not isinstance(ratings, RatingsBase):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ratings must be a Ratings object, "
-                f"got {type(ratings).__name__}"
-            )
-
-        # Call parent __init__ (validates weightable config, builds Weights)
+        # Call parent __init__ (validates ratings and config, computes
+        # BalanceProfile, validates group config and balance constraint)
         try:
             super().__init__(ratings, config)
         except (TypeError, ValueError) as e:
@@ -138,156 +139,16 @@ class KrippendorffAlphaAnalyzer(WeightableGroupAnalyzer):
         # Validate config is KrippendorffAlphaConfig
         self._validate_ka_config()
 
-    @classmethod
-    def build_from_nij_matrix(
-        cls, nij: NijMatrix, config: KrippendorffAlphaConfig
-    ) -> KrippendorffAlphaAnalyzer:
-        """
-        Build Krippendorff's alpha analyzer from NijMatrix (counts matrix) directly.
-
-        This alternate constructor is useful for analyzing published data that
-        only provides the counts matrix without the original ratings.
-
-        Parameters
-        ----------
-        nij : NijMatrix
-            The counts matrix (n_subjects x n_categories).
-        config : KrippendorffAlphaConfig
-            The analysis configuration for Krippendorff's alpha.
-
-        Returns
-        -------
-        KrippendorffAlphaAnalyzer
-            An initialized analyzer ready to call estimate_from_nij_matrix().
-
-        Raises
-        ------
-        TypeError
-            If config is not KrippendorffAlphaConfig.
-        ValueError
-            If config.balanced_data_only=True but nij indicates unbalanced data.
-        """
-        # Delegate to parent's build_from_nij_matrix (handles __new__,
-        # Analyzer.__init__ with None, stores nij, computes BalanceProfile,
-        # validates group config, balance constraint, and resolves weights)
-        try:
-            instance = super().build_from_nij_matrix(nij, config)
-        except (TypeError, ValueError) as e:
-            raise type(e)(f"{_ERROR_PREFIX}: {str(e)}") from e
-
-        # Validate config is KrippendorffAlphaConfig
-        instance._validate_ka_config()
-
-        return instance
-
     # Public API ------------------------------------------------------------- #
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test the null hypothesis that alpha = 0 (agreement is due to chance).
+        Test H₀: alpha = 0 by permutation (``_permutation_test``).
 
-        Reads method and parameters from self.config.hypothesis_test_config.
-        Krippendorff's alpha supports permutation testing only -- there is no
-        parametric null variance formula for this coefficient (Hayes &
-        Krippendorff 2007).
-
-        Uses a one-sided p-value: proportion of null values >= observed,
-        testing whether agreement is significantly better than what shuffling
-        the same ratings would produce.
-
-        Returns
-        -------
-        HypothesisTestResult
-            p-value, test decision, null distribution, and metadata.
-
-        Raises
-        ------
-        ValueError
-            If hypothesis_test_config is None.
-            If method is not "permutation".
-            If ratings is None (permutation requires raw ratings).
+        The package does not implement a parametric null for Krippendorff's
+        alpha.
         """
-        from ..intermediates.results import HypothesisTestResult
-        from ..intermediates.estimator_parts import NijMatrix
-        from .agreement_functions.krippendorff import krippendorff_alpha
-        from .resampling_functions.permutation_resampling import (
-            within_rater_shuffle,
-            pool_and_redistribute,
-        )
-        from ..array_utils import category_counts
-
-        # Guard: hypothesis_test_config must be set
-        if self.config.hypothesis_test_config is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis_test() requires "
-                f"config.hypothesis_test_config to be set."
-            )
-
-        ht_config = self.config.hypothesis_test_config
-
-        # Krippendorff's alpha supports permutation only
-        if ht_config.method != "permutation":
-            raise ValueError(
-                f"{_ERROR_PREFIX}: Krippendorff's alpha supports only "
-                f"method='permutation' for hypothesis testing. "
-                f"Got '{ht_config.method}'. There is no parametric null "
-                f"variance formula for this coefficient "
-                f"(Hayes & Krippendorff 2007)."
-            )
-
-        # Permutation requires raw ratings
-        self._check_permutation_available()
-
-        n_categories = self.ratings.semantics.n_categories
-
-        # Compute observed Krippendorff's alpha
-        nij_array = category_counts(self.ratings.category_index, n_categories)
-        nij = NijMatrix(matrix=nij_array)
-        observed_ka = krippendorff_alpha(nij, weights=self.weights)
-
-        # Select permutation scheme
-        scheme_map = {
-            "within_rater_shuffle": within_rater_shuffle,
-            "pool_and_redistribute": pool_and_redistribute,
-        }
-        permute_fn = scheme_map.get(ht_config.scheme)
-        if permute_fn is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: unknown permutation scheme "
-                f"'{ht_config.scheme}'. Expected one of: "
-                f"{set(scheme_map.keys())}."
-            )
-
-        # Permutation loop
-        null_values = []
-        for permuted_array in permute_fn(
-            self.ratings.category_index,
-            n_permutations=ht_config.n_permutations,
-            random_state=ht_config.random_state,
-        ):
-            nij_perm = category_counts(permuted_array, n_categories)
-            nij_perm_obj = NijMatrix(matrix=nij_perm)
-            ka_perm = krippendorff_alpha(nij_perm_obj, weights=self.weights)
-            null_values.append(ka_perm)
-
-        null_distribution = np.array(null_values)
-
-        counts = self._permutation_p_value(
-            null_distribution, observed_ka, ht_config.alternative
-        )
-
-        return HypothesisTestResult(
-            alpha=ht_config.alpha,
-            reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-            method="permutation",
-            coefficient="krippendorff_alpha",
-            point=observed_ka,
-            z_statistic=None,
-            null_variance=None,
-            null_distribution=null_distribution,
-            n_permutations=ht_config.n_permutations,
-            **counts,
-        )
+        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 
@@ -308,56 +169,47 @@ class KrippendorffAlphaAnalyzer(WeightableGroupAnalyzer):
                 f"got {type(self.config).__name__}"
             )
 
-    def _estimate_from_nij(self, nij_array: np.ndarray) -> float:
+    def _estimate_from_input(self, data: EstimatorInput) -> float:
         """
-        Krippendorff's alpha from a counts matrix.
+        Krippendorff's alpha from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples -- bootstrap or jackknife, from ratings or from counts
-        -- is written once on my base classes in terms of this.
+        The only coefficient-specific step in my resampling.
         """
         from .agreement_functions.krippendorff import krippendorff_alpha
-        from ..intermediates.estimator_parts import NijMatrix
 
-        return krippendorff_alpha(
-            NijMatrix(matrix=nij_array), weights=self.weights
-        )
+        return krippendorff_alpha(data)
 
-    def _disagreement_parts(self, nij_array: np.ndarray) -> AgreementParts:
+    def _disagreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
-        Do and De on the counts the point estimate was computed from.
-
-        The same two functions krippendorff_alpha combines, so the result can
-        check that they rebuild the point estimate.
+        Return an object holding Do and De, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
-        nij = NijMatrix(matrix=nij_array)
         return AgreementParts(
             observed=observed_disagreement(nij, self.weights),
             chance=expected_disagreement(nij, self.weights),
             kind="disagreement",
-            weighted=self.weights is not None and not self.weights.is_identity,
+            # Declared weights label the result, identity included
+            weighted=self.weights is not None,
         )
 
-    def _result(
-        self, point: float, ci, bootstrap_distribution: np.ndarray | None
-    ) -> KrippendorffAlphaResult:
+    def _result(self, point: float, ci) -> KrippendorffAlphaResult:
         """
-        My result: the point, interval and draws ``estimate()`` (or a
+        My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
         from ..intermediates.results import KrippendorffAlphaResult
 
-        nij_array = self._nij_array()
         return KrippendorffAlphaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
-            bootstrap_distribution=bootstrap_distribution,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
-            parts=self._disagreement_parts(nij_array),
-            kappa_max=NotComputed(KAPPA_MAX_NOT_COMPUTED),
+            parts=self._disagreement_parts(self.estimator_input.nij),
+            kappa_max=NotComputed(reason=KAPPA_MAX_NOT_COMPUTED),
             agreement_profile=self._agreement_profile(),
             ci_method=self.config.ci_method,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
+            random_state=self.config.random_state,
         )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .weightable_individual_analyzer import WeightableIndividualAnalyzer
+from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
 from ..intermediates.results import CohenKappaResult, HypothesisTestResult
@@ -21,14 +21,13 @@ from .agreement_functions.individual_marginals import (
     rater_marginals,
     shared_rows,
 )
-from ..intermediates.data_profiles import AgreementProfile
 from ..intermediates.results import AgreementParts
 from ..intermediates.results.ci_results import ParametricCIResult
 
 _ERROR_PREFIX = "[CohenKappaAnalyzer] Error"
 
 
-class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
+class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
     """
     I am the analyzer for Cohen's kappa, the pairwise agreement coefficient
     with individual marginals.
@@ -38,63 +37,65 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
     weighted form (Cohen 1968) gives partial credit for near misses on ordinal
     data.
 
-    I validate that:
-    - Config is CohenKappaConfig
-    - Data contains exactly two raters (n_raters == 2)
+    I check that the config is a CohenKappaConfig and that there are exactly
+    two raters, after any injection. I supply the coefficient
+    (``_estimate_from_input``), my result (``_result``), and the parametric
+    null interval and test (Fleiss, Cohen & Everitt 1969). Analyzer does the
+    bootstrap and the permutation test.
 
-    I compute:
-    - Point estimate of Cohen's (weighted) kappa
-    - Confidence interval (bootstrap or parametric null)
-    - Return CohenKappaResult with all metadata
-
-    There is no NijMatrix path. Cohen's kappa reads rater identity -- who said
-    what -- and counts discard that. If you have only counts, you want Fleiss'
+    Cohen's kappa reads rater identity (who said what), and counts discard
+    that. If you have only counts, you want Fleiss'
     kappa or Scott's pi, not Cohen's.
 
-    There is no balance_profile or is_exact distinction. Cohen operates on the
-    subjects both raters rated (shared_rows), so the formula is always exact
-    on the pair it was given.
+    Unlike Fleiss' kappa, there is no is_exact distinction. Cohen operates on
+    the subjects both raters rated (shared_rows), so the formula is always
+    exact on the pair it was given.
 
     Attributes
     ----------
     ratings : Ratings
-        The ratings data (from Analyzer, always required).
+        The validated ratings data (from Analyzer).
     balance_profile : BalanceProfile
-        Describes the data structure (from Analyzer).
+        Describes the balance structure of the data (from Analyzer).
     rater_profile : RaterProfile
         Computed from ratings: who the raters are, how much each
         rated, how much each pair overlapped. Always present here:
         this coefficient needs rater identity.
+    weights : Weights | None
+        The weights declared by the semantics (from Analyzer).
+        None for unordered categories (unweighted).
+    estimator_input : EstimatorInput
+        What my coefficient is computed from: category_index, n_categories
+        and weights (from Analyzer).
     config : CohenKappaConfig
         The analysis configuration for Cohen's kappa.
-    estimator_input : EstimatorInput
-        Built from ratings, carrying category_index, n_categories, and weights.
-    weights : Weights | None
-        The weights declared by the semantics (from WeightableIndividualAnalyzer).
-        None for unordered categories (unweighted).
 
     References
     ----------
     Cohen, J. (1960). A coefficient of agreement for nominal scales.
-        Educational and Psychological Measurement, 20(1), 37--46.
-    Cohen, J. (1968). Weighted kappa: Nominal scale agreement provision
+        Educational and Psychological Measurement, 20(1), 37-46.
+    Cohen, J. (1968). Weighted kappa: Nominal scale agreement with provision
         for scaled disagreement or partial credit. Psychological Bulletin,
-        70(4), 213--220.
+        70(4), 213-220.
     Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample
         standard errors of kappa and weighted kappa. Psychological
-        Bulletin, 72(5), 323--327.
+        Bulletin, 72(5), 323-327.
     """
 
-    # Attribute declaration
+    # Has a weighted form: Analyzer reads the weights from the semantics
+    _ACCEPTS_WEIGHTS = True
 
-    # Populated at parent class Analyzer
+    # Label in hypothesis test results
+    _COEFFICIENT_KEY = "cohen_kappa"
+
+    # Attribute declarations
+
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
-    # Populated at parent class IndividualMarginalAnalyzer
-    estimator_input: EstimatorInput
-    # Populated at parent class WeightableIndividualAnalyzer
     weights: Weights | None
+    estimator_input: EstimatorInput
     # Checked at this level
     config: CohenKappaConfig
 
@@ -102,7 +103,8 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
 
     def __init__(self, ratings: Ratings, config: CohenKappaConfig) -> None:
         """
-        Initialize Cohen's kappa analyzer: validate config and rater count.
+        Run the parent's checks, then check the config type and the two
+        raters.
 
         Parameters
         ----------
@@ -114,9 +116,10 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
         Raises
         ------
         TypeError
-            If config is not CohenKappaConfig.
+            If ratings is not a Ratings object, or config is not
+            CohenKappaConfig.
         ValueError
-            If data does not contain exactly two raters.
+            If the ratings, after any injection, do not have exactly 2 raters.
         """
         # Call parent __init__ (validates ratings, config, computes BalanceProfile,
         # builds EstimatorInput, resolves weights)
@@ -133,131 +136,69 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa_w = 0 using the method specified in config.
-
-        Two methods are supported:
-        - "parametric_null": uses Fleiss, Cohen & Everitt (1969) null variance.
-          No bias correction -- the Fleiss (1979) bias correction +1/(N(n-1))
-          was derived for the multi-rater case and does not apply here.
-        - "permutation": builds null distribution by shuffling ratings.
-
-        Returns
-        -------
-        HypothesisTestResult
-            Test statistic, p-value, and metadata.
-
-        Raises
-        ------
-        ValueError
-            If config.hypothesis_test_config is None.
+        Test H₀: kappa = 0 by the method in config.hypothesis_test_config:
+        "parametric_null" (``_parametric_null_test``) or "permutation"
+        (``_permutation_test``).
         """
-        # Guard: hypothesis_test_config must be set
-        if self.config.hypothesis_test_config is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis_test_config is None. "
-                f"Set hypothesis_test_config in your config to use "
-                f"hypothesis testing."
-            )
+        if self._hypothesis_test_config().method == "parametric_null":
+            return self._parametric_null_test()
+        return self._permutation_test()
 
-        ht_config = self.config.hypothesis_test_config
-        n_categories = self.ratings.semantics.n_categories
+    def _parametric_null_test(self) -> HypothesisTestResult:
+        """
+        Test H₀: kappa = 0 with the Fleiss, Cohen & Everitt (1969) null
+        variance.
 
-        # Compute point estimate
-        point = cohen_kappa(self.estimator_input, self.weights)
+        No bias correction: the Fleiss, Nee & Landis (1979) correction
+        +1/(N(n-1)) was
+        derived for Fleiss' kappa, not for Cohen's.
+        """
+        from .variance_functions import cohen_null_variance
 
-        if ht_config.method == "parametric_null":
-            # Fleiss, Cohen & Everitt (1969): null variance for two raters
-            from .variance_functions import cohen_null_variance
+        ht_config = self._hypothesis_test_config()
+        point = cohen_kappa(self.estimator_input)
 
-            p_a, p_b = self._compute_marginals()
-            n_subjects = self._get_n_subjects()
-            weight_matrix = (
-                self.weights.matrix if self.weights is not None else None
-            )
+        p_a, p_b = self._compute_marginals()
+        n_subjects = self._get_n_subjects()
+        weight_matrix = (
+            self.weights.matrix if self.weights is not None else None
+        )
 
-            var_null = cohen_null_variance(
-                p_a, p_b, n_subjects, weight_matrix
-            )
-            se_null = np.sqrt(var_null)
+        var_null = cohen_null_variance(
+            p_a, p_b, n_subjects, weight_matrix
+        )
+        se_null = np.sqrt(var_null)
 
-            # No bias correction for two-rater case.
-            # The +1/(N(n-1)) correction in Fleiss (1979) Eq. 17 was derived
-            # for multi-rater kappa and does not apply to Cohen's kappa.
-            z = point / se_null
+        # No bias correction.
+        # The +1/(N(n-1)) correction in Fleiss, Nee & Landis (1979) Eq. 17
+        # was derived
+        # for Fleiss' kappa and does not apply to Cohen's kappa.
+        z = point / se_null
 
-            p_value = self._parametric_p_value(z, ht_config.alternative)
+        p_value = self._parametric_p_value(z, ht_config.alternative)
 
-            return HypothesisTestResult(
-                p_value=p_value,
-                alpha=ht_config.alpha,
-                reject_null=self._reject_null(p_value, ht_config.alpha),
-                method="parametric_null",
-                coefficient="cohen_kappa",
-                point=point,
-                z_statistic=z,
-                null_variance=var_null,
-                alternative=ht_config.alternative,
-            )
-
-        elif ht_config.method == "permutation":
-            # Permutation test: shuffle ratings to build null distribution
-            from .resampling_functions.permutation_resampling import (
-                within_rater_shuffle,
-                pool_and_redistribute,
-            )
-
-            scheme_map = {
-                "within_rater_shuffle": within_rater_shuffle,
-                "pool_and_redistribute": pool_and_redistribute,
-            }
-
-            scheme_fn = scheme_map.get(ht_config.scheme)
-            if scheme_fn is None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: unknown permutation scheme "
-                    f"'{ht_config.scheme}'. Expected one of: "
-                    f"{set(scheme_map.keys())}."
-                )
-
-            # Build null distribution
-            null_values = []
-
-            for permuted_array in scheme_fn(
-                self.ratings.category_index,
-                n_permutations=ht_config.n_permutations,
-                random_state=ht_config.random_state,
-            ):
-                ei = EstimatorInput(
-                    category_index=permuted_array,
-                    n_categories=n_categories,
-                    weights=self.weights,
-                )
-                kappa_perm = cohen_kappa(ei, self.weights)
-                null_values.append(kappa_perm)
-
-            null_distribution = np.array(null_values)
-
-            counts = self._permutation_p_value(
-                null_distribution, point, ht_config.alternative
-            )
-
-            return HypothesisTestResult(
-                alpha=ht_config.alpha,
-                reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-                method="permutation",
-                coefficient="cohen_kappa",
-                point=point,
-                null_distribution=null_distribution,
-                n_permutations=ht_config.n_permutations,
-                **counts,
-            )
-
-        else:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: unknown hypothesis test method "
-                f"'{ht_config.method}'. Expected 'parametric_null' or "
-                f"'permutation'."
-            )
+        return HypothesisTestResult(
+            coefficient_name=self._COEFFICIENT_KEY,
+            weights_type=self._weights_kind(),
+            weight_matrix=self._weight_matrix(),
+            point_estimate=point,
+            method="parametric_null",
+            alternative=ht_config.alternative,
+            p_value=p_value,
+            alpha=ht_config.alpha,
+            reject_null=self._reject_null(p_value, ht_config.alpha),
+            z_statistic=z,
+            null_variance=var_null,
+            null_variance_reference=self._null_variance_reference(),
+            # A parametric test draws no permutations
+            null_distribution=None,
+            n_resamples=None,
+            scheme=None,
+            random_state=None,
+            n_usable=None,
+            n_at_or_above=None,
+            n_at_or_below=None,
+        )
 
     # Private helpers -------------------------------------------------------- #
 
@@ -324,7 +265,7 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
         Returns
         -------
         tuple[np.ndarray, np.ndarray]
-            (p_a, p_b) -- each shape (K,), each summing to 1.
+            (p_a, p_b), each shape (K,), each summing to 1.
         """
         rows = shared_rows(self.estimator_input, 0, 1)
         marginals = rater_marginals(self.estimator_input, rows)
@@ -332,20 +273,23 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
 
     def _agreement_parts(self) -> AgreementParts:
         """
-        Po and Pe from the same function cohen_kappa is built from, so the
-        result can check that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         po, pe = cohen_parts(self.estimator_input, self.weights)
         return AgreementParts(
             observed=po,
             chance=pe,
             kind="agreement",
-            weighted=self.weights is not None and not self.weights.is_identity,
+            # Declared weights label the result, identity included
+            weighted=self.weights is not None,
         )
 
     def _kappa_max(self) -> float:
         """
-        The largest kappa the two raters' marginals allow (Cohen 1960).
+        The largest kappa the two raters' marginals allow (Cohen 1960 for
+        the unweighted case; weighted, see ``max_observed_agreement``).
 
         NaN when fewer than two subjects are shared, where kappa itself is
         NaN: there is no coefficient for it to bound.
@@ -355,94 +299,88 @@ class CohenKappaAnalyzer(WeightableIndividualAnalyzer):
         p_a, p_b = self._compute_marginals()
         return cohen_kappa_max(p_a, p_b, self.weights)
 
-    def _estimate_from_array(self, category_index: np.ndarray) -> float:
+    def _estimate_from_input(self, data: EstimatorInput) -> float:
         """
-        Cohen's kappa from a ratings array.
+        Cohen's kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples is written once on Analyzer in terms of this.
-
-        I build my own EstimatorInput because the array I am handed is a
-        resample, not the original data: rater identity matters to me, and it
-        is the column positions that carry it.
+        The only coefficient-specific step in my resampling. Rater identity
+        matters to me, and the column positions of data carry it.
         """
-        ei = EstimatorInput(
-            category_index=category_index,
-            n_categories=self.ratings.semantics.n_categories,
-            weights=self.weights,
-        )
-        return cohen_kappa(ei, self.weights)
+        return cohen_kappa(data)
 
-    def _parametric_null_ci(
-        self,
-        point: float,
-        p_a: np.ndarray,
-        p_b: np.ndarray,
-        n_subjects: int,
-    ) -> ParametricCIResult:
+    def _parametric_null_interval(self, point: float) -> ParametricCIResult:
         """
-        Compute confidence interval using Fleiss-Cohen-Everitt (1969) null
-        variance.
+        The interval from the Fleiss, Cohen & Everitt (1969) null variance,
+        for ``ci_method="parametric_null"``: no bootstrap, so no draws.
 
-        Parameters
-        ----------
-        point : float
-            The point estimate of kappa.
-        p_a : np.ndarray
-            Rater A's marginal proportions.
-        p_b : np.ndarray
-            Rater B's marginal proportions.
-        n_subjects : int
-            Number of subjects both raters rated.
-
-        Returns
-        -------
-        ParametricCIResult
-            Bounds, the level, and the variance they were built from.
+        The half-width comes from the variance of kappa under H₀: kappa = 0,
+        so the interval is centered on the observed estimate but scaled as
+        though the estimate were zero. The returned ParametricCIResult says
+        so whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
         from .variance_functions import cohen_null_variance
 
+        p_a, p_b = self._compute_marginals()
         weight_matrix = (
             self.weights.matrix if self.weights is not None else None
         )
 
-        var_null = cohen_null_variance(p_a, p_b, n_subjects, weight_matrix)
+        var_null = cohen_null_variance(
+            p_a, p_b, self._get_n_subjects(), weight_matrix
+        )
         se_null = np.sqrt(var_null)
         z_crit = stats.norm.ppf(1.0 - self.config.alpha / 2.0)
 
+        lower = point - z_crit * se_null
+        upper = point + z_crit * se_null
         return ParametricCIResult(
-            lower=point - z_crit * se_null,
-            upper=point + z_crit * se_null,
+            lower=lower,
+            upper=upper,
             alpha=self.config.alpha,
+            method_intended="parametric_null",
+            # No method ran when the formula gave no bounds (a NaN variance)
+            method_used=(
+                "parametric_null"
+                if np.isfinite(lower) and np.isfinite(upper) else None
+            ),
             variance_source="null",
+            variance_reference=self._null_variance_reference(),
         )
 
-    def _parametric_null_interval(self, point: float) -> ParametricCIResult:
-        """
-        The interval from Fleiss, Cohen & Everitt (1969) null variance, for
-        ``ci_method="parametric_null"``: no bootstrap, so no draws.
-        """
-        p_a, p_b = self._compute_marginals()
-        return self._parametric_null_ci(point, p_a, p_b, self._get_n_subjects())
+    def _null_variance_reference(self) -> str:
+        """Fleiss, Cohen & Everitt (1969): Eq. 9 weighted, Eq. 14 unweighted."""
+        from .variance_functions import (
+            COHEN_NULL_VARIANCE_REFERENCE,
+            COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE,
+        )
 
-    def _result(
-        self, point: float, ci, bootstrap_distribution: np.ndarray | None
-    ) -> CohenKappaResult:
+        weighted = self.weights is not None and not self.weights.is_identity
+        return (
+            COHEN_NULL_VARIANCE_REFERENCE if weighted
+            else COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE
+        )
+
+    def _result(self, point: float, ci) -> CohenKappaResult:
         """
-        My result: the point, interval and draws ``estimate()`` (or a
+        My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
         return CohenKappaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
-            bootstrap_distribution=bootstrap_distribution,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             parts=self._agreement_parts(),
             kappa_max=self._kappa_max(),
-            agreement_profile=AgreementProfile.build_from_ratings(self.ratings),
+            agreement_profile=self._agreement_profile(),
             ci_method=self.config.ci_method,
             weights_type=self._weights_kind(),
             weight_matrix=self._weight_matrix(),
+            # A parametric interval uses no random numbers, which results
+            # in no seed to record
+            random_state=(
+                None if self.config.ci_method == "parametric_null"
+                else self.config.random_state
+            ),
         )

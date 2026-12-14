@@ -10,6 +10,6 @@ balanced_data_only: false
 hypothesis_test:
   method: permutation
   scheme: within_rater_shuffle
-  n_permutations: 5000
+  n_resamples: 5000
   alpha: 0.05
   random_state: 42

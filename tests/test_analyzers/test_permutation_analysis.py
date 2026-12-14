@@ -177,7 +177,7 @@ def _subset_config(
 def _points(results: dict) -> dict:
     """Each pair's or subset's point; NaN where it was not computed."""
     return {
-        key: float("nan") if isinstance(unit, NotComputed) else unit.point
+        key: float("nan") if isinstance(unit, NotComputed) else unit.point_estimate
         for key, unit in results.items()
     }
 
@@ -339,22 +339,26 @@ class TestPermutationWeightsFromSemantics:
         assert result.weights_type == "identity"
         assert "weight" not in str(result).split("\n")[1]
 
-    def test_pairwise_gwet_refuses_ordered(self):
+    def test_pairwise_scott_refuses_ordered(self):
         config = PairwisePermutationConfig(
-            coefficient_to_compute="gwet_ac1",
-            config_of_coefficient=GwetAC1Config(n_resamples=20),
+            coefficient_to_compute="scotts_pi",
+            config_of_coefficient=ScottsConfig(n_resamples=20),
         )
-        with pytest.raises(ValueError, match="gwet_ac1 has no weighted form.*kind 'ordered'"):
+        with pytest.raises(ValueError, match="scotts_pi has no weighted form.*kind 'ordered'"):
             PairwisePermutationAnalysis(self._ordered(3), config)
 
-    def test_subset_gwet_refuses_ordered(self):
+    def test_subset_gwet_uses_the_weights(self):
+        """Every subset coefficient has a weighted form; Gwet's is AC2."""
+        ratings = self._ordered(3)
         config = SubsetPermutationConfig(
             coefficient_to_compute="gwet_ac1",
             config_of_coefficient=GwetAC1Config(n_resamples=20),
             subset_k=2,
         )
-        with pytest.raises(ValueError, match="gwet_ac1 has no weighted form.*kind 'ordered'"):
-            SubsetPermutationAnalysis(self._ordered(3), config)
+        result = SubsetPermutationAnalysis(ratings, config).run()
+        expected = ratings.semantics.categories.weight_matrix().tolist()
+        assert result.weights_type == "quadratic"
+        assert result.weight_matrix == expected
 
 
 class TestInjectionPipeline:
@@ -591,7 +595,7 @@ class TestPairwiseComputationA:
         result = PairwisePermutationAnalysis(ratings, config).run()
         assert result.bootstrap_mean_method is None
         assert result.bootstrap_ci_of_mean is None
-        assert result.bootstrap_distribution_of_mean is None
+        assert result.bootstrap_ci_of_mean is None
 
 
 class TestPairwiseComputationB:
@@ -619,7 +623,7 @@ class TestPairwiseComputationB:
         config = _pairwise_config(n_resamples=100)
         result = PairwisePermutationAnalysis(ratings, config).run()
         for pair, unit in result.pair_results.items():
-            dist = unit.bootstrap_distribution
+            dist = unit.confidence_interval.draws
             assert isinstance(dist, np.ndarray)
             assert dist.shape == (100,)
 
@@ -630,7 +634,7 @@ class TestPairwiseComputationB:
             ratings, _pairwise_config(n_resamples=20)
         ).run()
         assert sum(
-            isinstance(unit.bootstrap_distribution, np.ndarray)
+            isinstance(unit.confidence_interval.draws, np.ndarray)
             for unit in result.pair_results.values()
         ) == 21
 
@@ -643,7 +647,7 @@ class TestPairwiseComputationB:
         assert len(result.pair_results) == 21
         for unit in result.pair_results.values():
             assert isinstance(unit.confidence_interval, BootstrapCIResult)
-            assert unit.bootstrap_distribution.reason == (
+            assert unit.confidence_interval.draws.reason == (
                 "draws not kept: keep_draws false"
             )
 
@@ -654,10 +658,10 @@ class TestPairwiseComputationB:
         r1 = PairwisePermutationAnalysis(ratings, config).run()
         r2 = PairwisePermutationAnalysis(ratings, config).run()
         for pair in r1.pair_results:
-            assert r1.pair_results[pair].point == r2.pair_results[pair].point
+            assert r1.pair_results[pair].point_estimate == r2.pair_results[pair].point_estimate
             np.testing.assert_array_equal(
-                r1.pair_results[pair].bootstrap_distribution,
-                r2.pair_results[pair].bootstrap_distribution,
+                r1.pair_results[pair].confidence_interval.draws,
+                r2.pair_results[pair].confidence_interval.draws,
             )
 
     def test_different_seed_produces_different_bootstrap(self):
@@ -672,13 +676,13 @@ class TestPairwiseComputationB:
         # Observed values should be identical (same data)
         for pair in r1.pair_results:
             assert abs(
-                r1.pair_results[pair].point - r2.pair_results[pair].point
+                r1.pair_results[pair].point_estimate - r2.pair_results[pair].point_estimate
             ) < TOL
         # Bootstrap distributions should differ
         pair = sorted(r1.pair_results.keys())[0]
         assert not np.array_equal(
-            r1.pair_results[pair].bootstrap_distribution,
-            r2.pair_results[pair].bootstrap_distribution,
+            r1.pair_results[pair].confidence_interval.draws,
+            r2.pair_results[pair].confidence_interval.draws,
         )
 
 
@@ -730,7 +734,7 @@ class TestPairwiseSparseData:
         unit = result.pair_results[(0, 1)]
         assert isinstance(unit, NotComputed)
         assert unit.reason == "raters r0, r1 share 0 subjects"
-        others = [result.pair_results[p].point for p in [(0, 2), (1, 2)]]
+        others = [result.pair_results[p].point_estimate for p in [(0, 2), (1, 2)]]
         assert result.mean_over_pairs == pytest.approx(np.mean(others), abs=TOL)
 
 
@@ -745,8 +749,8 @@ class TestPairwiseComputationC:
         )
         result = PairwisePermutationAnalysis(ratings, config).run()
         assert result.bootstrap_mean_method == "correlated"
-        assert result.bootstrap_distribution_of_mean is not None
-        assert result.bootstrap_distribution_of_mean.shape == (100,)
+        assert result.bootstrap_ci_of_mean.draws is not None
+        assert result.bootstrap_ci_of_mean.draws.shape == (100,)
         ci = result.bootstrap_ci_of_mean
         assert ci is not None
         assert ci.lower <= ci.upper + TOL
@@ -760,8 +764,8 @@ class TestPairwiseComputationC:
         )
         result = PairwisePermutationAnalysis(ratings, config).run()
         assert result.bootstrap_mean_method == "independent"
-        assert result.bootstrap_distribution_of_mean is not None
-        assert result.bootstrap_distribution_of_mean.shape == (100,)
+        assert result.bootstrap_ci_of_mean.draws is not None
+        assert result.bootstrap_ci_of_mean.draws.shape == (100,)
         assert result.bootstrap_ci_of_mean is not None
 
     def test_correlated_wider_than_independent(self):
@@ -828,7 +832,7 @@ class TestPairwiseComputationC:
         r1 = PairwisePermutationAnalysis(ratings, config).run()
         r2 = PairwisePermutationAnalysis(ratings, config).run()
         np.testing.assert_array_equal(
-            r1.bootstrap_distribution_of_mean, r2.bootstrap_distribution_of_mean,
+            r1.bootstrap_ci_of_mean.draws, r2.bootstrap_ci_of_mean.draws,
         )
 
     def test_mean_bootstrap_reproducible(self):
@@ -841,8 +845,8 @@ class TestPairwiseComputationC:
         r1 = PairwisePermutationAnalysis(ratings, config).run()
         r2 = PairwisePermutationAnalysis(ratings, config).run()
         np.testing.assert_array_equal(
-            r1.bootstrap_distribution_of_mean,
-            r2.bootstrap_distribution_of_mean,
+            r1.bootstrap_ci_of_mean.draws,
+            r2.bootstrap_ci_of_mean.draws,
         )
 
 
@@ -899,16 +903,16 @@ class TestMeanUsesTheSamePairs:
         return np.array(expected)
 
     def test_correlated_draw_that_loses_a_pair_fails(self):
-        from interrater.analyzers.agreement_functions.rater_combinations import over_pairs
+        from interrater.analyzers.permutation_analysis.rater_combinations import estimate_pairs
 
         analysis = PairwisePermutationAnalysis(self._ratings(), self._config("correlated"))
         result = analysis.run()
         defined = sorted(p for p, v in _points(result.pair_results).items() if not np.isnan(v))
         assert len(defined) == 3
         expected = self._expected_correlated(
-            analysis, defined, lambda d: over_pairs(d, analysis.estimator)
+            analysis, defined, lambda d: estimate_pairs(d, analysis.estimator)
         )
-        draws = result.bootstrap_distribution_of_mean
+        draws = result.bootstrap_ci_of_mean.draws
         np.testing.assert_array_equal(np.isnan(draws), np.isnan(expected))
         np.testing.assert_allclose(draws[~np.isnan(draws)], expected[~np.isnan(expected)])
         # This data does lose pairs in some draws, and they are counted
@@ -923,13 +927,13 @@ class TestMeanUsesTheSamePairs:
         # coefficient's seed (see IndependentMeanDraws).
         rng = np.random.default_rng(42)
         sampled = np.array([
-            result.pair_results[p].bootstrap_distribution[
+            result.pair_results[p].confidence_interval.draws[
                 rng.integers(0, self.N, size=self.N)
             ]
             for p in defined
         ])
         expected = sampled.mean(axis=0)  # NaN if any pair's value is NaN
-        draws = result.bootstrap_distribution_of_mean
+        draws = result.bootstrap_ci_of_mean.draws
         np.testing.assert_array_equal(np.isnan(draws), np.isnan(expected))
         np.testing.assert_allclose(draws[~np.isnan(draws)], expected[~np.isnan(expected)])
         assert result.bootstrap_ci_of_mean.n_failed > 0
@@ -950,7 +954,7 @@ class TestMeanUsesTheSamePairs:
         assert np.isfinite(np.delete(jackknife, 1)).all()
 
     def test_subsets_follow_the_same_rule(self):
-        from interrater.analyzers.agreement_functions.rater_combinations import over_subsets
+        from interrater.analyzers.permutation_analysis.rater_combinations import estimate_subsets
 
         analysis = SubsetPermutationAnalysis(
             self._ratings(), self._config("correlated", SubsetPermutationConfig, subset_k=2)
@@ -958,9 +962,9 @@ class TestMeanUsesTheSamePairs:
         result = analysis.run()[2]
         defined = sorted(s for s, v in _points(result.subset_results).items() if not np.isnan(v))
         expected = self._expected_correlated(
-            analysis, defined, lambda d: over_subsets(d, analysis.estimator, 2)
+            analysis, defined, lambda d: estimate_subsets(d, analysis.estimator, 2)
         )
-        draws = result.bootstrap_distribution_of_mean
+        draws = result.bootstrap_ci_of_mean.draws
         np.testing.assert_array_equal(np.isnan(draws), np.isnan(expected))
         assert result.bootstrap_ci_of_mean.n_failed == int(np.isnan(expected).sum()) > 0
 
@@ -1005,7 +1009,7 @@ class TestPairwiseDifferentCoefficients:
 
         # For the pair (0,1) with very different marginals, values should differ
         assert abs(
-            r_cohen.pair_results[(0, 1)].point - r_scotts.pair_results[(0, 1)].point
+            r_cohen.pair_results[(0, 1)].point_estimate - r_scotts.pair_results[(0, 1)].point_estimate
         ) > 0.01
 
 
@@ -1209,7 +1213,7 @@ class TestSubsetComputationB:
         r = result.per_k_results[3]
 
         for subset, unit in _computed(r.subset_results).items():
-            ci, point = unit.confidence_interval, unit.point
+            ci, point = unit.confidence_interval, unit.point_estimate
             if ci.is_defined and not math.isnan(point):
                 assert ci.lower - TOL <= point <= ci.upper + TOL, (
                     f"subset {subset}: point {point:.4f} outside its own "
@@ -1222,7 +1226,7 @@ class TestSubsetComputationB:
         result = SubsetPermutationAnalysis(ratings, config).run()
         r = result.per_k_results[3]
         for unit in r.subset_results.values():
-            assert unit.bootstrap_distribution.shape == (100,)
+            assert unit.confidence_interval.draws.shape == (100,)
 
     def test_per_subset_draws_kept_past_the_old_limit(self):
         """2.0.0 dropped them above 120 subsets."""
@@ -1232,7 +1236,7 @@ class TestSubsetComputationB:
         ).run()
         r = result.per_k_results[3]
         assert sum(
-            isinstance(unit.bootstrap_distribution, np.ndarray)
+            isinstance(unit.confidence_interval.draws, np.ndarray)
             for unit in r.subset_results.values()
         ) == 220
 
@@ -1246,7 +1250,7 @@ class TestSubsetComputationB:
         assert len(r.subset_results) == 220
         for unit in r.subset_results.values():
             assert isinstance(unit.confidence_interval, BootstrapCIResult)
-            assert unit.bootstrap_distribution.reason == (
+            assert unit.confidence_interval.draws.reason == (
                 "draws not kept: keep_draws false"
             )
 
@@ -1258,8 +1262,8 @@ class TestSubsetComputationB:
         r2 = SubsetPermutationAnalysis(ratings, config).run()
         for subset in r1.per_k_results[3].subset_results:
             assert (
-                r1.per_k_results[3].subset_results[subset].point
-                == r2.per_k_results[3].subset_results[subset].point
+                r1.per_k_results[3].subset_results[subset].point_estimate
+                == r2.per_k_results[3].subset_results[subset].point_estimate
             )
 
 
@@ -1277,8 +1281,8 @@ class TestSubsetComputationC:
         result = SubsetPermutationAnalysis(ratings, config).run()
         r = result.per_k_results[3]
         assert r.bootstrap_mean_method == "correlated"
-        assert r.bootstrap_distribution_of_mean is not None
-        assert r.bootstrap_distribution_of_mean.shape == (100,)
+        assert r.bootstrap_ci_of_mean.draws is not None
+        assert r.bootstrap_ci_of_mean.draws.shape == (100,)
         assert r.bootstrap_ci_of_mean is not None
 
     def test_independent_mean_bootstrap(self):
@@ -1292,7 +1296,7 @@ class TestSubsetComputationC:
         result = SubsetPermutationAnalysis(ratings, config).run()
         r = result.per_k_results[3]
         assert r.bootstrap_mean_method == "independent"
-        assert r.bootstrap_distribution_of_mean is not None
+        assert r.bootstrap_ci_of_mean.draws is not None
         assert r.bootstrap_ci_of_mean is not None
 
 
@@ -1457,7 +1461,7 @@ class TestResultSummary:
             n_resamples=400, bootstrap_mean="correlated"
         )
         result = PairwisePermutationAnalysis(ratings, config).run()
-        draws = result.bootstrap_distribution_of_mean
+        draws = result.bootstrap_ci_of_mean.draws
         n_nan = int(np.isnan(draws).sum())
         assert n_nan > 0
         assert result.bootstrap_ci_of_mean.n_failed == n_nan
@@ -1505,10 +1509,10 @@ class TestKeepDrawsChangesNoNumber:
             if isinstance(ua, NotComputed):
                 assert ub.reason == ua.reason, key
                 continue
-            assert ua.point == ub.point or (np.isnan(ua.point) and np.isnan(ub.point)), key
+            assert ua.point_estimate == ub.point_estimate or (np.isnan(ua.point_estimate) and np.isnan(ub.point_estimate)), key
             assert ua.confidence_interval.summary() == ub.confidence_interval.summary(), key
         np.testing.assert_array_equal(
-            a.bootstrap_distribution_of_mean, b.bootstrap_distribution_of_mean,
+            a.bootstrap_ci_of_mean.draws, b.bootstrap_ci_of_mean.draws,
         )
         assert a.bootstrap_ci_of_mean.summary() == b.bootstrap_ci_of_mean.summary()
 
@@ -1522,9 +1526,9 @@ class TestKeepDrawsChangesNoNumber:
             for keep in (True, False)
         )
         for unit in _computed(kept.pair_results).values():
-            assert isinstance(unit.bootstrap_distribution, np.ndarray)
+            assert isinstance(unit.confidence_interval.draws, np.ndarray)
         for unit in _computed(tossed.pair_results).values():
-            assert isinstance(unit.bootstrap_distribution, NotComputed)
+            assert isinstance(unit.confidence_interval.draws, NotComputed)
         self._same(kept, tossed, kept.pair_results, tossed.pair_results)
 
     @pytest.mark.parametrize("method", ["correlated", "independent"])
@@ -1538,9 +1542,9 @@ class TestKeepDrawsChangesNoNumber:
             for keep in (True, False)
         )
         for unit in _computed(kept.subset_results).values():
-            assert isinstance(unit.bootstrap_distribution, np.ndarray)
+            assert isinstance(unit.confidence_interval.draws, np.ndarray)
         for unit in _computed(tossed.subset_results).values():
-            assert isinstance(unit.bootstrap_distribution, NotComputed)
+            assert isinstance(unit.confidence_interval.draws, NotComputed)
         self._same(kept, tossed, kept.subset_results, tossed.subset_results)
 
     def test_independent_mean_is_the_mean_of_picks_from_each_unit(self):
@@ -1550,7 +1554,7 @@ class TestKeepDrawsChangesNoNumber:
             n_resamples=50, bootstrap_mean="independent",
         )).run()
         draws = {
-            pair: unit.bootstrap_distribution
+            pair: unit.confidence_interval.draws
             for pair, unit in r.pair_results.items()
         }
         rng = np.random.default_rng(42)  # the coefficient's random_state
@@ -1558,7 +1562,7 @@ class TestKeepDrawsChangesNoNumber:
         for pair in sorted(draws):
             expected += draws[pair][rng.integers(0, 50, size=50)]
         np.testing.assert_allclose(
-            r.bootstrap_distribution_of_mean, expected / len(draws),
+            r.bootstrap_ci_of_mean.draws, expected / len(draws),
         )
 
 
@@ -1757,7 +1761,7 @@ class TestSubsetsNotComputed:
 
     def test_mean_leaves_them_out(self):
         result = self._run()
-        points = [unit.point for unit in _computed(result.subset_results).values()]
+        points = [unit.point_estimate for unit in _computed(result.subset_results).values()]
         assert 0 < len(points) < len(result.subset_results)
         assert result.mean_over_subsets == pytest.approx(np.nanmean(points), abs=TOL)
 
@@ -1795,7 +1799,52 @@ class TestResampleWithAnIdleRater:
         drops = np.array([
             0 not in child.choice(10, size=10, replace=True) for _ in range(n)
         ])
-        draws = unit.bootstrap_distribution
+        draws = unit.confidence_interval.draws
         assert drops.any()
         assert np.isnan(draws[drops]).all()
         assert unit.confidence_interval.n_failed == int(np.isnan(draws).sum())
+
+
+class TestTwoOrderedCategories:
+    """
+    Pairwise and subset analyses on two ordered categories: the weights are
+    the identity, so the numbers are the unweighted ones, and the result
+    keeps the declared weighting.
+    """
+
+    @staticmethod
+    def _ratings(categories):
+        from fixtures.through_cleaner import clean_ratings
+        from interrater.semantics.ratings_semantics import RatingsSemantics
+
+        index = np.random.default_rng(7).integers(0, 2, size=(40, 3)).astype(np.int8)
+        return clean_ratings(
+            category_index=index,
+            semantics=RatingsSemantics(raters=["r0", "r1", "r2"], categories=categories),
+        )
+
+    def _pair(self, categories):
+        config = PairwisePermutationConfig.build_from_dict({
+            "coefficient_to_compute": "cohen_kappa",
+            "config_of_coefficient": {"n_resamples": 50},
+        })
+        return PairwisePermutationAnalysis(self._ratings(categories), config).run()
+
+    def _subset(self, categories):
+        config = SubsetPermutationConfig.build_from_dict({
+            "coefficient_to_compute": "fleiss_kappa",
+            "subset_k": 2,
+            "config_of_coefficient": {"n_resamples": 50},
+        })
+        return SubsetPermutationAnalysis(self._ratings(categories), config).run()[2]
+
+    @pytest.mark.parametrize("run", ["_pair", "_subset"])
+    def test_runs_with_declared_weighting(self, run):
+        from interrater.semantics.categories import OrderedCategories, UnorderedCategories
+
+        names = ("no", "yes")
+        ordered = getattr(self, run)(OrderedCategories(names, weighting="quadratic"))
+        plain = getattr(self, run)(UnorderedCategories(names))
+        assert ordered.weights_type == "quadratic"
+        mean = "mean_over_pairs" if run == "_pair" else "mean_over_subsets"
+        assert getattr(ordered, mean) == pytest.approx(getattr(plain, mean), abs=1e-12)

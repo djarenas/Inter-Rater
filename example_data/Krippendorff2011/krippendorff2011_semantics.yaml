@@ -1,0 +1,7 @@
+# Krippendorff (2011)'s worked example: 4 observers rated 12 units on a
+# 1-5 scale. Declared unordered, so alpha is the nominal one (0.743).
+raters: ['A', 'B', 'C', 'D']
+categories:
+    kind: unordered
+    names: ['1', '2', '3', '4', '5']
+unique_subjects: true

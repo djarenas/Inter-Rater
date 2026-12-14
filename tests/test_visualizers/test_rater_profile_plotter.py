@@ -105,25 +105,18 @@ class TestConstruction:
         plotter = RaterProfilePlotter.build_from_result(result)
         assert plotter.rater_profile is result.rater_profile
 
-    def test_result_from_counts_refused_when_built(self, gappy):
-        result = KrippendorffAlphaAnalyzer.build_from_nij_matrix(
-            gappy.to_nij_matrix(), KrippendorffAlphaConfig(n_resamples=20, random_state=42),
-        ).estimate_from_nij_matrix()
-        with pytest.raises(ValueError, match="built from counts: no rater identity"):
-            RaterProfilePlotter.build_from_result(result)
-
     def test_not_a_result_refused(self, gappy):
         with pytest.raises(TypeError, match="PointEstimateResult or a PermutationResult"):
             RaterProfilePlotter.build_from_result(gappy)
 
     def test_not_a_rater_profile_refused(self, gappy):
         with pytest.raises(TypeError, match="must be a RaterProfile"):
-            RaterProfilePlotter(gappy)
+            RaterProfilePlotter(rater_profile=gappy)
 
     def test_annotate_must_be_bool(self, gappy):
         profile = RaterProfile.build_from_ratings(gappy)
         with pytest.raises(TypeError, match="annotate must be bool"):
-            RaterProfilePlotter(profile, annotate=1)
+            RaterProfilePlotter(rater_profile=profile, annotate=1)
 
 
 # -- draw_overlap ------------------------------------------------------------ #

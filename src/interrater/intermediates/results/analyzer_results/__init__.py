@@ -1,9 +1,5 @@
-"""Single-coefficient results: one point estimate, one interval, one dataset.
-
-Every class here descends from ``PointEstimateResult``, which is the shape an
-analyzer returns when it has estimated one coefficient. ``IndividualMarginalResult``
-is deliberately absent from ``__all__``: it is an internal base carrying the
-invariant that Cohen and Conger share, not a result any analyzer produces.
+"""
+Single-coefficient results: one point estimate, one interval, one dataset.
 """
 
 from .point_estimate_result import PointEstimateResult
@@ -17,10 +13,11 @@ from .conger_kappa_result import CongerKappaResult
 from .light_kappa_result import LightKappaResult
 
 # Config name -> the coefficient's result class, built from each class's own
-# COEFFICIENT. The one place a name like "fleiss_kappa" is looked up, for the
-# result class and for what the coefficient is called (NAME, SYMBOL).
+# COEFFICIENT_NAME. The one place a name like "fleiss_kappa" is looked up, for
+# the result class and for what the coefficient is called (PRINTED_NAME,
+# SYMBOL).
 COEFFICIENT_RESULTS: dict[str, type[PointEstimateResult]] = {
-    cls.COEFFICIENT: cls
+    cls.COEFFICIENT_NAME: cls
     for cls in (
         FleissKappaResult,
         ScottsPiResult,
@@ -35,7 +32,7 @@ COEFFICIENT_RESULTS: dict[str, type[PointEstimateResult]] = {
 
 
 def result_class_for(coefficient: str) -> type[PointEstimateResult]:
-    """The result class for a config name such as "fleiss_kappa"; raises if unknown."""
+    """The result class from a config name."""
     try:
         return COEFFICIENT_RESULTS[coefficient]
     except KeyError:

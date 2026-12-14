@@ -132,19 +132,19 @@ SIMPLE_SHARED = np.array(
 @pytest.fixture
 def balanced_nij():
     """Balanced NijMatrix: 4 subjects, 3 categories, 3 raters each."""
-    return NijMatrix(BALANCED_NIJ.copy())
+    return NijMatrix(matrix=BALANCED_NIJ.copy())
 
 
 @pytest.fixture
 def unbalanced_nij():
     """Unbalanced NijMatrix: 4 subjects, 2 categories, variable raters."""
-    return NijMatrix(UNBALANCED_NIJ.copy())
+    return NijMatrix(matrix=UNBALANCED_NIJ.copy())
 
 
 @pytest.fixture
 def simple_input():
     """EstimatorInput: 4 subjects, 2 raters, K=2, no empties."""
-    return EstimatorInput(SIMPLE_INDEX.copy(), SIMPLE_K)
+    return EstimatorInput(category_index=SIMPLE_INDEX.copy(), n_categories=SIMPLE_K, weights=None, subject_ids=None)
 
 
 @pytest.fixture
@@ -162,4 +162,4 @@ def linear_weights_k3():
 @pytest.fixture
 def simple_shared():
     """RaterSharedMatrix: 3 raters, pairs (0,1)=4, (0,2)=1, (1,2)=2."""
-    return RaterSharedMatrix(SIMPLE_SHARED.copy())
+    return RaterSharedMatrix(shared=SIMPLE_SHARED.copy())

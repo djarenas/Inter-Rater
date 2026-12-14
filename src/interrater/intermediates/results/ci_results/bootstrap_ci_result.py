@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from abc import abstractmethod
+from dataclasses import dataclass, field
+from typing import ClassVar
 
 import numpy as np
 
+from ...not_computed import NotComputed
 from .ci_result import CIResult
 
 _ERROR_PREFIX = "[BootstrapCIResult] Error"
-
-_VALID_METHODS = ("percentile", "bca")
 
 # Efron & Tibshirani (1986) section 9, p. 72: "B = 1000 is a rough minimum for
 # the number of Monte Carlo bootstraps necessary to compute the BC or BC_a
@@ -31,92 +32,117 @@ _MIN_RESAMPLES = {
 }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class BootstrapCIResult(CIResult):
     """
-    I am an interval from a bootstrap, and an honest account of what it was
-    computed from.
+    I am a confidence interval from a bootstrap, with useful information
+    about its interpretability and how it was computed.
 
-    I am what a CI method returns. I am not an analysis result and do not
-    inherit from one: I hold no point estimate, no coefficient name, and no
-    opinion about the data. Something that holds me supplies all of that.
-
-    I carry the number of resamples that failed rather than a verdict about
-    them. A resample fails when its coefficient is undefined -- a resample
-    containing only one category drives chance agreement to 1, and
-    (p_o - p_e) / (1 - p_e) has nothing to say. Those draws arrive as NaN and
-    are excluded from my bounds. How much that matters depends on whether
-    failing correlates with the coefficient's value, which no count can tell
-    you, so I report the count and leave the judgement to whoever holds me.
+    In addition to the attributes I inherit from CIResult, I also carry the
+    number of resamples that failed in the bootstrap (e.g. a resample fails
+    when its coefficient is undefined). Those draws arrive as NaN and are
+    excluded from my bounds. How much that matters depends on whether failing
+    correlates with the coefficient's value; I report the count and
+    leave the judgement to the user.
 
     I record both the method that was asked for and the method that ran. They
-    differ when BCa could not apply its own correction and fell back. That is
-    a real fallback, not a relabelling: when I say ``percentile`` the bias
-    correction was discarded too, and my bounds are plain quantiles.
+    differ when BCa could not apply its own correction and an analyzer
+    had to fall back to percentile method.
 
-    I also say when my bounds rest on fewer usable draws than my method is
-    normally given -- 1000 for BCa, 250 for percentile, from Efron &
-    Tibshirani (1986) section 9. I compare against the usable count rather
-    than the requested one, because 1000 draws with 900 failures leaves 100,
-    and 100 is what the quantiles were taken over. This is disclosure, not a
-    verdict: an interval from too few draws is noisy, not wrong, and nothing
-    here refuses to produce one. Unlike my other disclosures it does not
-    warn, because one analysis builds many of me -- a pairwise run makes one
-    per rater pair -- and fifteen identical warnings for one command teaches
-    people to silence warnings.
+    I hold the draws themselves (the point estimate computed on each
+    resample of the bootstrap) and check them against my counts: one draw
+    per resample, and as many non-finite draws as I counted failed.
+    Percentile and BCa child classes recompute their bounds from the draws
+    when the draws were kept; Empty child class checks that every draw
+    failed.
+
+    My printed form, summary() and my below_recommended_resamples property
+    say when my bounds rest on fewer usable draws than my method is normally
+    given. The recommended numbers are 1000 for BCa, 250 for percentile,
+    suggested by Efron & Tibshirani (1986) section 9. I compare against the
+    usable count (e.g. 1000 draws with 950 failures leaves 50).
+
+    I hold no coefficient name and no opinion about the data. Only my BCa
+    child holds a point estimate, the one its bias correction was measured
+    against.
 
     Attributes
     ----------
     n_resamples : int
         How many draws were handed to the CI method, failures included.
     n_failed : int
-        How many of those were unusable -- NaN, which is how an undefined
+        How many of those were unusable: NaN, which is how an undefined
         coefficient arrives, or infinite.
-    method_intended : str
-        The method that was asked for: 'percentile' or 'bca'. Set by which
-        CI function ran, never read from a config.
-    method_used : str | None
-        The method that actually produced my bounds, or None when no method
-        could be applied at all. None is an absence, not a substitution:
-        every resample failed, so there was nothing to take quantiles of.
-        Otherwise equal to method_intended, unless BCa fell back.
-    acceleration : float | None
-        BCa's acceleration constant. None whenever method_used is not 'bca',
-        including after a fallback -- an unused diagnostic stored anyway
-        invites someone to read it as applied.
-    bias_correction : float | None
-        BCa's z0. None whenever method_used is not 'bca', for the same reason.
+    draws : np.ndarray | NotComputed
+        The point estimate computed on each resample of the bootstrap,
+        shape (n_resamples,), NaN where a resample's coefficient was
+        undefined. NotComputed when they were not kept (a permutation
+        analysis with keep_draws false), saying why.
+    (method_intended and method_used are inherited from CIResult; mine are
+    'percentile' or 'bca', and BCa can fall back to percentile.)
+
+    Properties
+    ----------
+    n_usable : int
+        How many draws my bounds were actually computed from.
+    recommended_resamples : int | None
+        How many usable draws the method that ran is normally given. None
+        when no method ran.
+    below_recommended_resamples : bool
+        Whether my bounds rest on fewer usable draws than my method
+        expects. False when no method ran.
 
     See Also
     --------
     CIResult : my base, which holds the bounds and the level.
     """
 
+    # The methods I can report
+    _METHODS: ClassVar[frozenset[str]] = frozenset({"percentile", "bca"})
+
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
+    lower: float
+    upper: float
+    alpha: float
+    method_intended: str
+    method_used: str | None
+
+    # Populated at this level
     n_resamples:     int
     n_failed:        int
-    method_intended: str
-    method_used:     str | None
-    acceleration:    float | None = None
-    bias_correction: float | None = None
+    # Despite the "=", this is not a default value: draws must still be passed.
+    # In a dataclass, "= field(...)" attaches settings to an attribute. These
+    # two leave draws out of the == and repr methods that dataclass writes
+    # automatically: arrays compared with == give many True/False values, not
+    # one, and 1000 draws would flood the print.
+    draws:           np.ndarray | NotComputed = field(compare=False, repr=False)
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """
-        Validate my attributes after construction, before I freeze.
+        Validate my attributes after construction.
 
         Structural only. Each of these describes an interval no correct
         computation could have produced, so reaching one means a bug upstream
         rather than awkward data. Too few usable draws for the method that ran
-        is a real concern and not one of mine: it takes judgement, it has no
-        defensible cutoff, and whoever holds me is the one who can weigh it.
+        is a real concern, but is not one of mine. I hold the counts, so
+        whoever holds or prints me can weigh them.
         """
+        # Parent validates the bounds, alpha and both methods
+        try:
+            super().__post_init__()
+        except (ValueError, TypeError) as exc:
+            raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
         # Counts must be ints, and must agree with each other
         for name, value in (
             ("n_resamples", self.n_resamples), ("n_failed", self.n_failed)
         ):
-            if not isinstance(value, (int, np.integer)) or isinstance(value, bool):
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+            if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: {name} must be int, "
                     f"got {type(value).__name__}"
@@ -131,91 +157,71 @@ class BootstrapCIResult(CIResult):
                 f"got {self.n_failed}"
             )
 
-        # Something was always asked for
-        if self.method_intended not in _VALID_METHODS:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: method_intended must be one of "
-                f"{list(_VALID_METHODS)}, got {self.method_intended!r}"
-            )
+        # The draws, when kept, are the ones my counts describe
+        if not isinstance(self.draws, NotComputed):
+            if not isinstance(self.draws, np.ndarray):
+                raise TypeError(
+                    f"{_ERROR_PREFIX}: draws must be np.ndarray or "
+                    f"NotComputed, got {type(self.draws).__name__}"
+                )
+            if self.draws.ndim != 1:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: draws must be 1-dimensional, got "
+                    f"shape {self.draws.shape}"
+                )
+            if self.draws.size != self.n_resamples:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: there are {self.draws.size} draws but "
+                    f"n_resamples is {self.n_resamples}"
+                )
+            n_unusable = int(np.count_nonzero(~np.isfinite(self.draws)))
+            if n_unusable != self.n_failed:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: {n_unusable} draws are non-finite but "
+                    f"n_failed is {self.n_failed}"
+                )
 
-        # Something ran, or nothing did
-        if self.method_used is not None and self.method_used not in _VALID_METHODS:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: method_used must be None or one of "
-                f"{list(_VALID_METHODS)}, got {self.method_used!r}"
-            )
-
-        # Percentile has no failure that substitutes another method for it, so
-        # it either ran or nothing did. Only BCa can degrade.
-        if (
-            self.method_intended == "percentile"
-            and self.method_used not in ("percentile", None)
-        ):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: percentile cannot fall back, but method_used "
-                f"is {self.method_used!r}"
-            )
-
-        # Three facts that move together: a method runs only when some
-        # resample was usable, and bounds exist only when a method ran.
-        # Quantiles of nothing do not exist, and quantiles of a non-empty set
-        # of finite numbers are finite.
-        ran = self.method_used is not None
-        bounds_defined = bool(np.isfinite(self.lower) and np.isfinite(self.upper))
-
-        if ran != bounds_defined:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: bounds are defined if and only if a method "
-                f"ran, but method_used is {self.method_used!r} and bounds are "
-                f"({self.lower}, {self.upper})"
-            )
-        if ran != (self.n_usable > 0):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: a method runs if and only if some resample "
-                f"was usable, but method_used is {self.method_used!r} and "
-                f"{self.n_usable} of {self.n_resamples} resamples were usable"
-            )
-
-        # Diagnostics belong to BCa and only to BCa
-        diagnostics = (
-            ("acceleration", self.acceleration),
-            ("bias_correction", self.bias_correction),
-        )
-        if self.method_used == "bca":
-            for name, value in diagnostics:
-                if value is None:
-                    raise ValueError(
-                        f"{_ERROR_PREFIX}: {name} is required when method_used "
-                        f"is 'bca'"
-                    )
-                if not isinstance(value, (int, float, np.floating)) or isinstance(
-                    value, bool
-                ):
-                    raise TypeError(
-                        f"{_ERROR_PREFIX}: {name} must be float, "
-                        f"got {type(value).__name__}"
-                    )
-                if not np.isfinite(value):
-                    raise ValueError(
-                        f"{_ERROR_PREFIX}: {name} must be finite, got {value}"
-                    )
-            object.__setattr__(self, "acceleration", float(self.acceleration))
-            object.__setattr__(self, "bias_correction", float(self.bias_correction))
-        else:
-            for name, value in diagnostics:
-                if value is not None:
-                    raise ValueError(
-                        f"{_ERROR_PREFIX}: {name} must be None when method_used "
-                        f"is {self.method_used!r}, got {value}"
-                    )
-
-        # Parent validates the bounds and the level, and coerces them
+        # My child checks its method and its bounds
         try:
-            super().__post_init__()
+            self._check_method()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
+    @abstractmethod
+    def _check_method(self) -> None:
+        """Check my method, and my bounds against my draws. Each child says."""
+        # Just an extra precaution to ensure proper inheritance of the
+        # abstract method.
+        raise NotImplementedError(
+            f"{_ERROR_PREFIX}: _check_method() must be implemented by subclass"
+        )
+
     # Public API ------------------------------------------------------------- #
+
+    @staticmethod
+    def usable_draws(draws: np.ndarray) -> np.ndarray:
+        """The usable draws: the finite ones, as floats."""
+        values = np.asarray(draws, dtype=np.float64)
+        return values[np.isfinite(values)]
+
+    def compute_draw_moments(self) -> tuple[float | None, float | None]:
+        """
+        Mean and bootstrap standard error of my usable draws.
+
+        The standard error divides by B - 1, B being my usable draws (Efron
+        & Tibshirani 1986, eq. 2.4). The mean is None with no usable draw;
+        the standard error is None with fewer than two. Raises when my draws
+        were not kept.
+        """
+        if isinstance(self.draws, NotComputed):
+            raise ValueError(
+                f"{_ERROR_PREFIX}: my draws were not kept "
+                f"({self.draws.reason}), so they have no moments"
+            )
+        usable = self.usable_draws(self.draws)
+        mean = float(np.mean(usable)) if usable.size >= 1 else None
+        se = float(np.std(usable, ddof=1)) if usable.size >= 2 else None
+        return mean, se
 
     @property
     def n_usable(self) -> int:
@@ -226,9 +232,7 @@ class BootstrapCIResult(CIResult):
     def recommended_resamples(self) -> int | None:
         """
         How many usable draws the method that ran is normally given.
-
-        None when no method ran -- there is no recommendation for a thing
-        that did not happen, and the failure count already says everything.
+        None when no method ran.
         """
         if self.method_used is None:
             return None
@@ -245,57 +249,55 @@ class BootstrapCIResult(CIResult):
         minimum = self.recommended_resamples
         return minimum is not None and self.n_usable < minimum
 
-    @property
-    def degraded(self) -> bool:
+    def notes(self) -> list[str]:
         """
-        Whether a different method ran than the one asked for.
+        Additional information about the intervals in a list format
+        e.g. ["method: percentile [bca requested]", "12 failed"].
+        """
+        notes = []
+        if self.method_used is None or self.degraded:
+            notes.append(self._method_phrase())
+        if self.n_failed:
+            notes.append(self._failed_phrase())
+        return notes
 
-        False when nothing ran at all. That is an absence, not a
-        substitution, and ``method_used is None`` already says it.
+    def _method_phrase(self) -> str:
         """
-        return (
-            self.method_used is not None
-            and self.method_intended != self.method_used
-        )
+        'method: bca', or with the method asked for when another ran or
+        none did.
+        """
+        if self.method_used is None:
+            return f"method: none [{self.method_intended} requested]"
+        if self.degraded:
+            return f"method: {self.method_used} [{self.method_intended} requested]"
+        return f"method: {self.method_used}"
+
+    def _failed_phrase(self) -> str:
+        """'12 failed', or 'all 200 failed' when no draw was usable."""
+        if self.n_usable == 0:
+            return f"all {self.n_failed} failed"
+        return f"{self.n_failed} failed"
 
     def __str__(self) -> str:
         """
         Return a compact string representation of the interval.
 
-        Format: [0.481, 0.565] (95% CI, bca, n=1000)
-
-        A fallback is named rather than hidden, and so is a failure count,
-        a method that never ran at all, and bounds resting on fewer usable
-        draws than the method is normally given:
-
-            [0.481, 0.565] (95% CI, bca, n=1000)
-            [0.481, 0.565] (95% CI, percentile [bca requested], n=1000)
-            [0.481, 0.565] (95% CI, bca, n=1200, 12 failed)
-            [0.339, 0.551] (95% CI, bca, n=50, 50 usable, 1000 recommended)
-            [undefined] (95% CI, no method ran [bca requested], n=200, all 200 failed)
-
-        The third line is n=1200 rather than n=1000 deliberately. BCa asked
-        for exactly 1000 with any failure at all has fewer than 1000 usable,
-        so it would carry the recommendation clause too.
+        Examples:
+            [0.481, 0.565] (95% CI, method: bca, n=1000)
+            [0.481, 0.565] (95% CI, method: percentile [bca requested], n=1000)
+            [0.481, 0.565] (95% CI, method: bca, n=1200, 12 failed)
+            [0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
+            [undefined] (95% CI, method: none [bca requested], n=200, all 200 failed)
         """
         bounds = (
             f"[{self.lower:.3f}, {self.upper:.3f}]"
             if self.is_defined else "[undefined]"
         )
 
-        meta = [f"{self.confidence_level:.0%} CI"]
-        if self.method_used is None:
-            meta.append(f"no method ran [{self.method_intended} requested]")
-        elif self.degraded:
-            meta.append(f"{self.method_used} [{self.method_intended} requested]")
-        else:
-            meta.append(self.method_used)
+        meta = [f"{self.confidence_level:.0%} CI", self._method_phrase()]
         meta.append(f"n={self.n_resamples}")
         if self.n_failed:
-            meta.append(
-                f"all {self.n_failed} failed" if self.n_usable == 0
-                else f"{self.n_failed} failed"
-            )
+            meta.append(self._failed_phrase())
         if self.below_recommended_resamples:
             # Two facts side by side, with no verb between them for a reader
             # to misattach. An earlier wording, "B below 1000 recommended",
@@ -308,7 +310,8 @@ class BootstrapCIResult(CIResult):
 
     def summary(self) -> dict:
         """
-        Return my bounds, level, counts, methods, and diagnostics in plain types.
+        Return my bounds, level, counts, methods, and diagnostics in plain
+        types.
 
         Returns
         -------
@@ -317,8 +320,8 @@ class BootstrapCIResult(CIResult):
             (float), 'method_intended' (str), 'method_used' (str or None),
             'degraded', 'is_defined', 'below_recommended_resamples' (bool),
             'n_resamples', 'n_failed', 'n_usable' (int),
-            'recommended_resamples' (int or None), and 'acceleration',
-            'bias_correction' (float) only when method_used is 'bca'.
+            'recommended_resamples' (int or None). BCa adds 'acceleration'
+            and 'bias_correction' (float).
         """
         result = {
             "lower":            self.lower,
@@ -335,7 +338,4 @@ class BootstrapCIResult(CIResult):
             "recommended_resamples":      self.recommended_resamples,
             "below_recommended_resamples": self.below_recommended_resamples,
         }
-        if self.method_used == "bca":
-            result["acceleration"]    = self.acceleration
-            result["bias_correction"] = self.bias_correction
         return result

@@ -23,10 +23,10 @@ from interrater.contracts import EMPTY
 from interrater.intermediates.data_profiles.balance_profile import BalanceProfile
 from interrater.intermediates.data_profiles.rater_profile import RaterProfile
 from interrater.intermediates.data_profiles.rater_shared_matrix import RaterSharedMatrix
-from interrater.intermediates.estimator_parts.nij_matrix import NijMatrix
 from interrater.semantics.categories import UnorderedCategories
 from interrater.semantics.ratings_semantics import RatingsSemantics
 
+from fixtures.from_counts import ratings_from_counts
 from fixtures.through_cleaner import clean_ratings
 
 from .conftest import SIMPLE_SHARED
@@ -52,32 +52,15 @@ def gappy_ratings():
 
 
 def _balanced_profile(**overrides):
-    """Build a valid balanced BalanceProfile, overriding specific fields.
-
-    Default: 4 subjects, every subject rated 3 times.
-    """
-    defaults = dict(
-        is_balanced=True,
-        n_per_subject=np.array([3, 3, 3, 3]),
-        subject_counts={3: 4},
-        raters_per_subject=3,
-    )
+    """A balanced BalanceProfile: 4 subjects, every subject rated 3 times."""
+    defaults = dict(n_per_subject=np.array([3, 3, 3, 3]))
     defaults.update(overrides)
     return BalanceProfile(**defaults)
 
 
 def _unbalanced_profile(**overrides):
-    """Build a valid unbalanced BalanceProfile, overriding specific fields.
-
-    Default: 4 subjects, n_per_subject = [3, 2, 4, 2].
-    subject_counts = {2: 2, 3: 1, 4: 1}.
-    """
-    defaults = dict(
-        is_balanced=False,
-        n_per_subject=np.array([3, 2, 4, 2]),
-        subject_counts={2: 2, 3: 1, 4: 1},
-        raters_per_subject=None,
-    )
+    """An unbalanced BalanceProfile: 4 subjects, rated [3, 2, 4, 2] times."""
+    defaults = dict(n_per_subject=np.array([3, 2, 4, 2]))
     defaults.update(overrides)
     return BalanceProfile(**defaults)
 
@@ -91,13 +74,13 @@ class TestBalanceProfileConstruction:
     """How BalanceProfile validates and stores its fields."""
 
     def test_balanced_valid(self):
-        """A balanced profile with consistent fields is accepted."""
+        """Constant counts give a balanced profile."""
         bp = _balanced_profile()
         assert bp.is_balanced is True
         assert bp.raters_per_subject == 3
 
     def test_unbalanced_valid(self):
-        """An unbalanced profile with consistent fields is accepted."""
+        """Varying counts give an unbalanced profile."""
         bp = _unbalanced_profile()
         assert bp.is_balanced is False
         assert bp.raters_per_subject is None
@@ -106,7 +89,14 @@ class TestBalanceProfileConstruction:
         """BalanceProfile is immutable."""
         bp = _balanced_profile()
         with pytest.raises(AttributeError):
-            bp.is_balanced = False
+            bp.n_per_subject = np.array([2, 2, 2, 2])
+
+    def test_keeps_its_own_copy(self):
+        """A later edit to the caller's array does not reach me."""
+        counts = np.array([3, 3, 3, 3])
+        bp = BalanceProfile(n_per_subject=counts)
+        counts[0] = 2
+        assert bp.is_balanced is True
 
 
 class TestBalanceProfileValidationRejects:
@@ -128,6 +118,16 @@ class TestBalanceProfileValidationRejects:
         with pytest.raises(ValueError, match="n_per_subject is empty"):
             _balanced_profile(n_per_subject=np.array([], dtype=int))
 
+    def test_n_per_subject_not_integers(self):
+        """Counts of raters are integers: 2.5 is refused, not truncated."""
+        with pytest.raises(TypeError, match="must hold integers"):
+            _balanced_profile(n_per_subject=np.array([2.5, 2.5]))
+
+    def test_n_per_subject_not_1d(self):
+        """One entry per subject."""
+        with pytest.raises(ValueError, match="1-dimensional"):
+            _balanced_profile(n_per_subject=np.array([[3, 3], [3, 3]]))
+
     def test_n_per_subject_has_zero(self):
         """Every subject must have at least one rater."""
         with pytest.raises(ValueError, match="must be > 0"):
@@ -139,28 +139,32 @@ class TestBalanceProfileValidationRejects:
             _balanced_profile(n_per_subject=np.array([3, 0, 3, 3]))
 
 
-class TestBalanceProfileConsistencyRejects:
-    """Cross-field consistency checks between balanced/unbalanced state."""
+class TestBalanceProfileDerived:
+    """
+    is_balanced, subject_counts and raters_per_subject are worked out from
+    n_per_subject, so they cannot be passed and cannot disagree with it.
+    They used to be fields, and two contradictions were accepted:
+    is_balanced=False on constant counts, and a balanced profile with any
+    subject_counts at all.
+    """
 
-    def test_balanced_missing_raters_per_subject(self):
-        """Balanced profile must have raters_per_subject."""
-        with pytest.raises(ValueError, match="raters_per_subject must not be None"):
-            _balanced_profile(raters_per_subject=None)
+    @pytest.mark.parametrize(
+        "field", ["is_balanced", "subject_counts", "raters_per_subject"]
+    )
+    def test_cannot_be_passed(self, field):
+        with pytest.raises(TypeError, match=f"unexpected keyword argument '{field}'"):
+            _balanced_profile(**{field: None})
 
-    def test_balanced_n_per_subject_not_constant(self):
-        """Balanced but n_per_subject varies -- contradiction."""
-        with pytest.raises(ValueError, match="n_per_subject is not constant"):
-            _balanced_profile(n_per_subject=np.array([3, 3, 2, 3]))
+    def test_constant_counts_are_balanced(self):
+        """The first contradiction can no longer be built."""
+        assert BalanceProfile(n_per_subject=np.array([2, 2, 2])).is_balanced is True
 
-    def test_unbalanced_raters_per_subject_not_none(self):
-        """Unbalanced must have raters_per_subject=None."""
-        with pytest.raises(ValueError, match="raters_per_subject must be None"):
-            _unbalanced_profile(raters_per_subject=3)
+    def test_subject_counts_balanced(self):
+        """The second: a balanced profile's subject_counts are its counts."""
+        assert _balanced_profile().subject_counts == {3: 4}
 
-    def test_unbalanced_subject_counts_mismatch(self):
-        """subject_counts must match n_per_subject distribution."""
-        with pytest.raises(ValueError, match="subject_counts does not match"):
-            _unbalanced_profile(subject_counts={2: 1, 3: 2, 4: 1})
+    def test_subject_counts_unbalanced(self):
+        assert _unbalanced_profile().subject_counts == {2: 2, 3: 1, 4: 1}
 
 
 class TestBalanceProfileProperties:
@@ -171,46 +175,16 @@ class TestBalanceProfileProperties:
         bp = _balanced_profile()
         assert bp.n_subjects == 4
 
-    def test_n_raters_lower_bound(self):
-        """n_raters_lower_bound is max of n_per_subject."""
+    def test_max_raters_per_subject(self):
+        """max_raters_per_subject is max of n_per_subject."""
         bp = _unbalanced_profile()
-        assert bp.n_raters_lower_bound == 4  # max of [3, 2, 4, 2]
+        assert bp.max_raters_per_subject == 4  # max of [3, 2, 4, 2]
 
-    def test_n_raters_lower_bound_balanced(self):
-        """For balanced data, lower bound equals raters_per_subject."""
+    def test_max_raters_per_subject_balanced(self):
+        """For balanced data, it equals raters_per_subject."""
         bp = _balanced_profile()
-        assert bp.n_raters_lower_bound == 3
+        assert bp.max_raters_per_subject == 3
 
-
-
-class TestBalanceProfileFromNijMatrix:
-    """BalanceProfile.build_from_nij_matrix factory method."""
-
-    def test_from_balanced(self, balanced_nij):
-        """Balanced nij matrix produces a balanced profile, every field exact."""
-        bp = BalanceProfile.build_from_nij_matrix(balanced_nij)
-        assert bp.is_balanced is True
-        assert bp.raters_per_subject == 3
-        np.testing.assert_array_equal(bp.n_per_subject, [3, 3, 3, 3])
-        assert bp.subject_counts == {3: 4}
-        # All counts can say about the raters is a lower bound
-        assert bp.n_raters_lower_bound == 3
-
-    def test_from_unbalanced(self, unbalanced_nij):
-        """Unbalanced nij matrix produces an unbalanced profile, every field exact."""
-        bp = BalanceProfile.build_from_nij_matrix(unbalanced_nij)
-        assert bp.is_balanced is False
-        assert bp.raters_per_subject is None
-        np.testing.assert_array_equal(bp.n_per_subject, [3, 2, 4, 2])
-        assert bp.subject_counts == {2: 2, 3: 1, 4: 1}
-        # Lower bound = max of n_per_subject
-        assert bp.n_raters_lower_bound == 4
-
-    def test_all_zeros_raises(self):
-        """Nij matrix where every row sums to zero raises."""
-        nij = NijMatrix(np.zeros((3, 2), dtype=np.int32))
-        with pytest.raises(ValueError, match="all subjects have zero raters"):
-            BalanceProfile.build_from_nij_matrix(nij)
 
 
 class TestBalanceProfileSummary:
@@ -222,7 +196,7 @@ class TestBalanceProfileSummary:
         s = bp.summary()
         assert s["is_balanced"] is True
         assert s["n_subjects"] == 4
-        assert s["n_raters_lower_bound"] == 3
+        assert s["max_raters_per_subject"] == 3
         assert s["raters_per_subject"] == 3
         assert "subject_counts" not in s
 
@@ -231,14 +205,14 @@ class TestBalanceProfileSummary:
         bp = _unbalanced_profile()
         s = bp.summary()
         assert s["is_balanced"] is False
-        assert s["n_raters_lower_bound"] == 4
+        assert s["max_raters_per_subject"] == 4
         assert s["subject_counts"] == {2: 2, 3: 1, 4: 1}
         assert "raters_per_subject" not in s
 
     def test_summary_has_no_rater_fields(self, balanced_nij):
-        """The same keys from ratings or counts: the subject side only."""
-        s = BalanceProfile.build_from_nij_matrix(balanced_nij).summary()
-        assert set(s) == {"is_balanced", "n_subjects", "n_raters_lower_bound", "raters_per_subject"}
+        """The subject side only; who rated what is RaterProfile's."""
+        s = BalanceProfile.build_from_ratings(ratings_from_counts(balanced_nij.matrix)).summary()
+        assert set(s) == {"is_balanced", "n_subjects", "max_raters_per_subject", "raters_per_subject"}
 
 
 # ============================================================================ #
@@ -251,17 +225,17 @@ class TestRaterSharedMatrixConstruction:
 
     def test_valid(self):
         """A valid symmetric integer matrix is accepted."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         assert m.n_raters == 3
 
     def test_coerces_list_to_ndarray(self):
         """A nested list is coerced to ndarray via np.asarray."""
-        m = RaterSharedMatrix([[10, 4], [4, 8]])
+        m = RaterSharedMatrix(shared=[[10, 4], [4, 8]])
         assert isinstance(m.shared, np.ndarray)
 
     def test_frozen(self):
         """RaterSharedMatrix is immutable."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         with pytest.raises(AttributeError):
             m.shared = np.eye(3, dtype=int)
 
@@ -272,38 +246,38 @@ class TestRaterSharedMatrixValidationRejects:
     def test_not_square(self):
         """Matrix must be square."""
         with pytest.raises(ValueError, match="square matrix"):
-            RaterSharedMatrix(np.array([[1, 2, 3], [3, 2, 1]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[1, 2, 3], [3, 2, 1]], dtype=int))
 
     def test_too_small(self):
         """At least 2 raters required -- one rater has no pairs."""
         with pytest.raises(ValueError, match="at least 2 raters"):
-            RaterSharedMatrix(np.array([[5]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[5]], dtype=int))
 
     def test_float_dtype(self):
         """Counts must be integers, not floats."""
         with pytest.raises(TypeError, match="integers"):
-            RaterSharedMatrix(np.array([[10.0, 4.0], [4.0, 8.0]]))
+            RaterSharedMatrix(shared=np.array([[10.0, 4.0], [4.0, 8.0]]))
 
     def test_not_symmetric(self):
         """How many subjects two raters share cannot depend on order."""
         with pytest.raises(ValueError, match="symmetric"):
-            RaterSharedMatrix(np.array([[10, 4], [5, 8]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[10, 4], [5, 8]], dtype=int))
 
     def test_negative_count(self):
         """Counts of subjects cannot be negative."""
         with pytest.raises(ValueError, match="negative count"):
-            RaterSharedMatrix(np.array([[10, -1], [-1, 8]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[10, -1], [-1, 8]], dtype=int))
 
     def test_off_diag_exceeds_diagonal(self):
         """A pair cannot share more subjects than either member rated."""
         # rater 0 rated 5 subjects, but allegedly shares 6 with rater 1.
         with pytest.raises(ValueError, match="sharing"):
-            RaterSharedMatrix(np.array([[5, 6], [6, 8]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[5, 6], [6, 8]], dtype=int))
 
     def test_error_prefix(self):
         """Every error starts with [RaterSharedMatrix] Error."""
         with pytest.raises(ValueError, match=r"\[RaterSharedMatrix\] Error"):
-            RaterSharedMatrix(np.array([[5]], dtype=int))
+            RaterSharedMatrix(shared=np.array([[5]], dtype=int))
 
 
 class TestRaterSharedMatrixProperties:
@@ -405,28 +379,28 @@ class TestRaterSharedMatrixEquality:
 
     def test_equal(self):
         """Two matrices with the same data are equal."""
-        a = RaterSharedMatrix(SIMPLE_SHARED.copy())
-        b = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        a = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
+        b = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         assert a == b
 
     def test_not_equal(self):
         """Different data produces not-equal."""
-        a = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        a = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         other = SIMPLE_SHARED.copy()
         other[0, 1] = 3
         other[1, 0] = 3
-        b = RaterSharedMatrix(other)
+        b = RaterSharedMatrix(shared=other)
         assert a != b
 
     def test_not_hashable(self):
         """__hash__ is None, so hash() raises TypeError."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         with pytest.raises(TypeError):
             hash(m)
 
     def test_not_equal_to_other_type(self):
         """Comparison with a non-RaterSharedMatrix returns NotImplemented."""
-        m = RaterSharedMatrix(SIMPLE_SHARED.copy())
+        m = RaterSharedMatrix(shared=SIMPLE_SHARED.copy())
         assert m != "not a matrix"
 
 
@@ -442,7 +416,7 @@ class TestRaterSharedMatrixBuildFromRatings:
 
     def test_edit_to_callers_array_does_not_reach_it(self):
         arr = SIMPLE_SHARED.copy()
-        m = RaterSharedMatrix(arr)
+        m = RaterSharedMatrix(shared=arr)
         arr[0, 0] = 99
         assert m.shared[0, 0] == SIMPLE_SHARED[0, 0]
 
@@ -459,7 +433,7 @@ def _rater_profile(**overrides):
         rater_names=("a", "b", "c"),
         n_subjects=4,
         n_per_rater=per,
-        rater_overlap=RaterSharedMatrix(np.minimum.outer(per, per)),
+        rater_overlap=RaterSharedMatrix(shared=np.minimum.outer(per, per)),
     )
     defaults.update(overrides)
     return RaterProfile(**defaults)
@@ -492,14 +466,19 @@ class TestRaterProfile:
         with pytest.raises(ValueError, match=r"n_per_rater has shape \(3,\) but there are 2 raters"):
             _rater_profile(rater_names=("a", "b"))
 
+    def test_counts_must_be_integers(self):
+        """Counts of subjects are integers: 3.5 is refused, not truncated."""
+        with pytest.raises(TypeError, match="n_per_rater must hold integers"):
+            _rater_profile(n_per_rater=np.array([4.0, 4.0, 3.5]))
+
     def test_counts_within_the_subjects(self):
         per = np.array([5, 4, 3])
         with pytest.raises(ValueError, match="between 0 and the 4 subjects"):
-            _rater_profile(n_per_rater=per, rater_overlap=RaterSharedMatrix(np.minimum.outer(per, per)))
+            _rater_profile(n_per_rater=per, rater_overlap=RaterSharedMatrix(shared=np.minimum.outer(per, per)))
 
     def test_overlap_diagonal_matches_the_counts(self):
         with pytest.raises(ValueError, match="rater_overlap says the raters rated"):
-            _rater_profile(rater_overlap=RaterSharedMatrix(np.full((3, 3), 3)))
+            _rater_profile(rater_overlap=RaterSharedMatrix(shared=np.full((3, 3), 3)))
 
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[RaterProfile\] Error"):

@@ -8,14 +8,14 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..analysis_result import AnalysisResult
+from ..panel_result import PanelResult
 from ..analyzer_results import result_class_for
 
 if TYPE_CHECKING:
-    import pandas as pd
-
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    import pandas as pd
+
     from ..ci_results.bootstrap_ci_result import BootstrapCIResult
 
 _ERROR_PREFIX = "[PermutationResult] Error"
@@ -30,60 +30,26 @@ INDEPENDENT_MEAN_CAVEAT = (
 # A coefficient's printed name, symbol and result class all come from its
 # result class (analyzer_results.result_class_for), so nothing here spells them.
 
-# The weightings a result can record; "identity" is unweighted
-_WEIGHTS_TYPES = ("identity", "linear", "quadratic", "custom")
 
-
-def has_weighted_form(coefficient: str) -> bool:
-    """Whether the coefficient's own result records a weighting."""
-    return "weights_type" in result_class_for(coefficient).__dataclass_fields__
-
-
-def raters_phrase(rater_profile: RaterProfile) -> str:
-    """'4 raters'. A permutation result always knows its raters exactly."""
-    return f"{rater_profile.n_raters} raters"
-
-
-def interval_notes(ci: BootstrapCIResult) -> list[str]:
-    """
-    What a per-pair or per-subset interval needs said beside its bounds.
-
-    The method that ran, when it is not the one asked for, and failed draws.
-    The level, method and draw count are the same for every row, so they
-    are said once, in the column heading and the header lines.
-    """
-    notes = []
-    if ci.method_used is None:
-        notes.append(f"no method ran [{ci.method_intended} requested]")
-    elif ci.degraded:
-        notes.append(f"{ci.method_used} [{ci.method_intended} requested]")
-    if ci.n_failed:
-        notes.append(
-            f"all {ci.n_failed} failed" if ci.n_usable == 0
-            else f"{ci.n_failed} failed"
-        )
-    return notes
-
-
-@dataclass(frozen=True)
-class PermutationResult(AnalysisResult):
+@dataclass(frozen=True, kw_only=True)
+class PermutationResult(PanelResult):
     """
     I am the base result for permutation analysis across rater subsets.
 
     I am the permutation-branch counterpart of PointEstimateResult. Where
     PointEstimateResult holds one number for one coefficient, my children
-    hold C(n_raters, k) numbers -- one per subset or pair -- plus summary
+    hold C(n_raters, k) numbers (one per subset or pair), plus summary
     statistics and bootstrap intervals. The two branches share
-    AnalysisResult as their root but are otherwise independent.
+    PanelResult as their root but are otherwise independent.
 
-    I hold only what both children genuinely share:
-    - Which coefficient was computed
-    - How confidence intervals were computed
-    - The structural metadata of the dataset
+    I hold only what all my child classes share: which coefficient was
+    computed. The panel's profiles, the interval method and the weighting
+    are held and checked by my parent, PanelResult, as for a
+    PointEstimateResult.
 
-    All statistical substance -- observed values, means, bootstrap
-    distributions, per-pair or per-subset CIs -- lives on the children,
-    where the vocabulary and semantics belong. Pairwise talks about
+    All statistical substance (observed values, means, bootstrap
+    distributions, per-pair or per-subset CIs) lives on the child
+    classes, where the vocabulary and semantics belong. Pairwise talks about
     "pairs," subset talks about "subsets." The parent does not impose
     either vocabulary.
 
@@ -93,53 +59,48 @@ class PermutationResult(AnalysisResult):
         Coefficient computed on every C(n_raters, 2) pair of raters.
     SubsetPermutationResult
         Coefficient computed on every C(n_raters, k) subset of raters.
+    MultiKSubsetResult
+        One SubsetPermutationResult per subset size k.
 
     Attributes
     ----------
     coefficient_name : str
         Which coefficient was computed: "cohen_kappa", "scotts_pi",
         "conger_kappa", etc.
-    ci_method : str
-        How confidence intervals were computed: "percentile" or "bca".
-        Permutation results have no closed-form null variance (subsets
-        sharing a rater are correlated), so "parametric_null" is not
-        available.
-    balance_profile : BalanceProfile
-        Structural metadata about the full dataset (before subsetting):
-        n_subjects and how many ratings each got.
-    rater_profile : RaterProfile
-        The panel's raters: names in position order as the semantics name
-        them (injected raters included), how much each rated, and how much
-        each pair overlapped. Always present: permutation needs rater
-        identity. Pairs and subsets are keyed by position, e.g. (0, 2);
-        everything shown to people -- the printed table, to_frame,
-        summary, plots -- names them through rater_names.
-    weights_type : str
-        The weighting every pair or subset was computed with: "identity"
-        (unweighted), "linear", "quadratic" or "custom". The mean is over
-        those coefficients, so it is weighted the same way. Always
-        "identity" for a coefficient with no weighted form.
-    weight_matrix : list[list[float]] | None
-        The weight matrix that was used, as nested lists; None when
-        unweighted. Every pair or subset that records weights must have
-        this same matrix.
+    (Inherited from PanelResult: balance_profile, the full panel before
+    subsetting; rater_profile, the panel's raters in position order,
+    injected ones included, through which every pair and subset is named;
+    ci_method, "percentile" or "bca"; weights_type and weight_matrix,
+    the weighting every pair or subset was computed with, always
+    "identity" for a coefficient with no weighted form; and random_state,
+    the seed every pair's or subset's bootstrap stream was spawned from.)
+
+    Properties
+    ----------
+    rater_names : tuple[str, ...]
+        The raters in position order, read from rater_profile.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
-    coefficient_name: str
-    ci_method: str
+    # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
+    ci_method: str
     weights_type: str
     weight_matrix: list[list[float]] | None
+    random_state: int | None
+
+    # Populated at this level
+    coefficient_name: str
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate permutation result attributes."""
 
-        # Validate coefficient_name
+        # Before my parent's checks, not after: PanelResult asks
+        # _accepts_weights(), which looks my coefficient_name up
         if not isinstance(self.coefficient_name, str):
             raise TypeError(
                 f"{_ERROR_PREFIX}: coefficient_name must be str, "
@@ -150,82 +111,28 @@ class PermutationResult(AnalysisResult):
                 f"{_ERROR_PREFIX}: coefficient_name must be non-empty"
             )
 
-        # Validate ci_method
-        if not isinstance(self.ci_method, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ci_method must be str, "
-                f"got {type(self.ci_method).__name__}"
-            )
-        if self.ci_method not in {"percentile", "bca"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method must be 'percentile' or 'bca', "
-                f"got '{self.ci_method}'. Permutation results have no "
-                f"closed-form null variance (subsets are correlated), so "
-                f"'parametric_null' is not available."
-            )
-
-        # Validate balance_profile
-        if self.balance_profile is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: balance_profile must not be None"
-            )
-
-        from ...data_profiles.balance_profile import BalanceProfile
-
-        if not isinstance(self.balance_profile, BalanceProfile):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: balance_profile must be BalanceProfile, "
-                f"got {type(self.balance_profile).__name__}"
-            )
-
+        # The profiles, interval method and weighting, checked by my parent
         try:
-            self._check_rater_profile()
-            self._check_weights()
+            super().__post_init__()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-    def _check_weights(self) -> None:
-        """The weighting is stated, and a coefficient with no weighted form has none."""
-        if self.weights_type not in _WEIGHTS_TYPES:
+        self._check_seed_used()
+
+    def _check_seed_used(self) -> None:
+        """
+        Every pair or subset is bootstrapped (there is no parametric null for
+        a permutation analysis), which results in a seed always being used.
+        """
+        if self.random_state is None:
             raise ValueError(
-                f"weights_type must be one of {list(_WEIGHTS_TYPES)}, "
-                f"got {self.weights_type!r}"
-            )
-        if (self.weights_type == "identity") != (self.weight_matrix is None):
-            raise ValueError(
-                f"weight_matrix must be None exactly when weights_type is "
-                f"'identity' (unweighted); got weights_type "
-                f"{self.weights_type!r} with "
-                f"{'no matrix' if self.weight_matrix is None else 'a matrix'}"
-            )
-        if self.weight_matrix is not None:
-            matrix = np.asarray(self.weight_matrix, dtype=float)
-            if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
-                raise ValueError(
-                    f"weight_matrix must be square, got shape {matrix.shape}"
-                )
-        if self.weights_type != "identity" and not has_weighted_form(self.coefficient_name):
-            raise ValueError(
-                f"{self.coefficient_name} has no weighted form, so "
-                f"weights_type must be 'identity', got {self.weights_type!r}"
+                f"{_ERROR_PREFIX}: random_state must be the seed every "
+                f"bootstrap was spawned from, got None"
             )
 
-    def _check_rater_profile(self) -> None:
-        """A RaterProfile, which checks its own names and counts."""
-        from ...data_profiles.rater_profile import RaterProfile
-
-        if not isinstance(self.rater_profile, RaterProfile):
-            raise TypeError(
-                f"rater_profile must be RaterProfile, got "
-                f"{type(self.rater_profile).__name__}"
-            )
-        # Both profiles describe the same panel
-        n_subjects = getattr(self.balance_profile, "n_subjects", None)
-        if n_subjects is not None and self.rater_profile.n_subjects != n_subjects:
-            raise ValueError(
-                f"rater_profile has {self.rater_profile.n_subjects} subjects "
-                f"but balance_profile has {n_subjects}"
-            )
+    def _accepts_weights(self) -> bool:
+        """Whether my coefficient's own result records a weighting."""
+        return result_class_for(self.coefficient_name)._ACCEPTS_WEIGHTS
 
     @property
     def rater_names(self) -> tuple[str, ...]:
@@ -263,7 +170,7 @@ class PermutationResult(AnalysisResult):
         -------
         pd.DataFrame
             Columns: raters (by name, "ann, cat"), positions (the key in
-            pair_results or subset_results, "0, 2"), estimate, ci_lower,
+            pair_results or subset_results, "0, 2"), point_estimate, ci_lower,
             ci_upper, point_outside_interval, method_used, n_failed,
             subjects, not_computed.
             Undefined or empty values are NaN, in text columns too, so the
@@ -279,7 +186,7 @@ class PermutationResult(AnalysisResult):
                 {
                     "raters": self._named(raters),
                     "positions": ", ".join(map(str, raters)),
-                    "estimate": float(value),
+                    "point_estimate": float(value),
                     "ci_lower": float(ci.lower) if ci is not None else nan,
                     "ci_upper": float(ci.upper) if ci is not None else nan,
                     "point_outside_interval": outside if outside is not None else nan,
@@ -296,7 +203,7 @@ class PermutationResult(AnalysisResult):
                 for raters, value, ci, outside, subjects, reason in self._units()
             ],
             columns=[
-                "raters", "positions", "estimate", "ci_lower", "ci_upper",
+                "raters", "positions", "point_estimate", "ci_lower", "ci_upper",
                 "point_outside_interval", "method_used", "n_failed",
                 "subjects", "not_computed",
             ],
@@ -311,16 +218,14 @@ class PermutationResult(AnalysisResult):
         Returns
         -------
         dict
-            Keys: coefficient_name, ci_method, weights_type,
-            weight_matrix, balance, raters.
+            Keys: coefficient_name, chance_model (the coefficient's
+            CHANCE_MODEL), ci_method, weights_type, weight_matrix,
+            random_state, balance, raters.
         """
         return {
             "coefficient_name": self.coefficient_name,
-            "ci_method": self.ci_method,
-            "weights_type": self.weights_type,
-            "weight_matrix": self.weight_matrix,
-            "balance": self.balance_profile.summary(),
-            "raters": self.rater_profile.summary(),
+            "chance_model": result_class_for(self.coefficient_name).CHANCE_MODEL,
+            **self._panel_summary(),
         }
 
     # Printed form, shared by pairs and subsets ------------------------------ #
@@ -345,7 +250,7 @@ class PermutationResult(AnalysisResult):
                 rows.append((raters, float("nan"), None, None, None, unit.reason))
             else:
                 rows.append((
-                    raters, float(unit.point), unit.confidence_interval,
+                    raters, float(unit.point_estimate), unit.confidence_interval,
                     unit.point_outside_interval,
                     unit.balance_profile.n_subjects, None,
                 ))
@@ -355,13 +260,12 @@ class PermutationResult(AnalysisResult):
         self, results: dict, k: int, n_units: int, mean: float, word: str,
     ) -> None:
         """
-        My pairs or subsets are the results they claim to be, and the mean
-        is theirs.
+        My pairs or subsets are the results they claim to be, all of them,
+        and the mean is theirs.
 
         Each unit is the coefficient's own result class or NotComputed, keyed
         by a sorted tuple of k rater indices, built with my interval method.
-        The mean must be the mean of the units' points that are defined: a
-        mean that disagrees with its own units was built from something else.
+        The mean must be the average of point_estimates that are defined.
         """
         from ...not_computed import NotComputed
         from ..analyzer_results.point_estimate_result import PointEstimateResult
@@ -371,20 +275,31 @@ class PermutationResult(AnalysisResult):
             raise TypeError(
                 f"{word}_results must be a dict, got {type(results).__name__}"
             )
+        # An analysis keeps every combination, a NotComputed one included, so
+        # my mean is over all of the panel's {word}s and never over some of them
+        n_raters = self.rater_profile.n_raters
+        if n_units != math.comb(n_raters, k):
+            raise ValueError(
+                f"there are {n_units} {word}s, but {n_raters} raters have "
+                f"C({n_raters}, {k}) = {math.comb(n_raters, k)}"
+            )
         if len(results) != n_units:
             raise ValueError(
                 f"{word}_results has {len(results)} entries but there are "
                 f"{n_units} {word}s"
             )
-        # Keys are positions into rater_names, so those must be sound first
-        self._check_rater_profile()
+        # My profiles and seed were checked before this runs (parents first)
         expected = result_class_for(self.coefficient_name)
         points = []
         kept = set()  # whether each computed unit kept its draws
         for key, unit in results.items():
+            # bool is a subclass of int in Python (PEP 285), so True would pass as 1
             if (
                 not isinstance(key, tuple) or len(key) != k
-                or not all(isinstance(i, int) for i in key)
+                or not all(
+                    not isinstance(i, bool) and isinstance(i, (int, np.integer))
+                    for i in key
+                )
                 or list(key) != sorted(set(key))
             ):
                 raise ValueError(
@@ -418,6 +333,13 @@ class PermutationResult(AnalysisResult):
                     f"{word} {key} was built with ci_method "
                     f"'{unit.ci_method}', not '{self.ci_method}'"
                 )
+            # Every unit's stream was spawned from my seed
+            if unit.random_state != self.random_state:
+                raise ValueError(
+                    f"{word} {key} records random_state {unit.random_state}, "
+                    f"not {self.random_state}; every {word}'s bootstrap was "
+                    f"spawned from this result's seed"
+                )
             # The mean is weighted as its units are, so they must agree
             if hasattr(unit, "weights_type") and (
                 unit.weights_type != self.weights_type
@@ -429,8 +351,8 @@ class PermutationResult(AnalysisResult):
                     f"result says '{self.weights_type}'; the mean is "
                     f"weighted as its {word}s are"
                 )
-            points.append(float(unit.point))
-            kept.add(not isinstance(unit.bootstrap_distribution, NotComputed))
+            points.append(float(unit.point_estimate))
+            kept.add(not isinstance(unit.confidence_interval.draws, NotComputed))
 
         # keep_draws applies to the whole analysis, so a mix is a bug
         if len(kept) > 1:
@@ -447,7 +369,7 @@ class PermutationResult(AnalysisResult):
             agree = math.isclose(theirs, mean, rel_tol=1e-12, abs_tol=1e-12)
         if not agree:
             raise ValueError(
-                f"the mean is {mean!r}, but the {word}s' defined points "
+                f"the mean is {mean!r}, but the {word}s' defined point estimates "
                 f"average {theirs!r}"
             )
 
@@ -466,14 +388,16 @@ class PermutationResult(AnalysisResult):
 
             Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.377, 0.605] (...), correlated bootstrap
               ! independent bootstrap: ...           (independent mean only)
-              199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated
+              199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated; seed 42
                 raters      κ     95% CI            subjects
                 0, 1    0.539    [0.383, 0.682]       199
                 ...
 
         The mean's interval prints itself, so its fallbacks and failures
-        travel with it. Up to MAX_ROWS_PRINTED rows are listed; above that,
-        a line points to to_frame(), which holds them all.
+        travel with it. The seed ends the data line: every pair's or subset's
+        bootstrap stream was spawned from it. Up to MAX_ROWS_PRINTED rows are
+        listed; above that, a line points to to_frame(), which holds them
+        all.
         """
         from ....contracts import MAX_ROWS_PRINTED
 
@@ -487,13 +411,13 @@ class PermutationResult(AnalysisResult):
         bp = self.balance_profile
         # Weighted as the coefficient's own result says it, e.g. 'quadratic weights'
         weights = ""
-        if has_weighted_form(self.coefficient_name):
+        if self._accepts_weights():
             from ..analyzer_results.point_estimate_result import PointEstimateResult
 
             weights = f"{PointEstimateResult._weights_phrase(self.weights_type)}; "
         lines.append(
-            f"  {bp.n_subjects:,} subjects; {raters_phrase(self.rater_profile)}; "
-            f"{weights}each {unit} on {pool}"
+            f"  {bp.n_subjects:,} subjects; {self._raters_phrase()}; "
+            f"{weights}each {unit} on {pool}; {self._seed_phrase()}"
         )
 
         rows = self._units()
@@ -522,7 +446,7 @@ class PermutationResult(AnalysisResult):
             )
             # The unit's own flag: said on its row, since no warning is raised
             notes = "; ".join(
-                (["POINT OUTSIDE INTERVAL"] if outside else []) + interval_notes(ci)
+                (["POINT OUTSIDE INTERVAL"] if outside else []) + ci.notes()
             )
             cells.append((
                 self._named(raters), estimate, bounds,

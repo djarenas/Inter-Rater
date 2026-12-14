@@ -7,17 +7,23 @@ type: software
 authors:
   - family-names: Arenas
     given-names: Daniel J.
+version: 2.2.0
+date-released: 2026-12-13
 repository-code: "https://github.com/djarenas/Inter-Rater"
 license: GPL-3.0-or-later
+doi: 10.5281/zenodo.3630831
 identifiers:
   - type: doi
+    value: 10.5281/zenodo.3630831
+    description: All versions on Zenodo; resolves to the latest
+  - type: doi
     value: 10.5281/zenodo.1227660
-    description: Version 1, archived on Zenodo
+    description: Version 1.0 (2018), archived on Zenodo
 preferred-citation:
   type: article
   title: >-
-    Software for analysis of inter-rater reliability by
-    permutating pairs of multiple raters
+    Inter-Rater: Software for analysis of inter-rater reliability by
+    permutating pairs of multiple users
   authors:
     - family-names: Arenas
       given-names: Daniel J.

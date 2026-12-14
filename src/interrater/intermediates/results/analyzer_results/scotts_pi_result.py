@@ -6,20 +6,20 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-import numpy as np
-
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
 from .point_estimate_result import PointEstimateResult
 
 if TYPE_CHECKING:
-    from ...data_profiles.agreement_profile import AgreementProfile
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ...data_profiles.agreement_profile import AgreementProfile
     from ..ci_results.ci_result import CIResult
 
 _ERROR_PREFIX = "[ScottsPiResult] Error"
 _TOL = 1e-9
+# Printed on unbalanced data, where my formula is an approximation
+UNBALANCED_DATA_LABEL = "approximation (unbalanced data)"
 
 # Why kappa_max is not computed for me. The analyzer passes it in.
 KAPPA_MAX_NOT_COMPUTED = (
@@ -28,94 +28,118 @@ KAPPA_MAX_NOT_COMPUTED = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ScottsPiResult(PointEstimateResult):
     """
-    I am Scott's pi, exact or approximate, with data context.
+    I am Scott's pi, with additional context.
 
-    I inherit point, confidence_interval, bootstrap_distribution, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers whether this is the exact coefficient from Scott 1955
-    or a generalization applied to unbalanced data.
+    I inherit point_estimate, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
 
-    When is_exact is True, I am the exact formula (balanced data, constant
-    raters per subject). When False, I am a valid generalization using
-    per-subject averaging of p_j, but not the original coefficient.
+    Scott's pi takes exactly two raters, and every subject is rated at
+    least twice, so both raters rate every subject: the data is always
+    balanced and is_exact is always True. is_exact is kept for
+    consistency with Fleiss' kappa.
 
-    I exist as a separate class (rather than just using PointEstimateResult)
-    for type clarity. Downstream code can see `result: ScottsPiResult` and
-    know the coefficient and that metadata about balance is available.
+    At two raters Scott's pi equals Fleiss' kappa. It keeps its own
+    result for historical reasons, as ScottsAnalyzer explains: to honour
+    Scott's (1955) contribution and the papers that cite him, and to give
+    a clear two-rater entry point.
 
-    My parts are Po and Pe, unweighted, and Pe must be the sum of squared
-    category shares in my agreement profile -- so the parts and the profile
-    must come from the same data. kappa_max is always NotComputed: pooled
-    shares put no limit below 1 on agreement.
+    My parts are Po and Pe, unweighted, and Pe must be the sum of
+    squared category shares in my agreement profile, so the parts and
+    the profile must come from the same data. kappa_max is always
+    NotComputed: pooled shares put no limit below 1 on agreement.
+
+    References
+    ----------
+    Scott, W. A. (1955). Reliability of content analysis: The case of
+        nominal scale coding. Public Opinion Quarterly, 19(3), 321--325.
 
     Attributes
     ----------
-    point : float
-        Scott's pi (inherited from PointEstimateResult).
-    confidence_interval : CIResult | None
-        The interval, bootstrap or parametric (inherited).
-    bootstrap_distribution : np.ndarray | NotComputed | None
-        Bootstrap distribution (inherited); NotComputed when the draws were
-        not kept.
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Its is_balanced property
-        determines whether this result is exact or approximate.
-    rater_profile : RaterProfile | NotComputed
-        The raters (inherited). NotComputed when built from counts.
-    parts : AgreementParts
-        Po and Pe, unweighted (inherited). Always computed for Scott's pi.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+    point_estimate : float
+        The coefficient value (from PointEstimateResult).
+    confidence_interval : CIResult
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe, unweighted.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me:
+        always balanced.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile", "bca", or "parametric_null".
+        The interval method (from PanelResult). For me: "percentile",
+        "bca" or "parametric_null".
+    weights_type : str
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult). For me: always "identity".
+    weight_matrix : list[list[float]] | None
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult). For me:
+        always None.
+    random_state : int | None
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult).
+
+    Properties
+    ----------
+    is_exact : bool
+        Always True: the data is always balanced (see above).
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "scotts_pi"
-    NAME:        ClassVar[str] = "Scott's π"
-    SYMBOL:      ClassVar[str] = "π"
+    COEFFICIENT_NAME: ClassVar[str] = "scotts_pi"
+    PRINTED_NAME:     ClassVar[str] = "Scott's π"
+    SYMBOL:           ClassVar[str] = "π"
+    CHANCE_MODEL:     ClassVar[str] = "pooled"
+    _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
+        {"percentile", "bca", "parametric_null"}
+    )
+
+    # Inherited from parent class PanelResult
+    balance_profile: BalanceProfile
+    rater_profile: RaterProfile
+    ci_method: str
+    weights_type: str
+    weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PointEstimateResult
-    point: float
-    confidence_interval: CIResult | None
-    bootstrap_distribution: np.ndarray | NotComputed | None
-    balance_profile: BalanceProfile
-    rater_profile: RaterProfile | NotComputed
+    point_estimate: float
+    confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: NotComputed
     agreement_profile: AgreementProfile
-
-    # Populated at this level
-    ci_method: str
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate Scott's pi result attributes."""
 
-        # Validate ci_method
-        if not isinstance(self.ci_method, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ci_method must be str, "
-                f"got {type(self.ci_method).__name__}"
-            )
-        if self.ci_method not in {"percentile", "bca", "parametric_null"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method must be 'percentile', 'bca', "
-                f"or 'parametric_null', got '{self.ci_method}'"
-            )
-
-        # Call parent validation (validates point, confidence_interval,
-        # bootstrap_distribution, balance_profile type)
+        # Call parent validation (profiles, interval method, weighting,
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -158,31 +182,30 @@ class ScottsPiResult(PointEstimateResult):
         return "κ_max not computed (pooled shares)"
 
     def _data_line(self) -> str:
-        exact = "exact formula" if self.is_exact else "approximation (unbalanced data)"
+        exact = "exact formula" if self.is_exact else UNBALANCED_DATA_LABEL
         return f"{self._subjects_phrase()}; {self._raters_phrase()}; {exact}"
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and Scott-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and Scott-specific
+        metadata.
 
         Returns
         -------
         dict
-            Keys from parent (including balance) plus 'is_exact', 'ci_method'.
+            Keys from parent (including balance, ci_method, weights_type,
+            weight_matrix) plus 'is_exact'.
         """
         result = super().summary()
         result.update({
             "is_exact": self.is_exact,
-            "ci_method": self.ci_method,
         })
         return result
 
     @property
     def is_exact(self) -> bool:
         """
-        Whether this is the exact Scott formula or an approximation.
-
-        Returns True if data was balanced (constant raters per subject).
-        Returns False if an approximation was used for unbalanced data.
+        Whether this is the exact Scott formula: always True, since two
+        raters who both rate every subject give balanced data.
         """
         return self.balance_profile.is_balanced

@@ -4,8 +4,8 @@ Integration tests that run analyzers on the shipped example datasets and assert
 point estimates against the validated reference values in `example_data/README.md`.
 
 These sit above the unit test suite: a unit test checks that `FleissKappaAnalyzer`
-handles a 4x3 NijMatrix correctly; an integration test checks that the full
-pipeline -- load file, clean, build Ratings/NijMatrix, configure analyzer,
+handles a small array correctly; an integration test checks that the full
+pipeline -- load file, clean, build Ratings, configure analyzer,
 estimate-- reproduces a published result end-to-end.
 
 
@@ -51,18 +51,18 @@ the README's CI bounds.
 
 1. All 8 leaf analyzers appear at least once
 2. All 5 systematic review datasets represented
-3. Both data pathways exercised (ratings and nij)
+3. A dataset published only as counts runs through the ratings route (Fleiss 1971)
 4. Both balance conditions covered (balanced and unbalanced)
 5. Both pairwise bootstrap methods tested (correlated and independent)
 6. Weighted analysis (linear and quadratic) tested on multiple datasets
-   across both WeightableGroupConfig and WeightableIndividualConfig
+   for both group and individual-marginal analyzers
 
 ### Analyzer coverage map
 
 | Analyzer | Unweighted | Weighted | Total |
 |---|---|---|---|
 | FleissKappaAnalyzer | Fleiss 1971, SR1 prelim, SR1 main | SR1 prelim (quadratic) | 4 |
-| GwetAC1Analyzer | Fleiss 1971, SR2, SR4 | — (not weightable) | 3 |
+| GwetAC1Analyzer | Fleiss 1971, SR2, SR4, Gwet cont3x3 | Gwet cont3x3, SR1 prelim (linear, quadratic; AC2) | 8 |
 | BrennanPredigerAnalyzer | Fleiss 1971, SR3, SR5 | Synthetic 2-rater (linear) | 4 |
 | KrippendorffAlphaAnalyzer | Gwet cont3x3, SR1 main | SR1 prelim (linear) | 3 |
 | CohenKappaAnalyzer | Gwet cont3x3, Synthetic 2-rater | Gwet cont3x3 (quadratic) | 3 |
@@ -77,25 +77,28 @@ the README's CI bounds.
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_reference_data.py | Datasets with published reference values, plus the one end-to-end BCa test | 11 |
+| test_reference_data.py | Datasets with published reference values, Krippendorff's 2011 worked example among them, plus the one end-to-end BCa test | 14 |
 | test_research_data.py | Original systematic review datasets (internal validation against README) | 10 |
 | test_subset_permutation.py | Subset permutation on partially crossed data -- the measurable-pool regression | 5 |
-| test_weighted.py | Weighted analysis (linear + quadratic) across both weightable config branches, and weights declared in the semantics | 13 |
+| test_weighted.py | Weighted analysis (linear + quadratic) for group and individual-marginal analyzers, Gwet's AC2 against irrCAC, and weights declared in the semantics | 20 |
 | test_pairwise_permutation.py | Pairwise permutation analysis with both bootstrap methods | 4 |
 | test_missing_structure.py | The three shuffles keep SR1 main's missing-data design | 5 |
-| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing | 43 |
+| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 65 |
 | test_statistical_background.py | `example_data/Statistical_background/`: the committed tables reproduce, interrater gives the page's numbers, and a wrong page value fails | 3 |
+| test_made_up_ratings.py | `example_data/made_up_ratings.py`: counts come back exactly, names and ids are kept, short rows get empty slots, a subject rated once is refused | 4 |
+| test_external_validation.py | The package against five other implementations, from saved values | 20 |
+| test_synthetic_with_drops.py | The cleaner's drops on `Synthetic_with_drops`, pass by pass, and the worked example in `reports/README.md` | 6 |
 | conftest.py | Dataset-loading fixtures, shared analyzer config builders | -- |
 
-**Total: 94 tests.** Counts here are from `pytest --collect-only`; if you
+**Total: 156 tests.** Counts here are from `pytest --collect-only`; if you
 change a file, re-derive rather than adjust by hand.
 
 
-## test_reference_data.py (11 tests)
+## test_reference_data.py (14 tests)
 
 Tests against datasets with externally published reference values.
 
-### Fleiss 1971 (nij pathway, 6 raters, 5 categories, balanced)
+### Fleiss 1971 (6 made-up rater slots, 5 categories, balanced)
 
 | Test | Analyzer | Expected | Source |
 |------|----------|----------|--------|
@@ -103,13 +106,21 @@ Tests against datasets with externally published reference values.
 | test_gwet_ac1 | GwetAC1Analyzer | 0.448 | V2 validated |
 | test_brennan_prediger | BrennanPredigerAnalyzer | 0.444 | V2 validated, Pe = 1/5 |
 
-### Gwet cont3x3 (ratings + nij pathways, 2 raters, 3 categories, balanced)
+### Gwet cont3x3 (2 raters, 3 categories, balanced)
 
 | Test | Analyzer | Expected | Source |
 |------|----------|----------|--------|
 | test_cohen_kappa_ratings | CohenKappaAnalyzer | 0.796 | irrCAC: 0.79641 |
 | test_gwet_ac1_ratings | GwetAC1Analyzer | 0.849 | irrCAC: 0.84933 |
-| test_krippendorff_alpha_nij | KrippendorffAlphaAnalyzer | 0.797 | V2 validated |
+| test_krippendorff_alpha_ratings | KrippendorffAlphaAnalyzer | 0.797 | V2 validated |
+
+### Krippendorff 2011 (12 units x 4 observers, with missing ratings)
+
+| Test | Analyzer | Expected | Source |
+|------|----------|----------|--------|
+| test_unit_rated_once_is_dropped | (cleaner) | 11 subjects | unit 12 has one rating |
+| test_nominal_alpha | KrippendorffAlphaAnalyzer | 0.743 | Krippendorff (2011) |
+| test_interval_alpha_through_quadratic_weights | KrippendorffAlphaAnalyzer | 0.849 | Krippendorff (2011), quadratic weights on 1-5 |
 
 ### Synthetic 2-rater (ratings pathway, 2 raters, 3 categories, balanced)
 
@@ -117,6 +128,14 @@ Tests against datasets with externally published reference values.
 |------|----------|----------|--------|
 | test_cohen_kappa | CohenKappaAnalyzer | 0.641 | V2 validated |
 | test_scotts_pi | ScottsAnalyzer | 0.641 | V2 validated, = Fleiss at n=2 |
+
+### BCa end to end (Fleiss 1971, B = 1000)
+
+| Test | Analyzer | Checks |
+|------|----------|--------|
+| test_bca_runs_without_falling_back | FleissKappaAnalyzer | the interval is BCa's own, not a percentile fallback |
+| test_bca_carries_its_diagnostics | FleissKappaAnalyzer | the result reports z0 and the acceleration |
+| test_bca_is_given_enough_resamples | FleissKappaAnalyzer | B = 1000, Efron & Tibshirani's minimum for BCa |
 
 
 ## test_research_data.py (10 tests)
@@ -156,19 +175,19 @@ AC1, B-P) default to `False`.
 |------|----------|----------|-------|
 | test_gwet_ac1 | GwetAC1Analyzer | 0.782 | AC1 on near-balanced, 3 categories |
 
-### SR3 FIS Psych (ratings, 3 raters, K=2, balanced, ~90% skew)
+### SR3 (ratings, 3 raters, K=2, balanced, ~90% skew)
 
 | Test | Analyzer | Expected | Notes |
 |------|----------|----------|-------|
 | test_brennan_prediger | BrennanPredigerAnalyzer | 0.886 | B-P on binary, 3 raters |
 
-### SR4 FIS CVD (ratings, 4 raters, K=2, balanced, ~82% skew)
+### SR4 (ratings, 4 raters, K=2, balanced, ~82% skew)
 
 | Test | Analyzer | Expected | Notes |
 |------|----------|----------|-------|
 | test_gwet_ac1 | GwetAC1Analyzer | 0.879 | AC1 on binary, 4 raters |
 
-### SR5 Cocaine Cardio (ratings, 3 raters, K=2, balanced, ~88% skew)
+### SR5 (ratings, 3 raters, K=2, balanced, ~88% skew)
 
 | Test | Analyzer | Expected | Notes |
 |------|----------|----------|-------|
@@ -192,8 +211,8 @@ Tests both bootstrap methods to verify the CI width relationship.
 
 ## test_subset_permutation.py (5 tests)
 
-Subset permutation on SR1 main, the only shipped dataset where a subset's
-**measurable pool** and its **complete cases** differ.
+Subset permutation on SR1 main, where a subset's **measurable pool** and its
+**complete cases** differ by hundreds of subjects.
 
 A subject contributes to a subset's agreement only if at least two of that
 subset's raters rated it. Before 2.0.1 the bootstrap drew from the complete
@@ -224,12 +243,11 @@ place by establishing that the two pools diverge here at all -- without that,
 the other two would prove nothing.
 
 
-## test_weighted.py (13 tests)
+## test_weighted.py (20 tests)
 
 Weighted analysis across multiple datasets. Tests that distance-based weighting
-changes the point estimate (weighted != unweighted) and exercises both
-WeightableGroupConfig (Fleiss, B-P, Krippendorff) and WeightableIndividualConfig
-(Cohen).
+changes the point estimate (weighted != unweighted), for the group analyzers
+with a weighted form (Fleiss, Gwet's AC2, B-P, Krippendorff) and for Cohen.
 
 Weights only matter when K >= 3 -- with binary categories, linear and quadratic
 collapse to identity (there is only one distance). All datasets below have K=3.
@@ -238,40 +256,54 @@ collapse to identity (there is only one distance). All datasets below have K=3.
 
 | Test | Analyzer | Weights | Expected | Notes |
 |------|----------|---------|----------|-------|
-| test_fleiss_kappa_quadratic | FleissKappaAnalyzer | quadratic | 0.593 | -1/0 closer than -1/1; WeightableGroupConfig |
+| test_fleiss_kappa_quadratic | FleissKappaAnalyzer | quadratic | 0.593 | -1/0 closer than -1/1 |
 | test_krippendorff_alpha_linear | KrippendorffAlphaAnalyzer | linear | 0.555 | Different weight type on same data |
 
 ### Gwet cont3x3 (ratings, 2 raters, K=3, balanced)
 
 | Test | Analyzer | Weights | Expected | Notes |
 |------|----------|---------|----------|-------|
-| test_cohen_kappa_quadratic | CohenKappaAnalyzer | quadratic | 0.892 | WeightableIndividualConfig; irrCAC cross-check possible |
+| test_cohen_kappa_quadratic | CohenKappaAnalyzer | quadratic | 0.892 | irrCAC: 0.89216 |
+
+### Gwet's AC2 against irrCAC
+
+The formula is from Gwet (2021), Chapter 4. The references are the values
+of Gwet's irrCAC 1.4 (`gwet.ac1.raw`), rounded to 5 decimals; checked to
+5e-6.
+
+| Test | Data | Weights | irrCAC |
+|------|------|---------|--------|
+| test_matches_irrcac | Gwet cont3x3 | linear | 0.90002 |
+| test_matches_irrcac | Gwet cont3x3 | quadratic | 0.94024 |
+| test_matches_irrcac | SR1 prelim | linear | 0.85247 |
+| test_matches_irrcac | SR1 prelim | quadratic | 0.86749 |
+| test_unweighted_is_ac1 | Gwet cont3x3 | unordered: AC1, no AC2 in the printout | 0.84933 |
 
 ### Synthetic 2-rater (ratings, 2 raters, K=3, balanced, ordinal -1/0/1)
 
 | Test | Analyzer | Weights | Expected | Notes |
 |------|----------|---------|----------|-------|
-| test_brennan_prediger_linear | BrennanPredigerAnalyzer | linear | 0.651 | Second WeightableGroup analyzer with weights |
+| test_brennan_prediger_linear | BrennanPredigerAnalyzer | linear | 0.651 | Second group analyzer with weights |
 
 ### Weights from the semantics (SR1 prelim)
 
 | Test | What it pins |
 |------|--------------|
-| test_file_and_inline_give_identical_results (x3: Fleiss, B-P, Krippendorff) | `weights_file` and an inline matrix give the same ratings and results |
-| test_quadratic_matrix_in_a_file_reproduces_ordered_quadratic (x3) | A weighted matrix equal to quadratic reproduces `ordered, quadratic` exactly |
+| test_file_and_inline_give_identical_results (x4: Fleiss, AC2, B-P, Krippendorff) | `weights_file` and an inline matrix give the same ratings and results |
+| test_quadratic_matrix_in_a_file_reproduces_ordered_quadratic (x4) | A weighted matrix equal to quadratic reproduces `ordered, quadratic` exactly |
 | test_loads_from_any_working_directory | A relative `weights_file` is read from the semantics file's folder |
 | test_pairs_use_the_semantics_weights | Pairwise permutation computes every pair with the semantics' weights |
 | test_subsets_use_the_semantics_weights | Subset permutation does the same |
 
 *Weighted values established by discovery run (V2 validated). Unweighted
 references for comparison: Fleiss 0.493, Krippendorff 0.493, Cohen 0.796,
-B-P 0.670. For Gwet cont3x3 weighted Cohen, irrCAC may provide an external
-cross-check.*
+B-P 0.670, AC1 0.849. The AC2 references are irrCAC's values, and irrCAC
+gives 0.89216 for Gwet cont3x3 weighted Cohen.*
 
 ### Structural assertions (all weighted tests)
 
-Each weighted test also checks:
-- `result.point != unweighted_point` (weights changed the estimate)
+Each weighted test in the dataset sections above also checks:
+- `result.point_estimate != unweighted_point` (weights changed the estimate)
 - CI structure (lower < point < upper)
 - `result.weights_type` matches the requested type
 
@@ -300,32 +332,39 @@ would: all three shuffle tests fail. The small-fixture versions of these
 checks are in `tests/test_analyzers/test_resampling_functions.py`.
 
 
+## test_external_validation.py (20 tests)
+
+`analyses/external_validation/results.csv` holds values that irrCAC and irr
+(R), and statsmodels, scikit-learn and krippendorff (Python) computed on the
+shipped datasets. None of them are installed in CI; these tests recompute the
+package's side with the analysis's own `measure.py` and check it against the
+saved values.
+
+| Test | What it checks |
+|---|---|
+| test_values_match (x9, one per dataset) | Every estimate and null SE another tool computed: within 5e-6 of irrCAC (it rounds to 5 decimals), within 1e-10 of the others |
+| test_refused_rows_still_refused | What only another tool computes (weighted Scott/Conger/Light, Conger and Light on incomplete data) is still refused |
+| test_irr_kripp_still_differs | The one known disagreement, irr's `kripp.alpha` on complete data with more than 2 raters, is the only one in `results.csv` |
+| test_matches_cleaning (x9) | Each file in `data/` is still what cleaning produces from `example_data/` |
+
+Verified by moving one saved value by 1e-6: test_values_match fails and names
+the row. When a test here fails after an intended change, rerun the four
+scripts in `analyses/external_validation/` (the order is in `measure.py`).
+
+
 ## Not yet covered
 
-**Unbalanced nij.** The `unbalanced_nij` fixture exists in `conftest.py` and
-**no test uses it.** This section previously listed two tests against it with
-`TBD` expected values, as though they were written and awaiting numbers. They
-were never written. Writing them means establishing reference values for
-`Unbalanced_nij` first, since there are none published.
-
-Keeping the fixture is reasonable -- the nij pathway on unbalanced data is a
-real gap -- but a table of tests that do not exist is worse than an admission
-that they do not.
+Nothing listed.
 
 
 ## conftest.py
 
 ### Data loading
 
-Two helpers handle file → object conversion:
-
-- **`_load_ratings(data_path, semantics_path, cleaner_config_path)`** --
-  Full RatingsCleaner pipeline.  Reads the data file into a DataFrame,
-  builds `RatingsSemantics` and `CleanerConfig` from their YAML files,
-  and returns `RatingsCleaner(df, semantics, config).ratings`.
-
-- **`_load_nij(data_path, *, index_col, sep)`** -- Reads a counts file
-  into `NijMatrix(array)`.
+**`_load_ratings(data_path, semantics_path, cleaner_config_path)`** runs the
+full RatingsCleaner pipeline. It reads the data file into a DataFrame, builds
+`RatingsSemantics` and `CleanerConfig` from their YAML files, and returns
+`RatingsCleaner(df, semantics, config).ratings`.
 
 **Header detection** uses the file extension: `.csv` → `header=0`,
 `.txt` → `header=None`.  This is a property of the file format, NOT of
@@ -342,18 +381,17 @@ positional, not named).
 
 | Fixture | What it provides |
 |---------|------------------|
-| fleiss1971_nij | NijMatrix from Fleiss1971_psychiatric_data_nij.csv |
+| fleiss1971_counts | The published counts, Fleiss1971_psychiatric_data_nij.csv |
+| fleiss1971_ratings | Ratings built in memory from those counts by `example_data/made_up_ratings.py` (made-up rater slots) |
 | gwet_ratings | Ratings from gwet_cont3x3_data.csv (via cleaner) |
-| gwet_nij | NijMatrix from gwet_cont3x3_data_nij.csv |
 | synthetic_ratings | Ratings from synthetic_2raters_data.txt (via cleaner) |
 | sr1_prelim_ratings | Ratings from SR1_prelim_data.csv (via cleaner) |
 | sr1_prelim_with_semantics | Callable: the SR1 prelim data read under another semantics file, for checking that two declarations of the same thing agree |
 | sr1_main_ratings | Ratings from SR1_main_data.txt (via cleaner) |
 | sr2_ratings | Ratings from SR2_data.txt (via cleaner) |
-| sr3_ratings | Ratings from SR_FIS_Psych_data.txt (via cleaner) |
-| sr4_ratings | Ratings from SR_FIS_CVD_data.txt (via cleaner) |
-| sr5_ratings | Ratings from SR_cocaine_cardio_data.txt (via cleaner) |
-| unbalanced_nij | NijMatrix from unbalanced_data_nij.txt |
+| sr3_ratings | Ratings from SR3_data.txt (via cleaner) |
+| sr4_ratings | Ratings from SR4_data.txt (via cleaner) |
+| sr5_ratings | Ratings from SR5_data.txt (via cleaner) |
 
 ### Config builders
 
@@ -400,17 +438,17 @@ they are.
 
 | Dataset | Source | Format | Raters | K | Balance | Tests |
 |---------|--------|--------|--------|---|---------|-------|
-| Fleiss 1971 | Fleiss (1971) | nij (csv) | 6 | 5 | Balanced | 3 |
-| Gwet cont3x3 | Gwet (2014) Table 4.1 | ratings (csv) + nij (csv) | 2 | 3 | Balanced | 3 + 1 weighted |
+| Fleiss 1971 | Fleiss (1971) | counts (csv), turned into Ratings in memory | 6 | 5 | Balanced | 3 |
+| Gwet cont3x3 | irrCAC dataset `cont3x3abstractors` | ratings (csv) | 2 | 3 | Balanced | 3 + 1 weighted |
 | Synthetic 2-rater | Synthetic | ratings (txt) | 2 | 3 | Balanced | 2 + 1 weighted |
 | SR1 prelim | OSF 2018 | ratings (csv) | 4 | 3 | Balanced | 4 + 11 weighted + 4 pairwise |
 | SR1 main | OSF 2018 | ratings (txt) | 4 | 3 | Partially crossed | 2 + 5 subset |
 | SR2 | JSRC 2019 | ratings (txt) | 4 | 3 | Nearly balanced | 1 |
-| SR3 FIS Psych | JGIM 2019 | ratings (txt) | 3 | 2 | Balanced | 1 |
-| SR4 FIS CVD | -- | ratings (txt) | 4 | 2 | Balanced | 1 |
-| SR5 CocCardio | -- | ratings (txt) | 3 | 2 | Balanced | 1 |
-| Unbalanced nij | Synthetic | nij (txt) | variable | 3 | Unbalanced | **0 -- fixture unused** |
+| SR3 | JGIM 2019 | ratings (txt) | 3 | 2 | Balanced | 1 |
+| SR4 | -- | ratings (txt) | 4 | 2 | Balanced | 1 |
+| SR5 | -- | ratings (txt) | 3 | 2 | Balanced | 1 |
 | Statistical background | Synthetic, from the page's tables | ratings (csv) | 2 to 32 | 2 | Balanced and unbalanced | 3 |
 
-**Total: 94 tests** (11 reference + 10 research + 5 subset + 13 weighted + 4
-pairwise + 5 missing structure + 43 example configs + 3 statistical background)
+**Total: 124 tests** (11 reference + 10 research + 5 subset + 20 weighted + 4
+pairwise + 5 missing structure + 42 example configs + 3 statistical background
++ 4 made-up ratings + 20 external validation)

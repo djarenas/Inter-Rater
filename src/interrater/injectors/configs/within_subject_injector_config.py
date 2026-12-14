@@ -9,7 +9,7 @@ from .injector_config import InjectorConfig
 _ERROR_PREFIX = "[WithinSubjectInjectorConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class WithinSubjectInjectorConfig(InjectorConfig):
     """
     I configure a rater who copies real answers at each subject.
@@ -19,13 +19,13 @@ class WithinSubjectInjectorConfig(InjectorConfig):
     most structure-preserving strategy: where the panel agreed, the new
     rater agrees too; where they disagreed, the new rater picks a side.
 
-    With noise_rate > 0, I introduce manufactured disagreement: at each
+    With noise_rate > 0, the injector adds disagreement: at each
     subject, with probability noise_rate the injected rater picks a
     category that none of the real raters used for that subject. If all
     categories were already used, the rater falls back to copying
     normally (no unused category available).
 
-    This simulates "a rater who tried" -- someone reading from the same
+    This simulates "a rater who tried": someone reading from the same
     signal as the panel, just noisily.
 
     Statistically, this is a within-subject bootstrap of rater identity,
@@ -40,10 +40,15 @@ class WithinSubjectInjectorConfig(InjectorConfig):
     n_new_raters : int
         Inherited from InjectorConfig. How many synthetic raters to
         inject.
-    random_state : int or None, default 42
+    random_state : int, default 42
         Inherited from InjectorConfig. Seed for reproducibility.
     """
 
+    # Attribute declarations
+    # Inherited from parent class InjectorConfig
+    n_new_raters: int
+    random_state: int
+    # Populated at this level
     noise_rate: float = 0.0
 
     # Constructor ------------------------------------------------------------ #

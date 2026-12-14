@@ -14,33 +14,38 @@ from .prevalence_bias_index import PrevalenceBiasIndex
 
 if TYPE_CHECKING:
     from ...data_objects.ratings import Ratings
-    from ..estimator_parts.nij_matrix import NijMatrix
 
 _ERROR_PREFIX = "[AgreementProfile] Error"
 _TOL = 1e-9
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AgreementProfile:
     """
-    I describe agreement in the data itself, before any coefficient: how
-    often each category was used, how often raters agreed on each one, how
-    each rater used the categories, and -- for two raters and two
-    categories -- the prevalence and bias indices.
+    I describe agreement in the data itself, before any coefficient is
+    computed. I store how often each category was used, how often raters
+    agreed on each one, and how each rater used the categories. In the case of
+    two raters and two categories, I also hold information on the prevalence
+    and bias indices.
 
-    A coefficient is one number. I am what a reader needs to understand it:
-    kappa falls when one category dominates, or when raters differ in how
-    often they use a category, even if they agree on almost every subject.
+    This information helps a reader understand the context of agreement
+    coefficients. For example, for two raters and two categories at the same
+    observed agreement, kappa falls as one category comes to dominate and
+    rises as the raters differ in how often they use a category (Byrt, Bishop
+    & Carlin 1993, p. 425).
 
-    I am computed from the subjects every coefficient uses: those rated at
-    least twice. A subject rated once forms no pair, so it enters neither
-    agreement nor chance.
+    I am computed from subjects rated at least twice. A subject rated once
+    forms no pair, so it enters neither agreement nor chance.
+
+    References
+    ----------
+    Byrt, T., Bishop, J., & Carlin, J. B. (1993). Bias, prevalence and
+        kappa. Journal of Clinical Epidemiology, 46(5), 423--429.
 
     Attributes
     ----------
     category_names : tuple[str, ...]
-        In declared order. From a nij matrix, which carries no names, they
-        are "column 0", "column 1", ...
+        In declared order.
     n_subjects : int
         Subjects rated at least twice: the pool the coefficients use.
     n_ratings : int
@@ -49,7 +54,7 @@ class AgreementProfile:
         p_j for each category: the share of each subject's ratings in that
         category, averaged over subjects. The same p_j Fleiss', Scott's and
         Gwet's chance terms use; on unbalanced data it differs from a plain
-        share of all ratings (see the agreement-functions README).
+        share of all ratings (see ``analyzers/agreement_functions/README.md``).
     specific_agreement : dict[str, float]
         For each category j, the share of rater pairs involving j that
         agree on j: Sum_i n_ij(n_ij - 1) / Sum_i n_ij(n_i - 1). NaN for a
@@ -57,10 +62,9 @@ class AgreementProfile:
         On balanced data, Po = Sum_j p_j * specific_agreement_j; on
         unbalanced data that identity does not hold, because Po averages
         per subject and this pools pairs.
-    rater_marginals : dict[str, dict[str, float]] | NotComputed
+    rater_marginals : dict[str, dict[str, float]]
         For each rater, the share of their ratings (on these subjects) in
-        each category. NotComputed from category counts, which do not say
-        who rated what.
+        each category.
     prevalence_bias : PrevalenceBiasIndex | NotComputed
         Only for two raters and two categories; otherwise NotComputed with
         the reason.
@@ -71,7 +75,7 @@ class AgreementProfile:
     n_ratings: int
     prevalence: dict
     specific_agreement: dict
-    rater_marginals: dict | NotComputed
+    rater_marginals: dict
     prevalence_bias: PrevalenceBiasIndex | NotComputed
 
     # Constructor ------------------------------------------------------------ #
@@ -112,9 +116,7 @@ class AgreementProfile:
                     f"{value}, outside [0, 1]"
                 )
 
-        if isinstance(self.rater_marginals, NotComputed):
-            pass
-        elif isinstance(self.rater_marginals, dict) and self.rater_marginals:
+        if isinstance(self.rater_marginals, dict) and self.rater_marginals:
             for rater, shares in self.rater_marginals.items():
                 # A rater who rated none of these subjects has no shares
                 if all(math.isnan(v) for v in shares.values()):
@@ -127,8 +129,8 @@ class AgreementProfile:
                 _check_shares(f"rater {rater!r}", shares, names, True)
         else:
             raise TypeError(
-                f"{_ERROR_PREFIX}: rater_marginals must be a non-empty dict or "
-                f"NotComputed, got {type(self.rater_marginals).__name__}"
+                f"{_ERROR_PREFIX}: rater_marginals must be a non-empty dict, "
+                f"got {type(self.rater_marginals).__name__}"
             )
 
         if isinstance(self.prevalence_bias, PrevalenceBiasIndex):
@@ -149,14 +151,14 @@ class AgreementProfile:
     @classmethod
     def build_from_ratings(cls, ratings: Ratings) -> AgreementProfile:
         """Build from ratings, where each rater's answers are known."""
-        return cls.build_from_category_index(
+        return cls._build_from_category_index(
             ratings.category_index,
             tuple(ratings.semantics.categories.names),
             tuple(ratings.semantics.raters),
         )
 
     @classmethod
-    def build_from_category_index(
+    def _build_from_category_index(
         cls,
         category_index: np.ndarray,
         category_names: tuple,
@@ -173,14 +175,14 @@ class AgreementProfile:
             In declared order.
         """
         index = np.asarray(category_index)
-        k = len(category_names)
+        n_categories = len(category_names)
         present = index != EMPTY
         pool = present.sum(axis=1) >= 2
         index = index[pool]
         present = present[pool]
 
-        counts = np.zeros((index.shape[0], k), dtype=np.int64)
-        for j in range(k):
+        counts = np.zeros((index.shape[0], n_categories), dtype=np.int64)
+        for j in range(n_categories):
             counts[:, j] = (index == j).sum(axis=1)
 
         marginals = {}
@@ -189,53 +191,21 @@ class AgreementProfile:
             if column.size == 0:
                 marginals[str(rater)] = {c: float("nan") for c in category_names}
             else:
-                shares = np.bincount(column, minlength=k) / column.size
+                shares = (
+                    np.bincount(column, minlength=n_categories) / column.size
+                )
                 marginals[str(rater)] = dict(zip(category_names, map(float, shares)))
 
-        if len(rater_names) == 2 and k == 2:
+        if len(rater_names) == 2 and n_categories == 2:
             prevalence_bias = PrevalenceBiasIndex.build_from_pair(
                 index, tuple(category_names), tuple(map(str, rater_names))
             )
         else:
             prevalence_bias = NotComputed(
-                f"defined for two raters and two categories; this data has "
-                f"{len(rater_names)} raters and {k} categories"
+                reason=f"defined for two raters and two categories; this data has "
+                f"{len(rater_names)} raters and {n_categories} categories"
             )
-        return cls._from_counts(counts, tuple(category_names), marginals, prevalence_bias)
-
-    @classmethod
-    def build_from_nij_matrix(cls, nij: NijMatrix) -> AgreementProfile:
-        """
-        Build from category counts per subject.
-
-        A nij matrix says how many raters chose each category, not which
-        rater chose what, and it carries no category names: categories are
-        labelled by column, and rater marginals and the bias index are
-        NotComputed.
-        """
-        counts = np.asarray(nij.matrix, dtype=np.int64)
-        k = counts.shape[1]
-        names = tuple(f"column {j}" for j in range(k))
-        per_subject = counts.sum(axis=1)
-        pool = counts[per_subject >= 2]
-
-        marginals = NotComputed(
-            "rater marginals need each rater's ratings; this was built from "
-            "category counts only, which do not say who rated what"
-        )
-        if k == 2 and (per_subject <= 2).all():
-            prevalence_bias = PrevalenceBiasIndex.build_from_counts(counts, names)
-        else:
-            prevalence_bias = NotComputed(
-                "defined for two raters and two categories; these counts have "
-                f"{k} categories and up to {int(per_subject.max())} ratings "
-                f"per subject"
-            )
-        return cls._from_counts(pool, names, marginals, prevalence_bias)
-
-    @classmethod
-    def _from_counts(cls, counts, names, marginals, prevalence_bias):
-        """The parts every path shares, from counts on the pool subjects."""
+        names = tuple(category_names)
         counts = counts.astype(np.float64)
         n_i = counts.sum(axis=1)
         n_subjects = int(counts.shape[0])
@@ -269,10 +239,7 @@ class AgreementProfile:
             )
             return f"    {label:<{label_width}}  {cells}"
 
-        raters = (
-            [] if isinstance(self.rater_marginals, NotComputed)
-            else list(self.rater_marginals)
-        )
+        raters = list(self.rater_marginals)
         label_width = max([len("overall")] + [len(r) for r in raters])
         header = row("", names, label_width)
 
@@ -280,17 +247,13 @@ class AgreementProfile:
             f"Agreement profile ({self.n_subjects:,} subjects rated at least "
             f"twice, {self.n_ratings:,} ratings)",
             "",
-            "  How often each category was used (share of ratings)",
+            "  How often each category was used (overall: averaged over "
+            "subjects; each rater: share of their ratings)",
             header,
             row("overall", [self.prevalence[c] for c in names], label_width),
         ]
-        if isinstance(self.rater_marginals, NotComputed):
-            lines.append(
-                f"    per rater: not computed ({self.rater_marginals.reason})"
-            )
-        else:
-            for rater, shares in self.rater_marginals.items():
-                lines.append(row(rater, [shares[c] for c in names], label_width))
+        for rater, shares in self.rater_marginals.items():
+            lines.append(row(rater, [shares[c] for c in names], label_width))
 
         lines += [
             "",
@@ -322,11 +285,7 @@ class AgreementProfile:
             "n_ratings": self.n_ratings,
             "prevalence": dict(self.prevalence),
             "specific_agreement": dict(self.specific_agreement),
-            "rater_marginals": (
-                plain(self.rater_marginals)
-                if isinstance(self.rater_marginals, NotComputed)
-                else {r: dict(s) for r, s in self.rater_marginals.items()}
-            ),
+            "rater_marginals": {r: dict(s) for r, s in self.rater_marginals.items()},
             "prevalence_bias": plain(self.prevalence_bias),
         }
 

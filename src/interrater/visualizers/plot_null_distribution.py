@@ -1,4 +1,7 @@
-"""Visualization of a permutation test: the null distribution and the observed value."""
+"""
+Visualization of a permutation test: the null distribution and the observed
+value.
+"""
 
 from __future__ import annotations
 
@@ -15,7 +18,6 @@ if TYPE_CHECKING:
 
 _ERROR_PREFIX = "[plot_null_distribution] Error"
 
-# Display names, keyed by HypothesisTestResult.coefficient.
 
 def plot_null_distribution(
     result: HypothesisTestResult,
@@ -23,11 +25,12 @@ def plot_null_distribution(
     bins: int | str = "auto",
 ) -> plt.Figure:
     """
-    I plot a permutation test: what agreement looks like by chance, and yours.
+    Plot a permutation test: what agreement looks like for your data
+    and for random chance.
 
-    The histogram is the coefficient on every usable shuffle of the ratings
-    -- the null distribution. A solid line marks the observed value. The
-    shuffles counted toward the p-value are coloured: those at or above the
+    The histogram is the coefficient on every usable shuffle of the ratings:
+    the null distribution. A solid line marks the observed value. The
+    shuffles counted toward the p-value are colored: those at or above the
     observed value for 'greater', at or below for 'less', and for
     'two-sided' the smaller of the two tails, since the p-value is twice
     that tail.
@@ -36,6 +39,12 @@ def plot_null_distribution(
     plot shows the arithmetic and not only its answer:
     (count + 1) / (usable + 1), doubled for two-sided and capped at 1
     (Phipson & Smyth 2010).
+
+    The shuffles come from the scheme in the hypothesis test config
+    (within_rater_shuffle or pool_and_redistribute). Both keep every empty
+    cell empty: no answer lands on a subject its rater was not shown. So
+    the null distribution belongs to your study's design, not to a
+    filled-in table. See analyzers/resampling_functions/README.md.
 
     Parameters
     ----------
@@ -58,8 +67,15 @@ def plot_null_distribution(
         If result is not a HypothesisTestResult.
     ValueError
         If the test was parametric_null, which has a formula rather than
-        shuffles, or the result does not record the counts its p-value
-        came from.
+        shuffles. A permutation result always records the counts its
+        p-value came from, so those are not checked here.
+
+    References
+    ----------
+    Phipson, B., & Smyth, G. K. (2010). Permutation P-values should never be
+        zero: calculating exact P-values when permutations are randomly
+        drawn. Statistical Applications in Genetics and Molecular Biology,
+        9(1), Article 39.
     """
     from ..intermediates.results import HypothesisTestResult
 
@@ -68,21 +84,15 @@ def plot_null_distribution(
             f"{_ERROR_PREFIX}: result must be a HypothesisTestResult from "
             f"hypothesis_test(), got {type(result).__name__}"
         )
-    if result.method != "permutation" or result.null_distribution is None:
+    if result.method != "permutation":
         raise ValueError(
             f"{_ERROR_PREFIX}: only a permutation test has a null "
             f"distribution to plot. A parametric_null test uses a formula; "
             f"its z and p are in the result."
         )
-    if result.n_usable is None or result.alternative is None:
-        raise ValueError(
-            f"{_ERROR_PREFIX}: this result does not record the counts its "
-            f"p-value came from (n_usable, n_at_or_above, n_at_or_below, "
-            f"alternative), so the plot cannot show them."
-        )
 
     # Named as the coefficient's own result class names it
-    label = result_class_for(result.coefficient).NAME
+    label = result_class_for(result.coefficient_name).PRINTED_NAME
     draws = np.asarray(result.null_distribution, dtype=float)
     usable = draws[np.isfinite(draws)]
 
@@ -100,10 +110,10 @@ def plot_null_distribution(
     less = (result.n_at_or_below + 1) / (n + 1)
 
     # Ties within the same tolerance Analyzer._permutation_p_value counts
-    # with, so the coloured bars add up to the count in the box.
-    tol = 100 * np.finfo(float).eps * max(abs(result.point), 1.0)
-    at_or_above = usable >= result.point - tol
-    at_or_below = usable <= result.point + tol
+    # with, so the colored bars add up to the count in the box.
+    tol = 100 * np.finfo(float).eps * max(abs(result.point_estimate), 1.0)
+    at_or_above = usable >= result.point_estimate - tol
+    at_or_below = usable <= result.point_estimate + tol
     if result.alternative == "greater" or (
         result.alternative == "two-sided" and greater <= less
     ):
@@ -123,8 +133,8 @@ def plot_null_distribution(
         label=["shuffles", f"shuffles at or {side} the observed value"],
         zorder=1,
     )
-    ax.axvline(result.point, color="black", linewidth=1.5, zorder=3,
-               label=f"observed {result.point:.3f}")
+    ax.axvline(result.point_estimate, color="black", linewidth=1.5, zorder=3,
+               label=f"observed {result.point_estimate:.3f}")
 
     # ------------------------------------------------------------------ #
     # The p-value and its arithmetic
@@ -148,7 +158,7 @@ def plot_null_distribution(
     # Labels
     # ------------------------------------------------------------------ #
 
-    caption = f"{n:,} of {result.n_permutations:,} shuffles usable"
+    caption = f"{n:,} of {result.n_resamples:,} shuffles usable"
     ax.set_title(f"{label}: permutation test", fontsize=12)
     ax.set_xlabel(f"{label}\n{caption}", fontsize=10)
     ax.set_ylabel("Shuffles", fontsize=10)

@@ -1,4 +1,4 @@
-"""Standardized object to feed to estimators and resamplers"""
+"""Standardized object to feed to estimators and resamplers."""
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
@@ -9,60 +9,71 @@ from .weights import Weights
 _ERROR_PREFIX = "[EstimatorInput] Error"
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class EstimatorInput:
     """
-    I am everything a coefficient needs to be computed, in one object.
+    I am everything a coefficient needs to be computed, in one object. A
+    numpy array of category positions, the number of categories they index
+    into, and, when the coefficient accepts them, the weights (how far apart
+    those categories are). I exist so that those three cannot be separated.
 
-    An array of category positions, the number of categories they index into,
-    and -- when a coefficient cares -- how far apart those categories are. I
-    exist so that those three cannot be separated. 
-    
-    This abstraction serves to prevent a possible bug: if K were read off the data instead
-    of carried alongside, a bootstrap draw that happens to miss a rare category would be computed
-    against a smaller K than the rating task had, and AC1 and
-    Brennan-Prediger, whose chance terms count categories, would move from
-    bootstrap-draw to draw for no reason but the inference.
+    This abstraction serves to prevent a possible bug: if K were read off the
+    data instead of carried alongside, a bootstrap draw that happens to miss a
+    rare category would be computed against a smaller K than the rating task
+    had, and AC1 and Brennan-Prediger, whose chance terms count categories,
+    would move from draw to draw for no reason but which categories
+    the draw happened to contain.
 
-    I check almost nothing. Shape, dtype, that the weights match K -- all of it
-    O(1). I never look at my contents: ``Ratings`` checked every value against
-    the categories once, at the boundary, and a draw taken from a validated
-    array is valid by construction. At 0.4 microseconds against a 40 microsecond row gather, 
-    I am about 1% of a draw.
+    I check almost nothing. Shape, dtype, that the weights match K. All are
+    O(1) cost. I never look at my contents: ``Ratings`` checked every value
+    against the categories once, at the boundary, and a draw taken from a
+    validated array is valid by construction.
 
     I hold no names. A rater is a column index and a category is a position;
     what either is called matters only when a result is rendered, which is the
-    analyser's job and happens once.
+    analyzer's job and happens once.
 
     Attributes
     ----------
-    category_index:
+    category_index : ndarray
         A numpy array of size n_subjects by n_raters, holding integers. Each
         entry is a position in the rating task's categories, or EMPTY.
-    n_categories:
+    n_categories : int
         K. From the semantics, never inferred from the array.
-    weights:
+    weights : Weights | None
         A ``Weights``, or None for identity.
 
         None is not a missing value. An unweighted coefficient *is* a weighted
-        one with identity weights, so None is the honest default rather than a
-        placeholder. It also keeps the fast path fast: unweighted observed
+        one with identity weights, so None says so rather than standing in for
+        something left out. It must still be passed: I have no defaults. It
+        also keeps the fast path fast: unweighted observed
         agreement is one pass over the counts, while weighted agreement is a
         sum over every pair of categories, so a coefficient that knows it is
         unweighted can skip work rather than multiply by ones.
-    subject_ids:
+    subject_ids : ndarray | None
         A numpy array of length n_subjects, holding one label per row, or
-        None. Carried only when something downstream
-        reads them -- intra-rater work needs to know which rows are the same
-        subject. None means the builder chose not to carry them, not that the
-        data lacks them; gathering them costs about 44% on top of the codes
-        gather, which is not worth paying on thousands of draws that will
-        never look.
+        None. Nothing in the package passes them today; the field is for work
+        that needs to know which rows are the same subject. None means the
+        builder chose not to carry them, not that the data lacks them.
+
+    Properties
+    ----------
+    n_subjects : int
+        Number of subjects (rows).
+    n_raters : int
+        Number of raters (columns).
+    is_weighted : bool
+        Whether a coefficient reading me would apply anything but identity.
+    nij : NijMatrix
+        Me as a counts matrix, computed when asked.
 
     Examples
     --------
     >>> import numpy as np
-    >>> data = EstimatorInput(np.array([[0, 1], [1, 1]], dtype=np.int8), 2)
+    >>> data = EstimatorInput(
+    ...     category_index=np.array([[0, 1], [1, 1]], dtype=np.int8),
+    ...     n_categories=2, weights=None, subject_ids=None,
+    ... )
     >>> data.n_subjects, data.n_raters, data.n_categories
     (2, 2, 2)
     >>> data.take_subjects(np.array([0, 0, 1])).n_subjects
@@ -73,8 +84,8 @@ class EstimatorInput:
 
     category_index: np.ndarray
     n_categories:   int
-    weights:        Weights | None = None
-    subject_ids:    np.ndarray | None = None
+    weights:        Weights | None
+    subject_ids:    np.ndarray | None
 
     # Constructor ------------------------------------------------------------  #
 
@@ -85,7 +96,7 @@ class EstimatorInput:
         """
         Shape, dtype, and that my parts belong together. Nothing more.
 
-        Every check here is O(1) -- reading ``.ndim``, ``.shape`` and
+        Every check here is O(1): reading ``.ndim``, ``.shape`` and
         ``.dtype``, never the array itself. That is the whole reason I am cheap
         enough to build inside a resampling loop.
         """
@@ -106,9 +117,9 @@ class EstimatorInput:
 
         if index.dtype.kind not in "iu":
             raise TypeError(
-                f"{_ERROR_PREFIX}: category_index must hold integers, got "
+                f"{_ERROR_PREFIX}: category_index must hold integers. Instead, got "
                 f"dtype {index.dtype}. Category names are resolved to "
-                f"positions by a cleaner long before anything reaches me."
+                f"positions before Ratings is built."
             )
 
         if index.shape[1] < MIN_RATERS:
@@ -154,8 +165,7 @@ class EstimatorInput:
             if len(self.subject_ids) != index.shape[0]:
                 raise ValueError(
                     f"{_ERROR_PREFIX}: given {len(self.subject_ids):,} subject "
-                    f"id(s) for {index.shape[0]:,} row(s). Ids that do not "
-                    f"line up with rows are worse than no ids at all."
+                    f"id(s) for {index.shape[0]:,} row(s)."
                 )
 
     # Public API -------------------------------------------------------------  #
@@ -176,23 +186,20 @@ class EstimatorInput:
     @property
     def nij(self) -> NijMatrix:
         """
-        Me as counts: how many raters put each subject in each category.
+        Me as a counts matrix: how many raters put each subject in each
+        category.
 
         What every coefficient that treats raters as interchangeable actually
-        reads. Computed on demand rather than held, for two reasons. A pairwise
-        coefficient never wants it, so building it at construction would tax
-        every draw of a bootstrap that was never going to look. And an analyser
-        converts once and passes the result down, so there is no repeat access
-        for a cache to save.
+        reads. Computed on demand rather than held, for two reasons: (1) A
+        pairwise coefficient never wants it and building it at construction
+        would tax every draw of a bootstrap that was never going to look; (2)
+        each bootstrap draw is converted once, by the coefficient that reads
+        it, so there is no repeat access for a cache to save.
 
-        **The conversion only runs one way.** Counts have no columns: which
-        rater said what is discarded here and cannot be recovered. Resampling
-        my rows is still a subject bootstrap, exactly, but leaving out a rater
-        has to happen before this point, on me, while I still have raters.
-        That is why an analyser converts only once it knows which kind of
-        operation is ahead.
+        **The conversion only runs one way.** Count matrices have no rater
+        information so you cannot build back the category_index.
         """
-        return NijMatrix(category_counts(self.category_index, self.n_categories))
+        return NijMatrix(matrix=category_counts(self.category_index, self.n_categories))
 
     def take_subjects(self, rows: np.ndarray) -> EstimatorInput:
         """
@@ -222,11 +229,12 @@ class EstimatorInput:
         """
         Me, restricted to the given rater columns.
 
-        For leave-one-out and rater permutation. Note that what comes back may
-        no longer be balanced, and on sparse data may hold subjects with too
-        few ratings to contribute to anything -- I do not check, because the
-        caller is the one who knows whether that matters and needs to report
-        how much survived.
+        For pairs and subsets of raters: Light's kappa, the individual-marginal
+        pairs, and the pairwise and subset permutation analyses. Note that what
+        comes back may no longer be balanced, and on sparse data may hold
+        subjects with too few ratings to contribute to anything. I do not
+        check, because the caller is the one who knows whether that matters
+        and needs to report how much survived.
         """
         return EstimatorInput(
             category_index = self.category_index[:, keep],

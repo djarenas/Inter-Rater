@@ -20,9 +20,7 @@ it. SR1 main is partially crossed, and there the two differ enormously:
     (1, 2, 3)              967                      1
 
 Three of those four subsets had nothing to resample at all, and the fourth
-rested on two subjects. This is the only place in the suite where the
-distinction is visible: every other shipped dataset is balanced or near
-enough that the pools coincide.
+rested on two subjects.
 
 **Which tests here actually catch the bug.** Only the two that look at the
 bootstrap: ``test_every_subset_brackets_its_own_estimate`` and
@@ -146,7 +144,7 @@ class TestSR1MainSubsetsK3:
 
         for subset, unit in per_k.subset_results.items():
             assert not isinstance(unit, NotComputed), f"subset {subset}: {unit}"
-            ci, point = unit.confidence_interval, unit.point
+            ci, point = unit.confidence_interval, unit.point_estimate
             assert ci.is_defined, f"subset {subset} produced no interval: {ci}"
             assert ci.lower <= point <= ci.upper, (
                 f"subset {subset}: point {point:.4f} outside its own "

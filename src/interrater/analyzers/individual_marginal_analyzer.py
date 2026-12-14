@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -12,8 +12,8 @@ from .analyzer import Analyzer
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.results import HypothesisTestResult
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
+    from ..intermediates.estimator_parts import Weights
     from ..intermediates.estimator_parts.estimator_input import EstimatorInput
     from .configs import IndividualMarginalConfig
 
@@ -26,92 +26,49 @@ _COMPLETE_DATA_SOURCES = {
 }
 
 
-def check_complete(category_index: np.ndarray, coefficient: str) -> None:
-    """
-    Refuse ratings where some rater did not rate some subject.
-
-    Conger's and Light's kappas are defined for complete data: every rater
-    rates every subject. One place for the rule and its message, used by
-    their analyzers and by the permutation analyses.
-
-    Parameters
-    ----------
-    category_index : np.ndarray
-        The ratings, EMPTY where a rater did not rate a subject.
-    coefficient : str
-        "Conger's kappa" or "Light's kappa", as the message names it.
-
-    Raises
-    ------
-    ValueError
-        If any rating is missing, saying how many and what to use instead.
-    """
-    missing = category_index == EMPTY
-    if not missing.any():
-        return
-    raise ValueError(
-        f"{coefficient} needs every rater to rate every subject "
-        f"({_COMPLETE_DATA_SOURCES[coefficient]}); these data have "
-        f"{int(missing.sum()):,} missing ratings in "
-        f"{int(missing.any(axis=1).sum()):,} subjects. For data with missing "
-        f"ratings use Fleiss' kappa (exact when every subject has the same "
-        f"number of ratings, an approximation otherwise with "
-        f"balanced_data_only: false), Gwet's AC1, Brennan-Prediger or "
-        f"Krippendorff's alpha, or Cohen's kappa pair by pair in a pairwise "
-        f"permutation analysis."
-    )
-
-
 class IndividualMarginalAnalyzer(Analyzer, ABC):
     """
-    I am the abstract base for individual marginal coefficients (Cohen, Conger, Light).
+    I am the abstract base for individual marginal coefficients (Cohen,
+    Conger, Light).
 
     Individual marginal coefficients keep rater identity: they read which rater
     said what, and use each rater's own category distribution in the chance
-    term. I am the sibling of GroupAnalyzer, which discards rater identity,
-    reads a counts matrix, and therefore cares about 'pooled marginals'.
+    term. I am the sibling of GroupAnalyzer, whose inheritors do not need
+    rater identity.
 
-    I store an EstimatorInput built from the Ratings. EstimatorInput carries
-    the category_index array alongside K and optional weights -- everything an
-    agreement function in individual_marginals.py needs. At this level weights
-    are always None; WeightableIndividualAnalyzer resolves them for coefficients
-    that support weighting.
-
-    There is no NijMatrix path. Counts discard rater identity, which is exactly
-    what individual marginal coefficients need to keep. If you have only counts,
-    you want a group coefficient (Fleiss, Scott, etc.), not Cohen or Conger.
+    My inheritors' chance terms use each rater's own category rates;
+    therefore, their coefficient functions must read the ratings array, where
+    each column is one rater.
 
     Attributes
     ----------
     ratings : Ratings
-        Always required -- never None. Individual marginal coefficients cannot
-        be computed from counts alone.
+        The ratings data. Individual marginal coefficients read which rater
+        gave which rating.
     config : IndividualMarginalConfig
         Must be an instance of IndividualMarginalConfig or a subclass
-        (WeightableIndividualConfig, NoWeightIndividualConfig,
-        CohenKappaConfig, CongerKappaConfig, LightKappaConfig).
+        (CohenKappaConfig, CongerKappaConfig, LightKappaConfig).
     balance_profile : BalanceProfile
         Describes the data structure (from Analyzer).
     rater_profile : RaterProfile
         Computed from ratings: who the raters are, how much each
-        rated, how much each pair overlapped. Always present here:
-        this coefficient needs rater identity.
+        rated, how much each pair overlapped (from Analyzer).
+    weights : Weights | None
+        From the semantics (from Analyzer).
     estimator_input : EstimatorInput
-        Built from ratings, carrying category_index, n_categories, and weights.
-        Weights are None at this level; subclasses may rebuild with resolved
-        weights.
+        Carrying category_index, n_categories, and weights (from Analyzer).
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
-    # Populated at parent class Analyzer
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
+    weights: Weights | None
+    estimator_input: EstimatorInput
     # Checked at this level
     config: IndividualMarginalConfig
-    # Populated at this level
-    estimator_input: EstimatorInput
 
     # Constructor ------------------------------------------------------------ #
 
@@ -119,35 +76,26 @@ class IndividualMarginalAnalyzer(Analyzer, ABC):
         self, ratings: Ratings, config: IndividualMarginalConfig
     ) -> None:
         """
-        Initialize individual marginal analyzer: validate inputs and build
-        EstimatorInput.
+        Run the parent's checks, then check the config type and the weights.
 
         Parameters
         ----------
         ratings : Ratings
-            The ratings data to analyze. Required -- there is no NijMatrix path
-            for individual marginal coefficients.
+            The ratings data to analyze.
         config : IndividualMarginalConfig
             The analysis configuration for an individual marginal coefficient.
 
         Raises
         ------
         TypeError
-            If config is not IndividualMarginalConfig.
+            If ratings is not a Ratings object, or config object is not from
+            an inheritor of IndividualMarginalConfig.
         ValueError
-            If ratings is None.
+            If the semantics declares weights and my coefficient has no
+            weighted form.
         """
-        # Individual marginal coefficients always need Ratings (no NijMatrix path)
-        if ratings is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: ratings is required for individual marginal "
-                f"coefficients. Counts (NijMatrix) discard rater identity, "
-                f"which is what individual marginal coefficients need to keep. "
-                f"Use a group coefficient (FleissKappaAnalyzer, etc.) for "
-                f"counts data."
-            )
-
-        # Call parent __init__ (validates ratings and config, computes BalanceProfile)
+        # Call parent __init__ (validates ratings and config, applies the
+        # injection, builds the profiles, the weights and the EstimatorInput)
         try:
             super().__init__(ratings, config)
         except (TypeError, ValueError) as exc:
@@ -158,26 +106,6 @@ class IndividualMarginalAnalyzer(Analyzer, ABC):
 
         # Weights arrive with the semantics; refuse them if unusable here
         self._refuse_weights_if_unsupported()
-
-        # Build EstimatorInput from ratings (weights=None at this level)
-        self.estimator_input = self._build_estimator_input()
-
-    # Public API ------------------------------------------------------------- #
-
-    @abstractmethod
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test the null hypothesis that the agreement coefficient equals zero.
-
-        Returns
-        -------
-        HypothesisTestResult
-            Test statistic, p-value, and metadata.
-        """
-        raise NotImplementedError(
-            f"{_ERROR_PREFIX}: hypothesis_test() must be implemented by "
-            f"subclass, got {type(self).__name__}"
-        )
 
     # Private helpers -------------------------------------------------------- #
 
@@ -195,28 +123,43 @@ class IndividualMarginalAnalyzer(Analyzer, ABC):
         if not isinstance(self.config, IndividualMarginalConfig):
             raise TypeError(
                 f"{_ERROR_PREFIX}: config must be IndividualMarginalConfig or "
-                f"subclass (WeightableIndividualConfig, "
-                f"NoWeightIndividualConfig, CohenKappaConfig, "
-                f"CongerKappaConfig, LightKappaConfig). "
+                f"subclass (CohenKappaConfig, CongerKappaConfig, "
+                f"LightKappaConfig). "
                 f"Got {type(self.config).__name__}"
             )
 
-    def _build_estimator_input(self) -> EstimatorInput:
+    @staticmethod
+    def check_complete(category_index: np.ndarray, coefficient: str) -> None:
         """
-        Build EstimatorInput from ratings with weights=None.
+        Refuse ratings where some rater did not rate some subject.
 
-        Subclasses that support weighting (WeightableIndividualAnalyzer)
-        rebuild this with resolved weights after calling super().__init__().
+        Conger's and Light's kappas are defined for complete data: every rater
+        rates every subject. One place for the rule and its message, used by
+        their analyzers and by the permutation analyses.
 
-        Returns
-        -------
-        EstimatorInput
-            Carrying category_index, n_categories, and weights=None.
+        Parameters
+        ----------
+        category_index : np.ndarray
+            The ratings, EMPTY where a rater did not rate a subject.
+        coefficient : str
+            "Conger's kappa" or "Light's kappa", as the message names it.
+
+        Raises
+        ------
+        ValueError
+            If any rating is missing, saying how many and what to use instead.
         """
-        from ..intermediates.estimator_parts.estimator_input import EstimatorInput
-
-        return EstimatorInput(
-            category_index=self.ratings.category_index,
-            n_categories=self.ratings.semantics.n_categories,
-            weights=None,
+        missing = category_index == EMPTY
+        if not missing.any():
+            return
+        raise ValueError(
+            f"{coefficient} needs every rater to rate every subject "
+            f"({_COMPLETE_DATA_SOURCES[coefficient]}); these data have "
+            f"{int(missing.sum()):,} missing ratings in "
+            f"{int(missing.any(axis=1).sum()):,} subjects. For data with missing "
+            f"ratings use Fleiss' kappa (exact when every subject has the same "
+            f"number of ratings, an approximation otherwise with "
+            f"balanced_data_only: false), Gwet's AC1, Brennan-Prediger or "
+            f"Krippendorff's alpha, or Cohen's kappa pair by pair in a pairwise "
+            f"permutation analysis."
         )

@@ -6,20 +6,14 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-import numpy as np
-
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
-from .individual_marginal_result import (
-    IndividualMarginalResult,
-    _same,
-    _unweighted_pair_kappa_max,
-)
+from .individual_marginal_result import IndividualMarginalResult
 
 if TYPE_CHECKING:
-    from ...data_profiles.agreement_profile import AgreementProfile
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ...data_profiles.agreement_profile import AgreementProfile
     from ..ci_results.ci_result import CIResult
 
 _ERROR_PREFIX = "[CongerKappaResult] Error"
@@ -32,27 +26,31 @@ KAPPA_MAX_NOT_COMPUTED = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CongerKappaResult(IndividualMarginalResult):
     """
     I am Conger's kappa for any number of raters (n >= 2).
 
-    I inherit point, confidence_interval, bootstrap_distribution, and
-    balance_profile from PointEstimateResult.
+    My parent is IndividualMarginalResult, the coefficients that keep
+    each rater's own marginals. I inherit point_estimate,
+    confidence_interval, parts, kappa_max and agreement_profile from
+    PointEstimateResult, and balance_profile, rater_profile, ci_method,
+    weights_type, weight_matrix and random_state from PanelResult.
 
-    Conger's kappa generalises Cohen's kappa to many raters while keeping
-    individual marginals. At exactly two raters I reduce to Cohen's unweighted
-    kappa. I am always unweighted -- Conger (1980) defined the coefficient for
-    nominal data only -- so I carry no weights_type field.
+    Conger's kappa generalises Cohen's kappa to many raters while
+    keeping individual marginals. At exactly two raters I reduce to
+    Cohen's unweighted kappa. I am always unweighted (Conger (1980)
+    defined the coefficient for nominal data only), so my weights_type
+    is always "identity".
 
-    I exist only for complete data, where every rater rated every subject
-    (Conger 1980), so my rater profile must have a fill rate of 1.
+    I exist only for complete data, where every rater rated every
+    subject (Conger 1980), so my rater profile must have a fill rate of
+    1.
 
-    My parts are Po and Pe, unweighted, and Pe must be Conger's chance term
-    on the raters' marginals in my agreement profile:
-    Sum_j p_bar_j^2 - Sum_j var_r(p_rj) / n_raters. kappa_max is computed
-    for two raters, where I am Cohen's kappa and his ceiling applies, and
-    NotComputed for more.
+    My parts are Po and Pe, unweighted, and Pe must be Conger's chance
+    term on the raters' marginals in my agreement profile. kappa_max is
+    computed for two raters, where I am Cohen's kappa and his ceiling
+    applies, and NotComputed for more.
 
     References
     ----------
@@ -61,72 +59,80 @@ class CongerKappaResult(IndividualMarginalResult):
 
     Attributes
     ----------
-    point : float
-        Conger's kappa (inherited from PointEstimateResult).
-    confidence_interval : CIResult | None
-        Bootstrap confidence interval (inherited).
-    bootstrap_distribution : np.ndarray | NotComputed | None
-        Bootstrap distribution (inherited); NotComputed when the draws were
-        not kept.
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited).
-    rater_profile : RaterProfile
-        The raters (inherited). Always a RaterProfile: Conger's kappa needs
-        rater identity.
-    parts : AgreementParts
-        Po and Pe, unweighted (inherited). Always computed.
+    point_estimate : float
+        The coefficient value (from PointEstimateResult).
+    confidence_interval : CIResult
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe, unweighted.
     kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
         Cohen's ceiling with two raters; NotComputed with more, with
-        KAPPA_MAX_NOT_COMPUTED as the reason (inherited).
+        KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, each rater's marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult).
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult). For me: a fill rate of 1: every
+        rater rated every subject.
     ci_method : str
-        Method used: "percentile" or "bca".
+        The interval method (from PanelResult). For me: "percentile" or
+        "bca".
+    weights_type : str
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult). For me: always "identity".
+    weight_matrix : list[list[float]] | None
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult). For me:
+        always None.
+    random_state : int | None
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult). For me: never None, since this coefficient has no
+        parametric interval.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "conger_kappa"
-    NAME:        ClassVar[str] = "Conger's κ"
-    SYMBOL:      ClassVar[str] = "κ"
+    COEFFICIENT_NAME: ClassVar[str] = "conger_kappa"
+    PRINTED_NAME:     ClassVar[str] = "Conger's κ"
+    SYMBOL:           ClassVar[str] = "κ"
+    CHANCE_MODEL:     ClassVar[str] = "per_rater"
 
-    # Inherited from IndividualMarginalResult (which validates
-    # balance_profile is not None and rater_profile is a RaterProfile)
-    point: float
-    confidence_interval: CIResult | None
-    bootstrap_distribution: np.ndarray | NotComputed | None
+    # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
+    ci_method: str
+    weights_type: str
+    weight_matrix: list[list[float]] | None
+    random_state: int | None
+
+    # Inherited from PointEstimateResult
+    point_estimate: float
+    confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: float | NotComputed
     agreement_profile: AgreementProfile
-
-    # Populated at this level
-    ci_method: str
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate Conger's kappa result attributes."""
 
-        # Validate ci_method (no parametric_null for Conger)
-        if not isinstance(self.ci_method, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ci_method must be str, "
-                f"got {type(self.ci_method).__name__}"
-            )
-        if self.ci_method not in {"percentile", "bca"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method must be 'percentile' or 'bca', "
-                f"got '{self.ci_method}'. Conger's kappa has no closed-form "
-                f"null variance, so 'parametric_null' is not available."
-            )
-
-        # Call parent validation (IndividualMarginalResult validates
-        # balance_profile and rater_profile; PointEstimateResult validates
-        # point, confidence_interval, bootstrap_distribution)
+        # Call parent validation (profiles, interval method, weighting,
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -170,22 +176,20 @@ class CongerKappaResult(IndividualMarginalResult):
             pe = float((marginals.mean(axis=0) ** 2).sum()) - float(
                 marginals.var(axis=0, ddof=1).sum()
             ) / marginals.shape[0]
-            if not _same(pe, self.parts.chance):
+            if not self._same(pe, self.parts.chance):
                 raise ValueError(
                     f"{_ERROR_PREFIX}: Pe is {self.parts.chance:.6f}, but "
                     f"Conger's chance term on the raters' marginals in the "
                     f"agreement profile is {pe:.6f}; the parts and the "
                     f"profile describe different data"
                 )
-        if pair and not math.isnan(self.point):
-            ceiling = _unweighted_pair_kappa_max(marginals[0], marginals[1])
-            if not _same(ceiling, self.kappa_max):
+        if pair and not math.isnan(self.point_estimate):
+            ceiling = self._unweighted_pair_kappa_max(marginals[0], marginals[1])
+            if not self._same(ceiling, self.kappa_max):
                 raise ValueError(
                     f"{_ERROR_PREFIX}: kappa_max is {self.kappa_max:.6f}, but "
                     f"the raters' marginals allow {ceiling:.6f}"
                 )
-
-    # Public API ------------------------------------------------------------- #
 
     # Printed form: see PointEstimateResult.__str__ ----------------------- #
 
@@ -200,18 +204,3 @@ class CongerKappaResult(IndividualMarginalResult):
             f"{self.balance_profile.n_subjects:,} subjects; "
             f"{self._raters_phrase()}, every rater rated every subject"
         )
-
-    def summary(self) -> dict:
-        """
-        Return point, CI, bootstrap diagnostics, and Conger-specific metadata.
-
-        Returns
-        -------
-        dict
-            Keys from parent (including balance) plus 'ci_method'.
-        """
-        result = super().summary()
-        result.update({
-            "ci_method": self.ci_method,
-        })
-        return result

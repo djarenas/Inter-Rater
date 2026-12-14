@@ -1,0 +1,8 @@
+# Made-up abstract screening, built to make the cleaner drop raters and
+# subjects over several passes. Not from a real study. See the README.
+# No n_subjects: the check is made on what the cleaner keeps.
+raters: ['ann', 'bob', 'cat', 'dan', 'eli', 'eve', 'fay', 'gil']
+categories:
+    kind: unordered
+    names: ['include', 'exclude', 'maybe']
+unique_subjects: true

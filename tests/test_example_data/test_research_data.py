@@ -50,8 +50,8 @@ def _assert_brackets_point(result) -> None:
     ci = result.confidence_interval
     assert ci is not None, "no interval was computed"
     assert ci.is_defined, f"interval has no bounds: {ci}"
-    assert ci.lower < result.point < ci.upper, (
-        f"point {result.point:.4f} outside its own interval {ci}"
+    assert ci.lower < result.point_estimate < ci.upper, (
+        f"point {result.point_estimate:.4f} outside its own interval {ci}"
     )
 
 
@@ -70,7 +70,7 @@ class TestSR1Prelim:
         analyzer = FleissKappaAnalyzer(sr1_prelim_ratings, fast_fleiss_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.493, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.493, abs=TOL)
         _assert_brackets_point(result)
 
     def test_unquoted_category_names(
@@ -95,8 +95,8 @@ class TestSR1Prelim:
         assert unquoted.semantics.categories.names == ("1", "0", "-1")
         np.testing.assert_array_equal(unquoted.category_index, sr1_prelim_ratings.category_index)
 
-        quoted_point = FleissKappaAnalyzer(sr1_prelim_ratings, fast_fleiss_config).estimate().point
-        unquoted_point = FleissKappaAnalyzer(unquoted, fast_fleiss_config).estimate().point
+        quoted_point = FleissKappaAnalyzer(sr1_prelim_ratings, fast_fleiss_config).estimate().point_estimate
+        unquoted_point = FleissKappaAnalyzer(unquoted, fast_fleiss_config).estimate().point_estimate
         assert unquoted_point == quoted_point
         assert unquoted_point == pytest.approx(0.493, abs=TOL)
 
@@ -110,7 +110,7 @@ class TestSR1Prelim:
         analyzer = CongerKappaAnalyzer(sr1_prelim_ratings, fast_conger_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.494, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.494, abs=TOL)
         _assert_brackets_point(result)
 
     def test_light_kappa(self, sr1_prelim_ratings, fast_light_config):
@@ -122,7 +122,7 @@ class TestSR1Prelim:
         analyzer = LightKappaAnalyzer(sr1_prelim_ratings, fast_light_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.496, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.496, abs=TOL)
         _assert_brackets_point(result)
         assert result.n_pairs == 6  # C(4, 2)
 
@@ -148,7 +148,7 @@ class TestSR1Main:
         analyzer = FleissKappaAnalyzer(sr1_main_ratings, fleiss_unbalanced_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.619, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.619, abs=TOL)
         _assert_brackets_point(result)
 
     def test_krippendorff_alpha(self, sr1_main_ratings, fast_krippendorff_config):
@@ -156,7 +156,7 @@ class TestSR1Main:
         analyzer = KrippendorffAlphaAnalyzer(sr1_main_ratings, fast_krippendorff_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.618, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.618, abs=TOL)
         _assert_brackets_point(result)
 
 
@@ -173,59 +173,60 @@ class TestSR2:
         analyzer = GwetAC1Analyzer(sr2_ratings, fast_gwet_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.782, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.782, abs=TOL)
         _assert_brackets_point(result)
 
 
-# ── SR3 FIS Psych (ratings, 3 raters, K=2, balanced) ──────────────────── #
+# ── SR3 (ratings, 3 raters, K=2, balanced) ───────────────────────────── #
 #
-# Source: SR1 full-text screening, FIS + Psych databases (770 subjects).
+# Source: Arenas et al. 2019, J Gen Intern Med (770 subjects).
 # Binary include/exclude only (no uncertain category).
 
 
 class TestSR3:
-    """SR3 FIS Psych data (770 subjects, 3 raters, K=2, balanced)."""
+    """SR3 data (770 subjects, 3 raters, K=2, balanced)."""
 
     def test_brennan_prediger(self, sr3_ratings, fast_bp_config):
         """Brennan-Prediger = 0.886 (V2 validated, binary 3 raters)."""
         analyzer = BrennanPredigerAnalyzer(sr3_ratings, fast_bp_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.886, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.886, abs=TOL)
         _assert_brackets_point(result)
 
 
-# ── SR4 FIS CVD (ratings, 4 raters, K=2, balanced) ────────────────────── #
+# ── SR4 (ratings, 4 raters, K=2, balanced) ────────────────────────────── #
 #
-# Source: SR1 full-text screening, FIS CVD database (787 subjects).
+# Source: abstract screening shared by Beltrán et al. 2020, Beltrán et al. 2022
+# and Arenas et al. 2022 (787 subjects).
 # Binary include/exclude only (no uncertain category).
 
 
 class TestSR4:
-    """SR4 FIS CVD data (787 subjects, 4 raters, K=2, balanced)."""
+    """SR4 data (787 subjects, 4 raters, K=2, balanced)."""
 
     def test_gwet_ac1(self, sr4_ratings, fast_gwet_config):
         """Gwet AC1 = 0.879 (V2 validated, binary 4 raters)."""
         analyzer = GwetAC1Analyzer(sr4_ratings, fast_gwet_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.879, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.879, abs=TOL)
         _assert_brackets_point(result)
 
 
-# ── SR5 Cocaine Cardio (ratings, 3 raters, K=2, balanced) ─────────────── #
+# ── SR5 (ratings, 3 raters, K=2, balanced) ────────────────────────────── #
 #
-# Source: SR2 full-text screening, Cocaine-Cardio database (881 subjects).
+# Source: Arenas et al. 2020, Sci Rep (881 subjects).
 # Binary include/exclude only (no uncertain category).
 
 
 class TestSR5:
-    """SR5 Cocaine Cardio data (881 subjects, 3 raters, K=2, balanced)."""
+    """SR5 data (881 subjects, 3 raters, K=2, balanced)."""
 
     def test_brennan_prediger(self, sr5_ratings, fast_bp_config):
         """Brennan-Prediger = 0.788 (V2 validated, binary 3 raters)."""
         analyzer = BrennanPredigerAnalyzer(sr5_ratings, fast_bp_config)
         result = analyzer.estimate()
 
-        assert result.point == pytest.approx(0.788, abs=TOL)
+        assert result.point_estimate == pytest.approx(0.788, abs=TOL)
         _assert_brackets_point(result)

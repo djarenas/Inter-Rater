@@ -113,7 +113,7 @@ def test_correlated_mean_has_no_caveat(ratings, plot):
 
 @pytest.mark.parametrize("plot, title, ylabel", [
     ("pairwise", "Pairwise Cohen's κ (correlated bootstrap)", "Cohen's κ"),
-    ("sorted", "Subset k=3 Fleiss' κ — sorted by value (correlated bootstrap)", "Fleiss' κ"),
+    ("sorted", "Subset k=3 Fleiss' κ, sorted by value (correlated bootstrap)", "Fleiss' κ"),
     ("strip", "Fleiss' κ across subset sizes (correlated bootstrap)", "Fleiss' κ"),
 ])
 def test_titles_name_the_coefficient(ratings, plot, title, ylabel):

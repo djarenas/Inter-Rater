@@ -1186,3 +1186,83 @@ class TestReport:
 
         # Subject missing distribution: 3 subjects with 0 missing, 3 with 1
         assert m.subject_missing_distribution == {0: 3, 1: 3}
+
+
+class TestRareThreshold:
+    """
+    rare_threshold: below it, the cleaning report marks a used category rare.
+    It changes no data, only what the report flags.
+    """
+
+    @staticmethod
+    def _frame():
+        # 20 subjects; "include" is used 3 times in 40 ratings
+        ann = ["include"] * 2 + ["exclude"] * 18
+        bob = ["include"] + ["exclude"] * 19
+        return pd.DataFrame({"ann": ann, "bob": bob})
+
+    def test_default_is_10(self):
+        assert CleanerConfig().rare_threshold == 10
+
+    def test_bool_refused(self):
+        with pytest.raises(TypeError, match="rare_threshold must be an integer"):
+            CleanerConfig(rare_threshold=True)
+
+    def test_non_integer_refused(self):
+        with pytest.raises(TypeError, match="rare_threshold must be an integer"):
+            CleanerConfig(rare_threshold=2.5)
+
+    def test_below_one_refused(self):
+        with pytest.raises(ValueError, match="rare_threshold must be at least 1"):
+            CleanerConfig(rare_threshold=0)
+
+    def test_round_trips_through_its_dict(self):
+        cfg = CleanerConfig(rare_threshold=25)
+        assert cfg.to_dict()["rare_threshold"] == 25
+        assert CleanerConfig.build_from_dict(cfg.to_dict()) == cfg
+
+    def test_part_of_equality(self):
+        assert CleanerConfig(rare_threshold=5) != CleanerConfig(rare_threshold=6)
+
+    def test_report_uses_it(self, semantics):
+        default = RatingsCleaner(self._frame(), semantics).report.categories
+        assert default.rare_threshold == 10 and "include" in default.rare
+        loose = RatingsCleaner(
+            self._frame(), semantics, CleanerConfig(rare_threshold=3)
+        ).report.categories
+        assert loose.rare_threshold == 3 and loose.rare == {}
+
+    def test_data_unchanged(self, semantics):
+        a = RatingsCleaner(self._frame(), semantics).ratings
+        b = RatingsCleaner(self._frame(), semantics, CleanerConfig(rare_threshold=3)).ratings
+        assert a == b
+
+
+# ---------------------------------------------------------------------------
+# Error prefixes: each config class names itself, and CleanerConfig's
+# build_from_dict chains its own prefix in front of a delegate's
+# ---------------------------------------------------------------------------
+
+class TestErrorPrefix:
+
+    @pytest.mark.parametrize("build, start", [
+        (lambda: CleanerConfig(case_sensitive=1),                "[CleanerConfig] Error: case_sensitive"),
+        (lambda: CleanerConfig(rare_threshold=0),                "[CleanerConfig] Error: rare_threshold"),
+        (lambda: FrameLayout(use_column_names=1),                "[FrameLayout] Error: use_column_names"),
+        (lambda: InsufficientDataPolicy(min_ratings_per_rater=1), "[InsufficientDataPolicy] Error: min_ratings_per_rater"),
+    ])
+    def test_names_itself(self, build, start):
+        with pytest.raises((TypeError, ValueError)) as error:
+            build()
+        assert str(error.value).startswith(start)
+
+    @pytest.mark.parametrize("spec, start", [
+        ({"frame_layout": {"use_column_names": 1}},
+         "[CleanerConfig] Error: [FrameLayout] Error: use_column_names"),
+        ({"insufficient_data_drops": {"min_ratings_per_rater": 1}},
+         "[CleanerConfig] Error: [InsufficientDataPolicy] Error: min_ratings_per_rater"),
+    ])
+    def test_build_from_dict_chains(self, spec, start):
+        with pytest.raises((TypeError, ValueError)) as error:
+            CleanerConfig.build_from_dict(spec)
+        assert str(error.value).startswith(start)

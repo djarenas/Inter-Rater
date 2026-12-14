@@ -23,7 +23,6 @@ import yaml
 from interrater.semantics.categories import UnorderedCategories
 from interrater.semantics.ratings_semantics import RatingsSemantics
 from interrater.data_objects.ratings import Ratings
-from interrater.intermediates.estimator_parts import NijMatrix
 from interrater.intermediates.results.ci_results import (
     BootstrapCIResult,
     ParametricCIResult,
@@ -64,6 +63,7 @@ def _assert_parametric_interval(result) -> None:
     assert ci.variance_source == "null"
     assert ci.is_defined
     assert ci.lower <= ci.upper
+    assert (ci.method_intended, ci.method_used) == ("parametric_null", "parametric_null")
 
 
 def _make_ratings(n_raters: int = 3) -> Ratings:
@@ -87,19 +87,6 @@ def _make_ratings(n_raters: int = 3) -> Ratings:
     return clean_ratings(category_index=ci, semantics=sem)
 
 
-def _make_nij(raters_per_subject: int = 3) -> NijMatrix:
-    """Build a minimal NijMatrix fixture with given raters per subject."""
-    if raters_per_subject == 2:
-        arr = np.array([[2, 0], [0, 2], [1, 1], [1, 1]])
-    elif raters_per_subject == 3:
-        arr = np.array([[2, 1], [1, 2], [1, 2], [2, 1]])
-    else:
-        raise ValueError(
-            f"Fixture does not support raters_per_subject={raters_per_subject}"
-        )
-    return NijMatrix(matrix=arr)
-
-
 # ------------------------------------------------------------------ #
 # Module-level _ERROR_PREFIX                                           #
 # ------------------------------------------------------------------ #
@@ -109,16 +96,8 @@ _ANALYZER_MODULES = [
     ("interrater.analyzers.analyzer", "[Analyzer] Error"),
     ("interrater.analyzers.group_analyzer", "[GroupAnalyzer] Error"),
     (
-        "interrater.analyzers.weightable_group_analyzer",
-        "[WeightableGroupAnalyzer] Error",
-    ),
-    (
         "interrater.analyzers.individual_marginal_analyzer",
         "[IndividualMarginalAnalyzer] Error",
-    ),
-    (
-        "interrater.analyzers.weightable_individual_analyzer",
-        "[WeightableIndividualAnalyzer] Error",
     ),
     (
         "interrater.analyzers.fleiss_kappa_analyzer",
@@ -171,89 +150,29 @@ class TestErrorPrefixes:
 
 
 class TestClassHierarchy:
-    """Verify inheritance chains match the design."""
+    """Verify inheritance chains and which coefficients accept weights."""
 
-    def test_fleiss_extends_weightable_group(self):
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.weightable_group_analyzer import (
-            WeightableGroupAnalyzer,
-        )
+    _GROUP = ("group_analyzer", "GroupAnalyzer")
+    _INDIVIDUAL = ("individual_marginal_analyzer", "IndividualMarginalAnalyzer")
 
-        assert issubclass(FleissKappaAnalyzer, WeightableGroupAnalyzer)
+    @pytest.mark.parametrize("module, name, base, weighted", [
+        ("fleiss_kappa_analyzer", "FleissKappaAnalyzer", _GROUP, True),
+        ("brennan_prediger_analyzer", "BrennanPredigerAnalyzer", _GROUP, True),
+        ("krippendorff_alpha_analyzer", "KrippendorffAlphaAnalyzer", _GROUP, True),
+        ("gwet_ac1_analyzer", "GwetAC1Analyzer", _GROUP, True),
+        ("scotts_analyzer", "ScottsAnalyzer", _GROUP, False),
+        ("cohen_kappa_analyzer", "CohenKappaAnalyzer", _INDIVIDUAL, True),
+        ("conger_kappa_analyzer", "CongerKappaAnalyzer", _INDIVIDUAL, False),
+        ("light_kappa_analyzer", "LightKappaAnalyzer", _INDIVIDUAL, False),
+    ])
+    def test_base_and_weights(self, module, name, base, weighted):
+        import importlib
 
-    def test_brennan_prediger_extends_weightable_group(self):
-        from interrater.analyzers.brennan_prediger_analyzer import (
-            BrennanPredigerAnalyzer,
-        )
-        from interrater.analyzers.weightable_group_analyzer import (
-            WeightableGroupAnalyzer,
-        )
+        def load(mod, attr):
+            return getattr(importlib.import_module(f"interrater.analyzers.{mod}"), attr)
 
-        assert issubclass(BrennanPredigerAnalyzer, WeightableGroupAnalyzer)
-
-    def test_krippendorff_extends_weightable_group(self):
-        from interrater.analyzers.krippendorff_alpha_analyzer import (
-            KrippendorffAlphaAnalyzer,
-        )
-        from interrater.analyzers.weightable_group_analyzer import (
-            WeightableGroupAnalyzer,
-        )
-
-        assert issubclass(KrippendorffAlphaAnalyzer, WeightableGroupAnalyzer)
-
-    def test_gwet_extends_group_not_weightable(self):
-        """AC1 is unweighted -- extends GroupAnalyzer directly."""
-        from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
-        from interrater.analyzers.group_analyzer import GroupAnalyzer
-        from interrater.analyzers.weightable_group_analyzer import (
-            WeightableGroupAnalyzer,
-        )
-
-        assert issubclass(GwetAC1Analyzer, GroupAnalyzer)
-        assert not issubclass(GwetAC1Analyzer, WeightableGroupAnalyzer)
-
-    def test_scott_extends_group_not_weightable(self):
-        """Scott's pi is unweighted -- extends GroupAnalyzer directly."""
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.group_analyzer import GroupAnalyzer
-        from interrater.analyzers.weightable_group_analyzer import (
-            WeightableGroupAnalyzer,
-        )
-
-        assert issubclass(ScottsAnalyzer, GroupAnalyzer)
-        assert not issubclass(ScottsAnalyzer, WeightableGroupAnalyzer)
-
-    def test_cohen_extends_weightable_individual(self):
-        from interrater.analyzers.cohen_kappa_analyzer import CohenKappaAnalyzer
-        from interrater.analyzers.weightable_individual_analyzer import (
-            WeightableIndividualAnalyzer,
-        )
-
-        assert issubclass(CohenKappaAnalyzer, WeightableIndividualAnalyzer)
-
-    def test_conger_extends_individual_not_weightable(self):
-        from interrater.analyzers.conger_kappa_analyzer import CongerKappaAnalyzer
-        from interrater.analyzers.individual_marginal_analyzer import (
-            IndividualMarginalAnalyzer,
-        )
-        from interrater.analyzers.weightable_individual_analyzer import (
-            WeightableIndividualAnalyzer,
-        )
-
-        assert issubclass(CongerKappaAnalyzer, IndividualMarginalAnalyzer)
-        assert not issubclass(CongerKappaAnalyzer, WeightableIndividualAnalyzer)
-
-    def test_light_extends_individual_not_weightable(self):
-        from interrater.analyzers.light_kappa_analyzer import LightKappaAnalyzer
-        from interrater.analyzers.individual_marginal_analyzer import (
-            IndividualMarginalAnalyzer,
-        )
-        from interrater.analyzers.weightable_individual_analyzer import (
-            WeightableIndividualAnalyzer,
-        )
-
-        assert issubclass(LightKappaAnalyzer, IndividualMarginalAnalyzer)
-        assert not issubclass(LightKappaAnalyzer, WeightableIndividualAnalyzer)
+        assert issubclass(load(module, name), load(*base))
+        assert load(module, name)._ACCEPTS_WEIGHTS is weighted
 
 
 # ------------------------------------------------------------------ #
@@ -330,190 +249,27 @@ class TestConfigTypeValidation:
 
 
 # ------------------------------------------------------------------ #
-# Constructor paths -- __init__ and build_from_nij_matrix              #
+# Constructors -- Ratings only                                         #
 # ------------------------------------------------------------------ #
 
 
-class TestConstructorPaths:
-    """Group analyzers support both __init__ and build_from_nij_matrix."""
+class TestNoCountsConstructor:
+    """Every analyzer is built from Ratings; none has a counts constructor."""
 
-    def test_fleiss_from_ratings(self):
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        a = FleissKappaAnalyzer(_make_ratings(3), FleissKappaConfig())
-        assert a.ratings is not None
-        assert a.nij_matrix is None
-
-    def test_fleiss_from_nij_matrix(self):
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        a = FleissKappaAnalyzer.build_from_nij_matrix(
-            _make_nij(3), FleissKappaConfig()
+    def test_no_analyzer_builds_from_counts(self):
+        from interrater import (
+            BrennanPredigerAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer,
+            FleissKappaAnalyzer, GwetAC1Analyzer, KrippendorffAlphaAnalyzer,
+            LightKappaAnalyzer, ScottsAnalyzer,
         )
-        assert a.ratings is None
-        assert a.nij_matrix is not None
 
-    def test_gwet_from_ratings(self):
-        from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
-        from interrater.analyzers.configs import GwetAC1Config
-
-        a = GwetAC1Analyzer(_make_ratings(3), GwetAC1Config())
-        assert a.ratings is not None
-
-    def test_gwet_from_nij_matrix(self):
-        from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
-        from interrater.analyzers.configs import GwetAC1Config
-
-        a = GwetAC1Analyzer.build_from_nij_matrix(_make_nij(3), GwetAC1Config())
-        assert a.ratings is None
-        assert a.nij_matrix is not None
-
-    def test_brennan_prediger_from_ratings(self):
-        from interrater.analyzers.brennan_prediger_analyzer import (
-            BrennanPredigerAnalyzer,
-        )
-        from interrater.analyzers.configs import BrennanPredigerConfig
-
-        a = BrennanPredigerAnalyzer(_make_ratings(3), BrennanPredigerConfig())
-        assert a.ratings is not None
-
-    def test_brennan_prediger_from_nij_matrix(self):
-        from interrater.analyzers.brennan_prediger_analyzer import (
-            BrennanPredigerAnalyzer,
-        )
-        from interrater.analyzers.configs import BrennanPredigerConfig
-
-        a = BrennanPredigerAnalyzer.build_from_nij_matrix(
-            _make_nij(3), BrennanPredigerConfig()
-        )
-        assert a.ratings is None
-        assert a.nij_matrix is not None
-
-    def test_krippendorff_from_ratings(self):
-        from interrater.analyzers.krippendorff_alpha_analyzer import (
-            KrippendorffAlphaAnalyzer,
-        )
-        from interrater.analyzers.configs import KrippendorffAlphaConfig
-
-        a = KrippendorffAlphaAnalyzer(_make_ratings(3), KrippendorffAlphaConfig())
-        assert a.ratings is not None
-
-    def test_krippendorff_from_nij_matrix(self):
-        from interrater.analyzers.krippendorff_alpha_analyzer import (
-            KrippendorffAlphaAnalyzer,
-        )
-        from interrater.analyzers.configs import KrippendorffAlphaConfig
-
-        a = KrippendorffAlphaAnalyzer.build_from_nij_matrix(
-            _make_nij(3), KrippendorffAlphaConfig()
-        )
-        assert a.ratings is None
-        assert a.nij_matrix is not None
-
-    def test_scott_from_ratings(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
-
-        a = ScottsAnalyzer(_make_ratings(2), ScottsConfig())
-        assert a.ratings is not None
-
-    def test_scott_from_nij_matrix(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
-
-        a = ScottsAnalyzer.build_from_nij_matrix(_make_nij(2), ScottsConfig())
-        assert a.ratings is None
-        assert a.nij_matrix is not None
-
-    def test_individual_analyzers_have_no_nij_path(self):
-        """Cohen, Conger, Light -- no build_from_nij_matrix classmethod."""
-        from interrater.analyzers.cohen_kappa_analyzer import CohenKappaAnalyzer
-        from interrater.analyzers.conger_kappa_analyzer import CongerKappaAnalyzer
-        from interrater.analyzers.light_kappa_analyzer import LightKappaAnalyzer
-
-        # These classes should NOT have build_from_nij_matrix as their own method.
-        # They do inherit it from Analyzer via GroupAnalyzer, but individual
-        # analyzers do not extend GroupAnalyzer, so it should not exist.
-        assert not hasattr(CohenKappaAnalyzer, "build_from_nij_matrix")
-        assert not hasattr(CongerKappaAnalyzer, "build_from_nij_matrix")
-        assert not hasattr(LightKappaAnalyzer, "build_from_nij_matrix")
-
-
-# ------------------------------------------------------------------ #
-# Estimate guards                                                      #
-# ------------------------------------------------------------------ #
-
-
-class TestEstimateGuards:
-    """Guard on estimate() when ratings is None, and vice versa."""
-
-    def test_fleiss_estimate_raises_when_built_from_nij(self):
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        a = FleissKappaAnalyzer.build_from_nij_matrix(
-            _make_nij(3), FleissKappaConfig()
-        )
-        with pytest.raises(ValueError, match="ratings"):
-            a.estimate()
-
-    def test_fleiss_estimate_from_nij_raises_when_built_from_ratings(self):
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        a = FleissKappaAnalyzer(_make_ratings(3), FleissKappaConfig())
-        with pytest.raises(ValueError, match="nij_matrix"):
-            a.estimate_from_nij_matrix()
-
-    def test_gwet_estimate_raises_when_built_from_nij(self):
-        from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
-        from interrater.analyzers.configs import GwetAC1Config
-
-        a = GwetAC1Analyzer.build_from_nij_matrix(_make_nij(3), GwetAC1Config())
-        with pytest.raises(ValueError, match="ratings"):
-            a.estimate()
-
-    def test_gwet_estimate_from_nij_raises_when_built_from_ratings(self):
-        from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
-        from interrater.analyzers.configs import GwetAC1Config
-
-        a = GwetAC1Analyzer(_make_ratings(3), GwetAC1Config())
-        with pytest.raises(ValueError, match="nij_matrix"):
-            a.estimate_from_nij_matrix()
-
-    def test_brennan_prediger_estimate_raises_when_built_from_nij(self):
-        from interrater.analyzers.brennan_prediger_analyzer import (
-            BrennanPredigerAnalyzer,
-        )
-        from interrater.analyzers.configs import BrennanPredigerConfig
-
-        a = BrennanPredigerAnalyzer.build_from_nij_matrix(
-            _make_nij(3), BrennanPredigerConfig()
-        )
-        with pytest.raises(ValueError, match="ratings"):
-            a.estimate()
-
-    def test_krippendorff_estimate_raises_when_built_from_nij(self):
-        from interrater.analyzers.krippendorff_alpha_analyzer import (
-            KrippendorffAlphaAnalyzer,
-        )
-        from interrater.analyzers.configs import KrippendorffAlphaConfig
-
-        a = KrippendorffAlphaAnalyzer.build_from_nij_matrix(
-            _make_nij(3), KrippendorffAlphaConfig()
-        )
-        with pytest.raises(ValueError, match="ratings"):
-            a.estimate()
-
-    def test_scott_estimate_raises_when_built_from_nij(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
-
-        a = ScottsAnalyzer.build_from_nij_matrix(_make_nij(2), ScottsConfig())
-        with pytest.raises(ValueError, match="ratings"):
-            a.estimate()
+        for cls in (
+            BrennanPredigerAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer,
+            FleissKappaAnalyzer, GwetAC1Analyzer, KrippendorffAlphaAnalyzer,
+            LightKappaAnalyzer, ScottsAnalyzer,
+        ):
+            assert not hasattr(cls, "build_from_nij_matrix"), cls.__name__
+            assert not hasattr(cls, "estimate_from_nij_matrix"), cls.__name__
 
 
 # ------------------------------------------------------------------ #
@@ -551,22 +307,6 @@ class TestRaterConstraints:
 
         a = ScottsAnalyzer(_make_ratings(2), ScottsConfig())
         assert a.ratings is not None
-
-    def test_scott_rejects_three_raters_from_nij(self):
-        """Row sums = 3 means 3 raters -- Scott rejects."""
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
-
-        with pytest.raises(ValueError):
-            ScottsAnalyzer.build_from_nij_matrix(_make_nij(3), ScottsConfig())
-
-    def test_scott_accepts_two_raters_from_nij(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
-
-        a = ScottsAnalyzer.build_from_nij_matrix(_make_nij(2), ScottsConfig())
-        assert a.nij_matrix is not None
-
 
 # ------------------------------------------------------------------ #
 # Hypothesis test guards                                               #
@@ -662,22 +402,6 @@ class TestHypothesisTestGuards:
                 )
             )
 
-    def test_permutation_from_nij_raises(self):
-        """Permutation requires raw ratings, not NijMatrix."""
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
-        config = FleissKappaConfig(
-            hypothesis_test_config=HypothesisTestConfig(method="permutation")
-        )
-        a = FleissKappaAnalyzer.build_from_nij_matrix(_make_nij(3), config)
-        with pytest.raises(ValueError, match="Ratings"):
-            a.hypothesis_test()
-
-
 # ------------------------------------------------------------------ #
 # Hypothesis test through the analyzer                                 #
 # ------------------------------------------------------------------ #
@@ -696,7 +420,7 @@ def _ht_analyzer(name: str, request):
     )
 
     parametric = HypothesisTestConfig(method="parametric_null")
-    permutation = HypothesisTestConfig(method="permutation", n_permutations=200)
+    permutation = HypothesisTestConfig(method="permutation", n_resamples=200)
     cases = {
         "fleiss_parametric":    (FleissKappaAnalyzer, FleissKappaConfig, parametric, "fleiss_1971_ratings"),
         "scott_parametric":     (ScottsAnalyzer, ScottsConfig, parametric, "two_rater_ratings"),
@@ -714,8 +438,7 @@ _HT_CASES = ["fleiss_parametric", "scott_parametric", "cohen_parametric", "fleis
 class TestHypothesisTestThroughAnalyzer:
     """
     hypothesis_test() end to end: the decision is a plain Python bool that
-    agrees with p and alpha, Fleiss (1971) rejects H₀, and the counts path
-    gives the same parametric test as the ratings path.
+    agrees with p and alpha, and Fleiss (1971) rejects H₀.
     """
 
     @pytest.mark.parametrize("name", _HT_CASES)
@@ -736,22 +459,6 @@ class TestHypothesisTestThroughAnalyzer:
         """Fleiss (1971): kappa 0.430 on 30 subjects is far from chance."""
         result = _ht_analyzer("fleiss_parametric", request).hypothesis_test()
         assert result.reject_null is True
-
-    def test_counts_path_gives_the_same_test(self, request, fleiss_1971_nij_matrix):
-        """The parametric test needs only counts, so both paths agree exactly."""
-        from interrater.analyzers import FleissKappaAnalyzer
-
-        from_ratings = _ht_analyzer("fleiss_parametric", request)
-        from_counts = FleissKappaAnalyzer.build_from_nij_matrix(
-            fleiss_1971_nij_matrix, from_ratings.config,
-        )
-        a, b = from_ratings.hypothesis_test(), from_counts.hypothesis_test()
-        assert b.reject_null is True
-        assert type(b.reject_null) is bool
-        assert b.p_value == pytest.approx(a.p_value, abs=1e-12)
-        assert b.z_statistic == pytest.approx(a.z_statistic, abs=1e-12)
-        assert b.point == pytest.approx(a.point, abs=1e-12)
-
 
 # ------------------------------------------------------------------ #
 # Hypothesis test on an undefined coefficient                          #
@@ -784,7 +491,7 @@ class TestHypothesisTestUndefinedCoefficient:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method="permutation", n_permutations=20)
+        ht = HypothesisTestConfig(method="permutation", n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         a = getattr(A, f"{name}Analyzer")(_all_same_ratings(n_raters), config)
         with pytest.raises(ValueError, match="undefined"):
@@ -796,10 +503,10 @@ class TestHypothesisTestUndefinedCoefficient:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method="permutation", n_permutations=20)
+        ht = HypothesisTestConfig(method="permutation", n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(_all_same_ratings(3), config).hypothesis_test()
-        assert result.point == 1.0
+        assert result.point_estimate == 1.0
         assert not result.reject_null
 
 
@@ -826,7 +533,10 @@ def _three_cat_ratings(n_raters: int, ordered: bool = False, unbalanced: bool = 
 
 
 # The coefficients that take weights, with the panel size each one is run on
-_WEIGHTED = [("FleissKappa", 3), ("BrennanPrediger", 3), ("KrippendorffAlpha", 3), ("CohenKappa", 2)]
+_WEIGHTED = [
+    ("FleissKappa", 3), ("GwetAC1", 3), ("BrennanPrediger", 3),
+    ("KrippendorffAlpha", 3), ("CohenKappa", 2),
+]
 
 # A declared matrix that no weighting scheme gives
 _DECLARED = [[1.0, 0.8, 0.0], [0.8, 1.0, 0.5], [0.0, 0.5, 1.0]]
@@ -877,20 +587,11 @@ class TestResultsRecordWeightMatrix:
         assert result.weights_type == "custom"
         assert result.summary()["weight_matrix"] == _DECLARED
 
-    @pytest.mark.parametrize("name", ["FleissKappa", "BrennanPrediger", "KrippendorffAlpha"])
-    def test_counts_path_records_none(self, name):
-        """Counts carry no category order, so the counts path is unweighted."""
-        analyzer_cls, config_cls = _analyzer_and_config(name)
-        result = analyzer_cls.build_from_nij_matrix(
-            _three_cat_ratings(3).to_nij_matrix(), config_cls(n_resamples=20, random_state=42),
-        ).estimate_from_nij_matrix()
-        assert result.summary()["weight_matrix"] is None
-
     @pytest.mark.parametrize("name, n_raters", _WEIGHTED)
     def test_matrix_on_an_unweighted_result_refused(self, name, n_raters):
         result = _weighted_result(name, n_raters, UnorderedCategories(("A", "B", "C")))
         identity = np.eye(3).tolist()
-        with pytest.raises(ValueError, match="weight_matrix must be None when weights_type is 'identity'"):
+        with pytest.raises(ValueError, match="weight_matrix must be None exactly when weights_type is 'identity'"):
             dataclasses.replace(result, weight_matrix=identity)
 
     @pytest.mark.parametrize("name, n_raters", _WEIGHTED)
@@ -921,7 +622,7 @@ class TestAnalyzersReadWeightsFromSemantics:
     """
 
     @pytest.mark.parametrize("name, n_raters", [
-        ("ScottsAnalyzer", 2), ("GwetAC1", 3), ("CongerKappa", 3), ("LightKappa", 3),
+        ("ScottsAnalyzer", 2), ("CongerKappa", 3), ("LightKappa", 3),
     ])
     @pytest.mark.parametrize("kind", ["ordered", "weighted"])
     def test_no_weighted_form_refuses_distance_categories(self, name, n_raters, kind):
@@ -956,15 +657,6 @@ class TestAnalyzersReadWeightsFromSemantics:
         assert analyzer.weights.kind == "quadratic"
         np.testing.assert_array_equal(analyzer.weights.matrix, categories.weight_matrix())
 
-    @pytest.mark.parametrize("name", ["FleissKappa", "BrennanPrediger", "KrippendorffAlpha"])
-    def test_counts_path_has_no_weights(self, name):
-        analyzer_cls, config_cls = _analyzer_and_config(name)
-        analyzer = analyzer_cls.build_from_nij_matrix(
-            _three_cat_ratings(3).to_nij_matrix(), config_cls(n_resamples=20),
-        )
-        assert analyzer.weights is None
-
-
 @pytest.mark.filterwarnings("ignore::UserWarning")  # parametric_null warns; not the subject
 class TestParametricNullNeedsItsAssumptions:
     """
@@ -993,15 +685,6 @@ class TestParametricNullNeedsItsAssumptions:
         with pytest.raises(ValueError, match="same number of raters; these data have 2 to 3"):
             FleissKappaAnalyzer(_three_cat_ratings(3, unbalanced=True), config)
 
-    def test_fleiss_unbalanced_nij_refused(self):
-        from interrater.analyzers import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        nij = NijMatrix(matrix=np.array([[3, 0], [2, 1], [1, 1], [0, 2]]))
-        config = self._configs(FleissKappaConfig, balanced_data_only=False)[0]
-        with pytest.raises(ValueError, match="same number of raters"):
-            FleissKappaAnalyzer.build_from_nij_matrix(nij, config)
-
     @pytest.mark.parametrize("which", [0, 1], ids=["interval", "test"])
     def test_fleiss_weighted_refused(self, which):
         from interrater.analyzers import FleissKappaAnalyzer
@@ -1024,7 +707,7 @@ class TestParametricNullNeedsItsAssumptions:
 
         analyzer = CohenKappaAnalyzer(_three_cat_ratings(2, ordered=True), self._configs(CohenKappaConfig)[which])
         result = analyzer.estimate() if which == 0 else analyzer.hypothesis_test()
-        assert np.isfinite(result.point)
+        assert np.isfinite(result.point_estimate)
 
     def test_other_methods_on_unbalanced_data_unaffected(self):
         from interrater.analyzers import FleissKappaAnalyzer
@@ -1105,7 +788,7 @@ class TestPValueAgreesAcrossCoefficients:
             category_index=rng.integers(0, 3, (30, 3)).astype(np.int8),
             semantics=RatingsSemantics(raters=3, categories=cats),
         )
-        ht = HypothesisTestConfig(n_permutations=200)
+        ht = HypothesisTestConfig(n_resamples=200, alternative="two-sided")
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(ratings, config).hypothesis_test()
         assert result.alternative == "two-sided"
@@ -1122,10 +805,10 @@ class TestPValueAgreesAcrossCoefficients:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(n_permutations=20)
+        ht = HypothesisTestConfig(n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(_make_ratings(3), config).hypothesis_test()
-        assert result.coefficient == key
+        assert result.coefficient_name == key
 
     @pytest.mark.parametrize("name, key", [
         ("Scotts", "scotts_pi"), ("CohenKappa", "cohen_kappa"),
@@ -1136,12 +819,12 @@ class TestPValueAgreesAcrossCoefficients:
         import interrater.analyzers.configs as C
         from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method=method, n_permutations=20)
+        ht = HypothesisTestConfig(method=method, n_resamples=20)
         config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # parametric_null warns; not the subject
             result = getattr(A, f"{name}Analyzer")(_make_ratings(2), config).hypothesis_test()
-        assert result.coefficient == key
+        assert result.coefficient_name == key
 
     def test_same_two_sided_p(self):
         names = ["FleissKappa", "GwetAC1", "BrennanPrediger",
@@ -1166,23 +849,10 @@ class TestSmokeEstimates:
         a = FleissKappaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-        assert len(result.bootstrap_distribution) == 10
-
-    def test_fleiss_estimate_from_nij_matrix(self):
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        config = FleissKappaConfig(n_resamples=10, random_state=42)
-        a = FleissKappaAnalyzer.build_from_nij_matrix(_make_nij(3), config)
-        result = a.estimate_from_nij_matrix()
-
-        assert isinstance(result.point, float)
-        _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-        assert len(result.bootstrap_distribution) == 10
+        assert result.confidence_interval.draws is not None
+        assert len(result.confidence_interval.draws) == 10
 
     def test_gwet_estimate_from_ratings(self):
         from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
@@ -1192,21 +862,10 @@ class TestSmokeEstimates:
         a = GwetAC1Analyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-        assert len(result.bootstrap_distribution) == 10
-
-    def test_gwet_estimate_from_nij_matrix(self):
-        from interrater.analyzers.gwet_ac1_analyzer import GwetAC1Analyzer
-        from interrater.analyzers.configs import GwetAC1Config
-
-        config = GwetAC1Config(n_resamples=10, random_state=42)
-        a = GwetAC1Analyzer.build_from_nij_matrix(_make_nij(3), config)
-        result = a.estimate_from_nij_matrix()
-
-        assert isinstance(result.point, float)
-        assert result.bootstrap_distribution is not None
+        assert result.confidence_interval.draws is not None
+        assert len(result.confidence_interval.draws) == 10
 
     def test_brennan_prediger_estimate_from_ratings(self):
         from interrater.analyzers.brennan_prediger_analyzer import (
@@ -1218,24 +877,9 @@ class TestSmokeEstimates:
         a = BrennanPredigerAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-
-    def test_brennan_prediger_estimate_from_nij_matrix(self):
-        from interrater.analyzers.brennan_prediger_analyzer import (
-            BrennanPredigerAnalyzer,
-        )
-        from interrater.analyzers.configs import BrennanPredigerConfig
-
-        config = BrennanPredigerConfig(n_resamples=10, random_state=42)
-        a = BrennanPredigerAnalyzer.build_from_nij_matrix(
-            _make_nij(3), config
-        )
-        result = a.estimate_from_nij_matrix()
-
-        assert isinstance(result.point, float)
-        assert result.bootstrap_distribution is not None
+        assert result.confidence_interval.draws is not None
 
     def test_krippendorff_estimate_from_ratings(self):
         from interrater.analyzers.krippendorff_alpha_analyzer import (
@@ -1247,24 +891,9 @@ class TestSmokeEstimates:
         a = KrippendorffAlphaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-
-    def test_krippendorff_estimate_from_nij_matrix(self):
-        from interrater.analyzers.krippendorff_alpha_analyzer import (
-            KrippendorffAlphaAnalyzer,
-        )
-        from interrater.analyzers.configs import KrippendorffAlphaConfig
-
-        config = KrippendorffAlphaConfig(n_resamples=10, random_state=42)
-        a = KrippendorffAlphaAnalyzer.build_from_nij_matrix(
-            _make_nij(3), config
-        )
-        result = a.estimate_from_nij_matrix()
-
-        assert isinstance(result.point, float)
-        assert result.bootstrap_distribution is not None
+        assert result.confidence_interval.draws is not None
 
     def test_scott_estimate_from_ratings(self):
         from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
@@ -1274,20 +903,9 @@ class TestSmokeEstimates:
         a = ScottsAnalyzer(_make_ratings(2), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-
-    def test_scott_estimate_from_nij_matrix(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
-
-        config = ScottsConfig(n_resamples=10, random_state=42)
-        a = ScottsAnalyzer.build_from_nij_matrix(_make_nij(2), config)
-        result = a.estimate_from_nij_matrix()
-
-        assert isinstance(result.point, float)
-        assert result.bootstrap_distribution is not None
+        assert result.confidence_interval.draws is not None
 
     def test_cohen_estimate(self):
         from interrater.analyzers.cohen_kappa_analyzer import CohenKappaAnalyzer
@@ -1297,10 +915,10 @@ class TestSmokeEstimates:
         a = CohenKappaAnalyzer(_make_ratings(2), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
-        assert len(result.bootstrap_distribution) == 10
+        assert result.confidence_interval.draws is not None
+        assert len(result.confidence_interval.draws) == 10
 
     def test_conger_estimate(self):
         from interrater.analyzers.conger_kappa_analyzer import CongerKappaAnalyzer
@@ -1310,9 +928,9 @@ class TestSmokeEstimates:
         a = CongerKappaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
+        assert result.confidence_interval.draws is not None
 
     def test_light_estimate(self):
         from interrater.analyzers.light_kappa_analyzer import LightKappaAnalyzer
@@ -1322,9 +940,9 @@ class TestSmokeEstimates:
         a = LightKappaAnalyzer(_make_ratings(3), config)
         result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_bootstrap_interval(result, n_resamples=10)
-        assert result.bootstrap_distribution is not None
+        assert result.confidence_interval.draws is not None
         assert hasattr(result, "n_pairs")
 
     def test_cohen_parametric_null_ci(self):
@@ -1340,9 +958,9 @@ class TestSmokeEstimates:
             a = CohenKappaAnalyzer(_make_ratings(2), config)
             result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_parametric_interval(result)
-        assert result.bootstrap_distribution is None
+        assert not isinstance(result.confidence_interval, BootstrapCIResult)
 
     def test_fleiss_parametric_null_ci(self):
         """Fleiss supports ci_method='parametric_null' -- no bootstrap."""
@@ -1357,9 +975,9 @@ class TestSmokeEstimates:
             a = FleissKappaAnalyzer(_make_ratings(3), config)
             result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_parametric_interval(result)
-        assert result.bootstrap_distribution is None
+        assert not isinstance(result.confidence_interval, BootstrapCIResult)
 
     def test_scott_parametric_null_ci(self):
         """Scott supports ci_method='parametric_null' -- no bootstrap."""
@@ -1374,9 +992,9 @@ class TestSmokeEstimates:
             a = ScottsAnalyzer(_make_ratings(2), config)
             result = a.estimate()
 
-        assert isinstance(result.point, float)
+        assert isinstance(result.point_estimate, float)
         _assert_parametric_interval(result)
-        assert result.bootstrap_distribution is None
+        assert not isinstance(result.confidence_interval, BootstrapCIResult)
 
 
 # ------------------------------------------------------------------ #
@@ -1437,18 +1055,6 @@ class TestBalanceProfilePropagation:
 
         assert result.balance_profile is a.balance_profile
 
-    def test_nij_matrix_balance_profile_in_result(self):
-        """Balance profile propagated even via NijMatrix path."""
-        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-        from interrater.analyzers.configs import FleissKappaConfig
-
-        config = FleissKappaConfig(n_resamples=10, random_state=42)
-        a = FleissKappaAnalyzer.build_from_nij_matrix(_make_nij(3), config)
-        result = a.estimate_from_nij_matrix()
-
-        assert result.balance_profile is a.balance_profile
-
-
 # ------------------------------------------------------------------ #
 # Bootstrap summary with failed draws                                  #
 # ------------------------------------------------------------------ #
@@ -1476,7 +1082,7 @@ class TestBootstrapSummaryWithFailedDraws:
 
     def test_summary_uses_the_usable_draws(self):
         result = self._result()
-        draws = result.bootstrap_distribution
+        draws = result.confidence_interval.draws
         assert result.confidence_interval.n_failed == 329
         d = result.summary()
         assert d["bootstrap_draws_mean"] == pytest.approx(np.nanmean(draws))
@@ -1528,9 +1134,86 @@ class TestCiMethodInResult:
         assert result.ci_method == "parametric_null"
 
 
+class TestParametricCIResultMethods:
+    """
+    CIResult checks the method asked for and the method that ran, for every
+    interval; here on a parametric one, whose only method is parametric_null.
+    """
+
+    @staticmethod
+    def _ci(**fields):
+        base = dict(
+            lower=0.4, upper=0.6, alpha=0.05,
+            method_intended="parametric_null", method_used="parametric_null",
+            variance_source="null",
+            variance_reference="Fleiss, Nee & Landis (1979), Eq. 12",
+        )
+        base.update(fields)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            return ParametricCIResult(**base)
+
+    def test_records_its_method(self):
+        ci = self._ci()
+        assert (ci.method_intended, ci.method_used) == ("parametric_null", "parametric_null")
+        assert ci.degraded is False
+        assert ci.summary()["method_used"] == "parametric_null"
+
+    def test_bootstrap_method_refused(self):
+        with pytest.raises(ValueError, match=r"method_intended must be one of \['parametric_null'\], got 'bca'"):
+            self._ci(method_intended="bca", method_used="bca")
+
+    def test_no_bounds_means_no_method_ran(self):
+        ci = self._ci(lower=float("nan"), upper=float("nan"), method_used=None)
+        assert ci.is_defined is False
+
+    def test_bounds_without_a_method_refused(self):
+        with pytest.raises(ValueError, match="bounds are defined if and only if a method ran"):
+            self._ci(method_used=None)
+
+    def test_a_method_without_bounds_refused(self):
+        with pytest.raises(ValueError, match="bounds are defined if and only if a method ran"):
+            self._ci(lower=float("nan"), upper=float("nan"))
+
+    def test_error_prefix(self):
+        with pytest.raises(ValueError, match=r"\[ParametricCIResult\] Error: \[CIResult\] Error"):
+            self._ci(method_intended="bca", method_used="bca")
+
+
 # ------------------------------------------------------------------ #
 # parametric_null: the two disclosure channels                        #
 # ------------------------------------------------------------------ #
+
+
+class TestResultRecordsTheSeed:
+    """The seed in the config reaches the result and its printout."""
+
+    def test_bootstrap_result_carries_and_prints_seed(self):
+        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
+        from interrater.analyzers.configs import FleissKappaConfig
+
+        config = FleissKappaConfig(n_resamples=20, random_state=7)
+        result = FleissKappaAnalyzer(_make_ratings(3), config).estimate()
+
+        assert result.random_state == 7
+        assert result.summary()["random_state"] == 7
+        rendered = str(result)
+        assert "seed 7" in rendered
+        assert "method: percentile" in rendered
+
+    def test_parametric_result_has_no_seed(self):
+        """A parametric interval uses no random numbers: the seed is None."""
+        from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
+        from interrater.analyzers.configs import FleissKappaConfig
+
+        # Both parametric warnings are pinned in TestParametricNullDisclosure
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            config = FleissKappaConfig(ci_method="parametric_null", random_state=7)
+            result = FleissKappaAnalyzer(_make_ratings(3), config).estimate()
+
+        assert result.random_state is None
+        assert result.summary()["random_state"] is None
 
 
 class TestParametricNullDisclosure:
@@ -1571,7 +1254,7 @@ class TestParametricNullDisclosure:
         assert "[ParametricCIResult] Warning" in sources
 
     def test_the_two_messages_say_different_things(self):
-        """One points at the knob, the other at the magnitude.
+        """One points at the knob, the other at what the width means.
 
         Two identical warnings for one call is how people learn to filter
         warnings, which would cost us both.
@@ -1587,9 +1270,10 @@ class TestParametricNullDisclosure:
         assert config_msg != interval_msg
         # The config names the alternatives; the interval does not.
         assert "percentile" in config_msg and "bca" in config_msg
-        # The interval names the magnitude; the config does not.
-        assert "%" in interval_msg
-        assert "%" not in config_msg
+        assert "percentile" not in interval_msg
+        # The interval says what its width is scaled as; the config does not.
+        assert "scaled as though" in interval_msg
+        assert "scaled as though" not in config_msg
 
     def test_interval_says_so_when_printed(self):
         """Channel three: visible to anyone who prints the result.
@@ -1604,8 +1288,11 @@ class TestParametricNullDisclosure:
 
         rendered = str(result)
         assert "null variance" in rendered
-        assert "kappa = 0" in rendered
+        assert "coefficient = 0" in rendered
         assert "reproduction only" in rendered
+        assert "method: parametric null" in rendered
+        # No draws, so no seed to print
+        assert "seed" not in rendered
 
     def test_direct_construction_warns_too(self):
         """The reproduction recipe is still disclosed.
@@ -1618,7 +1305,7 @@ class TestParametricNullDisclosure:
 
         with pytest.warns(UserWarning, match="reproduction of the published"):
             ci = ParametricCIResult(
-                lower=0.383, upper=0.478, alpha=0.05, variance_source="null",
+                lower=0.383, upper=0.478, alpha=0.05, method_intended="parametric_null", method_used="parametric_null", variance_source="null", variance_reference="Fleiss, Nee & Landis (1979), Eq. 12",
             )
         assert ci.variance_source == "null"
 
@@ -1633,7 +1320,7 @@ class TestParametricNullDisclosure:
             warnings.simplefilter("always")
             with pytest.raises(ValueError):
                 ParametricCIResult(
-                    lower=0.9, upper=0.1, alpha=0.05, variance_source="null",
+                    lower=0.9, upper=0.1, alpha=0.05, method_intended="parametric_null", method_used="parametric_null", variance_source="null", variance_reference="Fleiss, Nee & Landis (1979), Eq. 12",
                 )
 
         assert len(caught) == 0
@@ -1662,45 +1349,23 @@ class TestResultsCarryTheirParts:
     """
     Every result carries Po and Pe (or why not), kappa_max (or why not) and
     the agreement profile. The result checks them against its point
-    estimate and each other; these tests check the analyzers fill them in
-    the same way from ratings and from counts.
+    estimate and each other; these tests check the analyzers fill them in.
     """
 
-    @staticmethod
-    def _both_paths(analyzer_cls, config, ratings, nij):
-        from_ratings = analyzer_cls(ratings, config).estimate()
-        from_counts = analyzer_cls.build_from_nij_matrix(nij, config).estimate_from_nij_matrix()
-        return from_ratings, from_counts
-
-    @staticmethod
-    def _assert_same_parts(a, b):
-        assert a.parts.observed == pytest.approx(b.parts.observed, abs=1e-12)
-        assert a.parts.chance == pytest.approx(b.parts.chance, abs=1e-12)
-        assert a.parts.weighted == b.parts.weighted
-        # Counts carry no category names, so compare the shares in order
-        assert list(a.agreement_profile.prevalence.values()) == pytest.approx(
-            list(b.agreement_profile.prevalence.values())
-        )
-
-    def test_fleiss_1971_po_and_pe(self, fleiss_1971_ratings, fleiss_1971_nij_matrix):
+    def test_fleiss_1971_po_and_pe(self, fleiss_1971_ratings):
         """Fleiss (1971) reports P = 0.556 and Pe = 0.220 for Table 1."""
         from interrater import NotComputed
         from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
         from interrater.analyzers.configs import FleissKappaConfig
 
         config = FleissKappaConfig(n_resamples=10, random_state=42, ci_method="percentile")
-        a, b = self._both_paths(
-            FleissKappaAnalyzer, config, fleiss_1971_ratings, fleiss_1971_nij_matrix,
-        )
+        a = FleissKappaAnalyzer(fleiss_1971_ratings, config).estimate()
         assert a.parts.observed == pytest.approx(0.556, abs=5e-4)
         assert a.parts.chance == pytest.approx(0.220, abs=5e-4)
         assert not a.parts.weighted
-        self._assert_same_parts(a, b)
-        for result in (a, b):
-            assert isinstance(result.kappa_max, NotComputed)
-            assert "pooled" in result.kappa_max.reason
+        assert isinstance(a.kappa_max, NotComputed)
+        assert "pooled" in a.kappa_max.reason
         assert isinstance(a.agreement_profile.rater_marginals, dict)
-        assert isinstance(b.agreement_profile.rater_marginals, NotComputed)
 
     def test_weighted_fleiss_parts_say_weighted(self):
         from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
@@ -1710,47 +1375,39 @@ class TestResultsCarryTheirParts:
         result = FleissKappaAnalyzer(_three_cat_ratings(3, ordered=True), config).estimate()
         assert result.weights_type == "linear"
         assert result.parts.weighted
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
-    def test_scott_parts(self, two_rater_ratings, two_rater_nij_matrix):
+    def test_scott_parts(self, two_rater_ratings):
         from interrater import NotComputed
         from interrater.analyzers import ScottsAnalyzer
         from interrater.analyzers.configs import ScottsConfig
         from interrater.intermediates.data_profiles import PrevalenceBiasIndex
 
         config = ScottsConfig(n_resamples=10, random_state=42, ci_method="percentile")
-        a, b = self._both_paths(ScottsAnalyzer, config, two_rater_ratings, two_rater_nij_matrix)
-        self._assert_same_parts(a, b)
+        a = ScottsAnalyzer(two_rater_ratings, config).estimate()
         assert not a.parts.weighted
         assert isinstance(a.kappa_max, NotComputed)
-        # Two raters, two categories: both indices from ratings, PI only from counts
+        # Two raters, two categories: both indices
         assert isinstance(a.agreement_profile.prevalence_bias, PrevalenceBiasIndex)
-        assert isinstance(b.agreement_profile.prevalence_bias.bias_index, NotComputed)
 
-    def test_gwet_parts(self, fleiss_1971_ratings, fleiss_1971_nij_matrix):
+    def test_gwet_parts(self, fleiss_1971_ratings):
         """Same Po as Fleiss' kappa on the same data; only Pe differs."""
         from interrater import NotComputed
         from interrater.analyzers import GwetAC1Analyzer
         from interrater.analyzers.configs import GwetAC1Config
 
         config = GwetAC1Config(n_resamples=10, random_state=42, ci_method="percentile")
-        a, b = self._both_paths(
-            GwetAC1Analyzer, config, fleiss_1971_ratings, fleiss_1971_nij_matrix,
-        )
-        self._assert_same_parts(a, b)
+        a = GwetAC1Analyzer(fleiss_1971_ratings, config).estimate()
         assert a.parts.observed == pytest.approx(0.556, abs=5e-4)
         assert not a.parts.weighted
         assert isinstance(a.kappa_max, NotComputed)
 
-    def test_brennan_prediger_parts(self, fleiss_1971_ratings, fleiss_1971_nij_matrix):
+    def test_brennan_prediger_parts(self, fleiss_1971_ratings):
         from interrater.analyzers import BrennanPredigerAnalyzer
         from interrater.analyzers.configs import BrennanPredigerConfig
 
         config = BrennanPredigerConfig(n_resamples=10, random_state=42, ci_method="percentile")
-        a, b = self._both_paths(
-            BrennanPredigerAnalyzer, config, fleiss_1971_ratings, fleiss_1971_nij_matrix,
-        )
-        self._assert_same_parts(a, b)
+        a = BrennanPredigerAnalyzer(fleiss_1971_ratings, config).estimate()
         assert a.parts.chance == pytest.approx(1 / 5)
 
     def test_weighted_brennan_prediger_parts(self):
@@ -1761,18 +1418,15 @@ class TestResultsCarryTheirParts:
         result = BrennanPredigerAnalyzer(_three_cat_ratings(3, ordered=True), config).estimate()
         assert result.parts.weighted
         assert result.parts.chance == pytest.approx(np.sum(result.weight_matrix) / 9)
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
-    def test_krippendorff_parts(self, fleiss_1971_ratings, fleiss_1971_nij_matrix):
+    def test_krippendorff_parts(self, fleiss_1971_ratings):
         from interrater import NotComputed
         from interrater.analyzers import KrippendorffAlphaAnalyzer
         from interrater.analyzers.configs import KrippendorffAlphaConfig
 
         config = KrippendorffAlphaConfig(n_resamples=10, random_state=42, ci_method="percentile")
-        a, b = self._both_paths(
-            KrippendorffAlphaAnalyzer, config, fleiss_1971_ratings, fleiss_1971_nij_matrix,
-        )
-        self._assert_same_parts(a, b)
+        a = KrippendorffAlphaAnalyzer(fleiss_1971_ratings, config).estimate()
         assert a.parts.kind == "disagreement"
         assert not a.parts.weighted
         assert isinstance(a.kappa_max, NotComputed)
@@ -1784,7 +1438,7 @@ class TestResultsCarryTheirParts:
         config = KrippendorffAlphaConfig(n_resamples=10, random_state=42, ci_method="percentile")
         result = KrippendorffAlphaAnalyzer(_three_cat_ratings(3, ordered=True), config).estimate()
         assert result.parts.weighted
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_krippendorff_parts_on_unbalanced_data(self):
         """Where De and the profile's shares part ways; the parts still rebuild alpha."""
@@ -1794,7 +1448,7 @@ class TestResultsCarryTheirParts:
         config = KrippendorffAlphaConfig(n_resamples=10, random_state=42, ci_method="percentile")
         result = KrippendorffAlphaAnalyzer(_three_cat_ratings(3, unbalanced=True), config).estimate()
         assert not result.balance_profile.is_balanced
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_cohen_parts_and_ceiling(self, two_rater_ratings):
         from interrater.analyzers import CohenKappaAnalyzer
@@ -1809,7 +1463,7 @@ class TestResultsCarryTheirParts:
         assert result.parts.chance == pytest.approx(float((p_a * p_b).sum()))
         pe = result.parts.chance
         assert result.kappa_max == pytest.approx((np.minimum(p_a, p_b).sum() - pe) / (1 - pe))
-        assert result.point <= result.kappa_max
+        assert result.point_estimate <= result.kappa_max
 
     def test_weighted_cohen_ceiling_from_the_linear_program(self):
         from interrater.analyzers import CohenKappaAnalyzer
@@ -1822,7 +1476,7 @@ class TestResultsCarryTheirParts:
         p_a, p_b = analyzer._compute_marginals()
         assert result.parts.weighted
         assert result.kappa_max == pytest.approx(cohen_kappa_max(p_a, p_b, analyzer.weights))
-        assert result.point <= result.kappa_max
+        assert result.point_estimate <= result.kappa_max
 
     def test_conger_pair_gets_cohens_ceiling(self, two_rater_ratings):
         from interrater.analyzers import CohenKappaAnalyzer, CongerKappaAnalyzer
@@ -1834,7 +1488,7 @@ class TestResultsCarryTheirParts:
         conger = CongerKappaAnalyzer(
             two_rater_ratings, CongerKappaConfig(n_resamples=10, random_state=42, ci_method="percentile"),
         ).estimate()
-        assert conger.point == pytest.approx(cohen.point)
+        assert conger.point_estimate == pytest.approx(cohen.point_estimate)
         assert conger.parts.chance == pytest.approx(cohen.parts.chance)
         assert conger.kappa_max == pytest.approx(cohen.kappa_max)
 
@@ -1847,7 +1501,7 @@ class TestResultsCarryTheirParts:
         result = CongerKappaAnalyzer(three_rater_ratings, config).estimate()
         assert isinstance(result.kappa_max, NotComputed)
         assert "3 or more raters" in result.kappa_max.reason
-        assert result.parts.reproduces(result.point)
+        assert result.parts.reproduces(result.point_estimate)
 
     def test_light_pairs(self, three_rater_ratings):
         """Each pair's kappa is Cohen's on that pair; their mean is Light's."""
@@ -1861,14 +1515,16 @@ class TestResultsCarryTheirParts:
         result = analyzer.estimate()
         assert isinstance(result.parts, NotComputed)
         assert isinstance(result.kappa_max, NotComputed)
+        # Keyed by position in rater_profile, as permutation results are
+        assert list(result.pair_parts) == [(0, 1), (0, 2), (1, 2)]
         kappas = []
-        for n, (pair, parts) in enumerate(result.pair_parts.items()):
-            i, j = [(0, 1), (0, 2), (1, 2)][n]
+        for pair, parts in result.pair_parts.items():
+            i, j = pair
             pair_data = analyzer.estimator_input.select_raters(np.array([i, j]))
-            assert parts.coefficient() == pytest.approx(cohen_kappa(pair_data))
-            assert parts.coefficient() <= result.pair_kappa_max[pair] + 1e-12
-            kappas.append(parts.coefficient())
-        assert result.point == pytest.approx(np.mean(kappas))
+            assert parts.compute_coefficient() == pytest.approx(cohen_kappa(pair_data))
+            assert parts.compute_coefficient() <= result.pair_kappa_max[pair] + 1e-12
+            kappas.append(parts.compute_coefficient())
+        assert result.point_estimate == pytest.approx(np.mean(kappas))
 
 
 class TestCongerNeedsCompleteData:
@@ -1949,29 +1605,6 @@ class TestLightNeedsCompleteData:
         assert result.rater_profile.fill_rate == 1.0
 
 
-class TestCountsNeedTwoRatings:
-    """
-    build_from_nij_matrix holds counts to the rule Ratings holds ratings to:
-    every subject rated at least twice. Every group coefficient reaches it
-    through GroupAnalyzer.build_from_nij_matrix.
-    """
-
-    @pytest.mark.parametrize("name", [
-        "FleissKappa", "Scotts", "GwetAC1", "BrennanPrediger", "KrippendorffAlpha",
-    ])
-    def test_rows_rated_fewer_than_twice_refused(self, name):
-        import interrater.analyzers as analyzers
-        import interrater.analyzers.configs as configs
-
-        analyzer = getattr(analyzers, f"{name}Analyzer")
-        config = getattr(configs, f"{name}Config")(balanced_data_only=False)
-        nij = NijMatrix(np.array([[2, 0], [1, 0], [0, 0], [1, 1]]))
-        with pytest.raises(
-            ValueError, match="1 rated by nobody and 1 rated by only one rater",
-        ):
-            analyzer.build_from_nij_matrix(nij, config)
-
-
 _ALL_ANALYZERS = [
     ("CohenKappa", 2), ("ScottsAnalyzer", 2), ("CongerKappa", 3),
     ("LightKappa", 3), ("FleissKappa", 3), ("GwetAC1", 3),
@@ -2005,11 +1638,98 @@ class TestHypothesisTestSignature:
             assert list(inspect.signature(cls.hypothesis_test).parameters) == ["self"], cls
 
 
+class TestPermutationTestRecordsHowItRan:
+    """
+    A permutation result records its scheme and seed, so the test can be
+    rerun from the result alone; a parametric result records neither.
+    """
+
+    @pytest.mark.parametrize("name, n_raters", _ALL_ANALYZERS)
+    @pytest.mark.parametrize("scheme", ["within_rater_shuffle", "pool_and_redistribute"])
+    def test_every_analyzer_records_scheme_and_seed(self, name, n_raters, scheme):
+        from interrater.analyzers.configs.hypothesis_test_config import (
+            HypothesisTestConfig,
+        )
+
+        analyzer_cls, config_cls = _analyzer_and_config(name)
+        ht = HypothesisTestConfig(
+            method="permutation", scheme=scheme, n_resamples=20, random_state=7,
+        )
+        result = analyzer_cls(
+            _three_cat_ratings(n_raters), config_cls(hypothesis_test_config=ht),
+        ).hypothesis_test()
+        assert (result.scheme, result.random_state) == (scheme, 7)
+        assert f"{scheme}, seed 7" in str(result)
+
+    def test_rerun_from_the_result_gives_the_same_draws(self):
+        """The recorded scheme and seed are enough to reproduce the null distribution."""
+        from interrater.analyzers.configs.hypothesis_test_config import (
+            HypothesisTestConfig,
+        )
+
+        analyzer_cls, config_cls = _analyzer_and_config("FleissKappa")
+        ratings = _three_cat_ratings(3)
+        first = analyzer_cls(ratings, config_cls(hypothesis_test_config=HypothesisTestConfig(
+            method="permutation", scheme="pool_and_redistribute", n_resamples=30, random_state=3,
+        ))).hypothesis_test()
+        again = analyzer_cls(ratings, config_cls(hypothesis_test_config=HypothesisTestConfig(
+            method=first.method, scheme=first.scheme, n_resamples=first.n_resamples,
+            random_state=first.random_state, alternative=first.alternative,
+        ))).hypothesis_test()
+        np.testing.assert_array_equal(first.null_distribution, again.null_distribution)
+        assert first.p_value == again.p_value
+
+    def test_parametric_records_neither(self, request):
+        result = _ht_analyzer("fleiss_parametric", request).hypothesis_test()
+        assert result.scheme is None and result.random_state is None
+
+
+class TestScottsAfterInjection:
+    """Scott's pi checks for two raters after the injection, which can add raters."""
+
+    def test_injected_third_rater_refused(self):
+        from interrater.analyzers import ScottsAnalyzer
+        from interrater.analyzers.configs import ScottsConfig
+        from interrater.injectors.configs.pooled_injector_config import (
+            PooledInjectorConfig,
+        )
+
+        with pytest.raises(ValueError, match="exactly 2 raters, got 3"):
+            ScottsAnalyzer(
+                _three_cat_ratings(2),
+                ScottsConfig(injection=PooledInjectorConfig(), n_resamples=10),
+            )
+
+
+class TestParametricResultsNameTheirVariance:
+    """Every parametric interval and test says which published formula it used."""
+
+    @pytest.mark.parametrize("name, n_raters, source", [
+        ("FleissKappa", 3, "Fleiss, Nee & Landis (1979), Eq. 12"),
+        ("ScottsAnalyzer", 2, "Fleiss, Nee & Landis (1979), Eq. 12"),
+        ("CohenKappa", 2, "Fleiss, Cohen & Everitt (1969), Eq. 14"),
+    ])
+    def test_source_recorded(self, name, n_raters, source):
+        import warnings
+        from interrater.analyzers.configs.hypothesis_test_config import (
+            HypothesisTestConfig,
+        )
+
+        analyzer_cls, config_cls = _analyzer_and_config(name)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            config = config_cls(
+                ci_method="parametric_null",
+                hypothesis_test_config=HypothesisTestConfig(method="parametric_null"),
+            )
+            analyzer = analyzer_cls(_three_cat_ratings(n_raters), config)
+            assert analyzer.estimate().confidence_interval.variance_reference == source
+            assert analyzer.hypothesis_test().null_variance_reference == source
+
+
 class TestResultsCarryTheRaters:
     """
-    Every result built from ratings holds a RaterProfile naming its raters;
-    one built from counts holds NotComputed, since counts carry no rater
-    identity, and says only "at least N raters".
+    Every result holds a RaterProfile naming its raters.
     """
 
     @pytest.mark.parametrize("name, n_raters", _ALL_ANALYZERS)
@@ -2024,19 +1744,6 @@ class TestResultsCarryTheRaters:
         assert result.rater_profile.n_raters == n_raters
         assert result.rater_profile.n_subjects == result.balance_profile.n_subjects
 
-    @pytest.mark.parametrize("name", ["FleissKappa", "GwetAC1", "BrennanPrediger", "KrippendorffAlpha"])
-    def test_from_counts(self, name):
-        from interrater.intermediates.not_computed import NotComputed
-
-        analyzer_cls, config_cls = _analyzer_and_config(name)
-        result = analyzer_cls.build_from_nij_matrix(
-            _three_cat_ratings(3).to_nij_matrix(), config_cls(n_resamples=20, random_state=42),
-        ).estimate_from_nij_matrix()
-        assert isinstance(result.rater_profile, NotComputed)
-        assert result.rater_profile.reason == "built from counts: no rater identity"
-        assert "at least 3 raters" in str(result)
-
-
 class TestOneEstimate:
     """
     estimate() is written once, on Analyzer. Each analyzer supplies the
@@ -2050,7 +1757,6 @@ class TestOneEstimate:
     def test_no_analyzer_writes_its_own_estimate(self, name, n_raters):
         analyzer_cls, _ = _analyzer_and_config(name)
         assert "estimate" not in vars(analyzer_cls)
-        assert "estimate_from_nij_matrix" not in vars(analyzer_cls)
         assert "_compute_ci" not in vars(analyzer_cls)
         assert "_result" in vars(analyzer_cls)
 
@@ -2062,9 +1768,77 @@ class TestOneEstimate:
             config_cls(n_resamples=50, random_state=42, ci_method="percentile"),
         )
         result = analyzer.estimate()
-        again = analyzer._result(
-            result.point, result.confidence_interval, result.bootstrap_distribution,
-        )
+        again = analyzer._result(result.point_estimate, result.confidence_interval)
         assert type(again) is type(result)
         assert str(again) == str(result)
         assert again.summary() == result.summary()
+
+
+from interrater import (  # noqa: E402
+    BrennanPredigerAnalyzer, BrennanPredigerConfig, CohenKappaAnalyzer,
+    CohenKappaConfig, FleissKappaAnalyzer, FleissKappaConfig, GwetAC1Analyzer,
+    GwetAC1Config, KrippendorffAlphaAnalyzer, KrippendorffAlphaConfig,
+)
+
+
+class TestTwoOrderedCategories:
+    """
+    With two categories, linear and quadratic weights are the identity: no
+    category sits between the two, so there is no partial credit and the
+    weighted coefficient equals the unweighted one. The result still carries
+    the weighting that was declared.
+    """
+
+    _GROUP = [
+        (FleissKappaAnalyzer, FleissKappaConfig),
+        (GwetAC1Analyzer, GwetAC1Config),
+        (BrennanPredigerAnalyzer, BrennanPredigerConfig),
+        (KrippendorffAlphaAnalyzer, KrippendorffAlphaConfig),
+    ]
+
+    @staticmethod
+    def _ratings(categories, n_raters):
+        index = np.random.default_rng(7).integers(0, 2, size=(40, n_raters)).astype(np.int8)
+        raters = [f"r{i}" for i in range(n_raters)]
+        return clean_ratings(
+            category_index=index,
+            semantics=RatingsSemantics(raters=raters, categories=categories),
+        )
+
+    @pytest.mark.parametrize("weighting", ["linear", "quadratic"])
+    @pytest.mark.parametrize("analyzer_cls, config_cls", _GROUP)
+    def test_group_coefficients(self, analyzer_cls, config_cls, weighting):
+        from interrater.semantics.categories import OrderedCategories
+        names = ("no", "yes")
+        ordered = self._ratings(OrderedCategories(names, weighting=weighting), 3)
+        plain = self._ratings(UnorderedCategories(names), 3)
+        config = config_cls(n_resamples=50)
+        result = analyzer_cls(ordered, config).estimate()
+        assert result.weights_type == weighting
+        assert result.parts.weighted is True
+        expected = analyzer_cls(plain, config).estimate().point_estimate
+        assert result.point_estimate == pytest.approx(expected, abs=1e-12)
+
+    @pytest.mark.parametrize("weighting", ["linear", "quadratic"])
+    def test_cohen_ordered(self, weighting):
+        from interrater.semantics.categories import OrderedCategories
+        names = ("no", "yes")
+        ordered = self._ratings(OrderedCategories(names, weighting=weighting), 2)
+        plain = self._ratings(UnorderedCategories(names), 2)
+        config = CohenKappaConfig(n_resamples=50)
+        result = CohenKappaAnalyzer(ordered, config).estimate()
+        assert result.weights_type == weighting
+        expected = CohenKappaAnalyzer(plain, config).estimate().point_estimate
+        assert result.point_estimate == pytest.approx(expected, abs=1e-12)
+
+    def test_cohen_identity_custom_matrix(self):
+        """A declared identity matrix is labeled custom and gives the unweighted number."""
+        from interrater.semantics.categories import WeightedCategories
+        names = ("no", "yes")
+        weighted = self._ratings(WeightedCategories(names, weights=[[1.0, 0.0], [0.0, 1.0]]), 2)
+        plain = self._ratings(UnorderedCategories(names), 2)
+        config = CohenKappaConfig(n_resamples=50)
+        result = CohenKappaAnalyzer(weighted, config).estimate()
+        assert result.weights_type == "custom"
+        expected = CohenKappaAnalyzer(plain, config).estimate().point_estimate
+        assert result.point_estimate == pytest.approx(expected, abs=1e-12)

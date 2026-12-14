@@ -9,51 +9,53 @@ from .analyzer_config import AnalyzerConfig
 
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
-    from ..convergence_test import ConvergenceTest
+    from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
 _ERROR_PREFIX = "[GroupCoefficientConfig] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class GroupCoefficientConfig(AnalyzerConfig):
     """
     I am the base configuration for group coefficients.
 
     Group coefficients (Fleiss' kappa, Gwet AC1, Brennan-Prediger, Scott's pi,
-    Krippendorff's alpha) read a counts matrix (NijMatrix) that discards rater
-    identity. 
-
+    Krippendorff's alpha) only need a count matrix (NijMatrix) and can discard
+    rater identity.
 
     I add two decisions specific to group analysis:
-    - Whether to enforce balance (constant raters per subject). Fleiss requires
-      this mathematically; others are more flexible.
+    - Whether to enforce balance (constant raters per subject).
     - Whether to run leave-one-rater-out diagnostics to see how much each
-      rater matters to the agreement. Not supported in this version yet:
-      true is refused, so it is never silently ignored.
+      rater matters to the agreement. Not supported yet; true is refused,
+      so it is never silently ignored. SubsetPermutationAnalysis with
+      subset_k: n_raters - 1 gives leave-one-rater-out today.
 
     Attributes
     ----------
     balanced_data_only : bool, default False
         If True, require that every subject was rated the same number of times.
         If False, allow unbalanced designs (different subjects rated by
-        different numbers of raters). Fleiss' kappa requires balance; other
-        group coefficients are flexible.
+        different numbers of raters). Fleiss' kappa is exact only on balanced
+        data (FleissKappaConfig defaults to True); with False it runs on
+        unbalanced data and the result says it is an approximation.
     rater_jackknife : bool, default False
         Leave-one-rater-out diagnostics: drop each rater in turn and recompute
         the coefficient. Not supported in this version yet; must be False.
+        SubsetPermutationAnalysis with subset_k: n_raters - 1 gives the same
+        numbers meanwhile.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
-    n_resamples: int 
-    alpha: float 
-    random_state: int | None
+    n_resamples: int
+    alpha: float
+    random_state: int
     ci_method: str
-    convergence_test: ConvergenceTest | None
+    convergence_test_config: ConvergenceTestConfig | None
     hypothesis_test_config: HypothesisTestConfig | None
-    injection: tuple[InjectorConfig] | None
+    injection: tuple[InjectorConfig, ...] | None
     # Populated at this level
     balanced_data_only: bool = False
     rater_jackknife: bool = False
@@ -85,7 +87,9 @@ class GroupCoefficientConfig(AnalyzerConfig):
         if self.rater_jackknife:
             raise ValueError(
                 f"{_ERROR_PREFIX}: rater_jackknife (leave-one-rater-out) is not "
-                f"supported in this version yet. Set rater_jackknife: false."
+                f"supported in this version yet. Set rater_jackknife: false. "
+                f"SubsetPermutationAnalysis with subset_k: n_raters - 1 gives "
+                f"the coefficient without each rater in turn."
             )
 
     # Public API ------------------------------------------------------------- #

@@ -11,9 +11,10 @@ from .frame_layout import FrameLayout
 from .insufficient_data_policy import InsufficientDataPolicy
 
 _ERROR_PREFIX = "[CleanerConfig] Error"
-_DEFAULT_MISSING_VALUES: tuple[str, ...] = ("",) # The only spelling of nothing safe to assume.
+_DEFAULT_MISSING_VALUES: tuple[str, ...] = ("",) # Empty string is safest to assume.
 _UNKNOWN_POLICIES = ("error", "empty")
 _UNUSED_POLICIES  = ("error", "keep")
+_DEFAULT_RARE_THRESHOLD = 10
 
 
 class CleanerConfig:
@@ -22,15 +23,17 @@ class CleanerConfig:
 
     I can serve as part of the methods section of a paper in machine-readable form. Which strings
     meant nothing, which were repaired and into what, what happened to a
-    response nobody declared, how thin the data was allowed to get -- all of it
-    stated in one file that is versioned with the analysis rather than
-    reconstructed from memory later.
+    response nobody declared, how thin the data was allowed to get, etc... All of these
+    choices can be stated in one file that is versioned with the analysis, instead of
+    later reconstructed from memory or multiple script versions.
 
-    My constructor serves to validate that a YAML (or dictionary) has the required 
-    information to build a configuration object for the cleaner. 
+    My constructors serve to validate that there is sufficient
+    information to build a configuration object for the cleaner. My alternate
+    constructor (the class method ``build_from_yaml()``) can take the YAML file
+    and perform the checks.
 
     Since as a configuration object I know nothing about the data, it is left for the cleaner
-    to check me against semantics to see if some choices are sensible. For example, whether ``value_map`` 
+    to check me against semantics to see if some choices are sensible. For example, whether ``value_map``
     sends a string to a category that actually exists is a question about a rating task.
 
     Attributes
@@ -67,6 +70,12 @@ class CleanerConfig:
         (``drop`` was removed in 2.1.0 for that reason.)
     insufficient_data_drops:
         How thin the data may get. See ``InsufficientDataPolicy``.
+    rare_threshold:
+        Below this many ratings, the cleaning report marks a used category
+        rare: it passes the unused check, but every estimate involving it is
+        imprecise. 10 by default. It changes no data and no statistic, only
+        what the report flags. At least 1, so the flag cannot be switched off
+        by accident.
     """
 
     # Attributes -------------------------------------------------------------  #
@@ -79,6 +88,7 @@ class CleanerConfig:
     unknown_policy:          str
     unused_categories:       str
     insufficient_data_drops: InsufficientDataPolicy
+    rare_threshold:          int
 
     # Constructor ------------------------------------------------------------  #
 
@@ -92,6 +102,7 @@ class CleanerConfig:
         unknown_policy:          str = "error",
         unused_categories:       str = "error",
         insufficient_data_drops: InsufficientDataPolicy | None = None,
+        rare_threshold:          int = _DEFAULT_RARE_THRESHOLD,
     ) -> None:
 
         self.frame_layout = frame_layout if frame_layout is not None else FrameLayout()
@@ -108,6 +119,7 @@ class CleanerConfig:
             insufficient_data_drops if insufficient_data_drops is not None
             else InsufficientDataPolicy()
         )
+        self.rare_threshold = rare_threshold
 
         self._validate()
 
@@ -120,16 +132,17 @@ class CleanerConfig:
         self._validate_value_map()
         self._validate_no_double_claim()
         self._validate_policies()
+        self._validate_rare_threshold()
 
     def _validate_delegates(self) -> None:
         if not isinstance(self.frame_layout, FrameLayout):
             raise TypeError(
-                f"{_ERROR_PREFIX}.frame_layout must be a FrameLayout, got "
+                f"{_ERROR_PREFIX}: frame_layout must be a FrameLayout, got "
                 f"{type(self.frame_layout).__name__}."
             )
         if not isinstance(self.insufficient_data_drops, InsufficientDataPolicy):
             raise TypeError(
-                f"{_ERROR_PREFIX}.insufficient_data_drops must be an "
+                f"{_ERROR_PREFIX}: insufficient_data_drops must be an "
                 f"InsufficientDataPolicy, got "
                 f"{type(self.insufficient_data_drops).__name__}."
             )
@@ -138,7 +151,7 @@ class CleanerConfig:
         for field in ("case_sensitive", "strip_whitespace"):
             if not isinstance(getattr(self, field), bool):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}.{field} must be a boolean, got "
+                    f"{_ERROR_PREFIX}: {field} must be a boolean, got "
                     f"{type(getattr(self, field)).__name__}."
                 )
 
@@ -146,7 +159,7 @@ class CleanerConfig:
         bad = [v for v in self.missing_values if not isinstance(v, str)]
         if bad:
             raise TypeError(
-                f"{_ERROR_PREFIX}.missing_values must hold strings, got "
+                f"{_ERROR_PREFIX}: missing_values must hold strings, got "
                 f"{[type(v).__name__ for v in bad[:3]]}. A null cell is always "
                 f"missing and cannot be listed here."
             )
@@ -154,20 +167,20 @@ class CleanerConfig:
     def _validate_value_map(self) -> None:
         if not isinstance(self.value_map, dict):
             raise TypeError(
-                f"{_ERROR_PREFIX}.value_map must be a mapping of file string "
+                f"{_ERROR_PREFIX}: value_map must be a mapping of file string "
                 f"to category name, got {type(self.value_map).__name__}."
             )
         for key, value in self.value_map.items():
             if not isinstance(key, str) or not isinstance(value, str):
                 raise TypeError(
-                    f"{_ERROR_PREFIX}.value_map must map string to string, but "
+                    f"{_ERROR_PREFIX}: value_map must map string to string, but "
                     f"{key!r} -> {value!r} is "
                     f"{type(key).__name__} -> {type(value).__name__}. To mark "
                     f"a string as absent, list it in missing_values instead."
                 )
             if not key:
                 raise ValueError(
-                    f"{_ERROR_PREFIX}.value_map has an empty key. An empty "
+                    f"{_ERROR_PREFIX}: value_map has an empty key. An empty "
                     f"cell is handled by missing_values, not here."
                 )
 
@@ -188,7 +201,7 @@ class CleanerConfig:
                 for group in conflicts[:3]
             )
             raise ValueError(
-                f"{_ERROR_PREFIX}.value_map maps keys that match the same "
+                f"{_ERROR_PREFIX}: value_map maps keys that match the same "
                 f"cells to different categories: {shown}. "
                 f"{describe_folding(case_sensitive=self.case_sensitive, strip_whitespace=self.strip_whitespace)} "
                 f"Make them agree, or set case_sensitive=True / "
@@ -208,7 +221,7 @@ class CleanerConfig:
         )
         if claimed:
             raise ValueError(
-                f"{_ERROR_PREFIX} claims {len(claimed)} string(s) twice "
+                f"{_ERROR_PREFIX}: claims {len(claimed)} string(s) twice "
                 f"(e.g. {claimed[:3]}): they appear in missing_values and are "
                 f"also mapped by value_map. Decide whether each means no "
                 f"rating or a category, and list it once."
@@ -220,23 +233,37 @@ class CleanerConfig:
     def _validate_policies(self) -> None:
         if self.unknown_policy not in _UNKNOWN_POLICIES:
             raise ValueError(
-                f"{_ERROR_PREFIX}.unknown_policy must be one of "
+                f"{_ERROR_PREFIX}: unknown_policy must be one of "
                 f"{list(_UNKNOWN_POLICIES)}, got {self.unknown_policy!r}. "
                 f"'error' stops on a response nobody declared; 'empty' treats "
                 f"it as no rating."
             )
         if self.unused_categories == "drop":
             raise ValueError(
-                f"{_ERROR_PREFIX}.unused_categories='drop' was removed in "
+                f"{_ERROR_PREFIX}: unused_categories='drop' was removed in "
                 f"2.1.0. The cleaner no longer changes the categories you "
                 f"declared. Either set unused_categories='keep', or remove the "
                 f"category from your semantics file yourself."
             )
         if self.unused_categories not in _UNUSED_POLICIES:
             raise ValueError(
-                f"{_ERROR_PREFIX}.unused_categories must be one of "
+                f"{_ERROR_PREFIX}: unused_categories must be one of "
                 f"{list(_UNUSED_POLICIES)}, got "
                 f"{self.unused_categories!r}."
+            )
+
+    def _validate_rare_threshold(self) -> None:
+        # bool is a subclass of int in Python (PEP 285), so True would pass as 1
+        if isinstance(self.rare_threshold, bool) or not isinstance(self.rare_threshold, int):
+            raise TypeError(
+                f"{_ERROR_PREFIX}: rare_threshold must be an integer, got "
+                f"{type(self.rare_threshold).__name__}."
+            )
+        if self.rare_threshold < 1:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: rare_threshold must be at least 1, got "
+                f"{self.rare_threshold}. Below it, a used category is marked "
+                f"rare in the cleaning report; 0 would never mark one."
             )
 
     def _fold(self, value: str) -> str:
@@ -251,6 +278,10 @@ class CleanerConfig:
 
     @classmethod
     def build_from_dict(cls, spec: dict) -> CleanerConfig:
+        """
+        Build from a plain mapping, as parsed from YAML. ``frame_layout`` and
+        ``insufficient_data_drops`` are nested blocks; unknown keys are refused.
+        """
         spec   = dict(spec)
         layout = spec.pop("frame_layout", None)
         drops  = spec.pop("insufficient_data_drops", None)
@@ -259,7 +290,7 @@ class CleanerConfig:
         refuse_unknown_keys(spec, {
             "case_sensitive", "strip_whitespace", "missing_values",
             "value_map", "unknown_policy", "unused_categories",
-            "frame_layout", "insufficient_data_drops",
+            "frame_layout", "insufficient_data_drops", "rare_threshold",
         }, cls.__name__)
 
         try:
@@ -283,23 +314,26 @@ class CleanerConfig:
     @classmethod
     def build_from_yaml(cls, path: str | Path) -> CleanerConfig:
         """
-        Build from a YAML file:
+        Build from a YAML file, for example:
 
         .. code-block:: yaml
-        EXAMPLE:
+
             frame_layout:
               use_column_names: true
               subject_id_col: abstract_id
             case_sensitive: false
             missing_values: ["", "NA", "NOT SHOWN"]
             value_map:
-              inc: include, 1
-              exc: exclude, -1
+              inc: include
+              "1": include
+              exc: exclude
+              "-1": exclude
             unknown_policy: error
             unused_categories: error
             insufficient_data_drops:
               min_ratings_per_rater: 2
               min_ratings_per_subject: 2
+            rare_threshold: 10
         """
         import yaml
 
@@ -336,6 +370,7 @@ class CleanerConfig:
                 "min_ratings_per_rater":   drops.min_ratings_per_rater,
                 "min_ratings_per_subject": drops.min_ratings_per_subject,
             },
+            "rare_threshold":    self.rare_threshold,
         }
 
     # Comparison and display -------------------------------------------------  #
@@ -349,6 +384,7 @@ class CleanerConfig:
                 "frame_layout", "case_sensitive", "strip_whitespace",
                 "missing_values", "value_map", "unknown_policy",
                 "unused_categories", "insufficient_data_drops",
+                "rare_threshold",
             )
         )
 
@@ -367,5 +403,6 @@ class CleanerConfig:
             f"    unused_categories = {self.unused_categories!r}\n"
             f"    insufficient_data_drops = per_rater>={drops.min_ratings_per_rater}, "
             f"per_subject>={drops.min_ratings_per_subject}\n"
+            f"    rare_threshold    = {self.rare_threshold}\n"
             f")"
         )

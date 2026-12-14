@@ -2,27 +2,46 @@
 
 from __future__ import annotations
 
-from ._wording import counted
+from dataclasses import dataclass
 
-from dataclasses import dataclass, field
+from ._wording import counted
 
 _ERROR_PREFIX = "[DropReport] Error"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class DropPass:
-    """One sweep of the drop loop."""
+    """
+    One sweep of the drop loop.
 
+    Attributes
+    ----------
+    number : int
+        The pass's position, counted from 1.
+    n_raters : int
+        Raters removed in this pass.
+    n_subjects : int
+        Subjects removed in this pass.
+
+    Properties
+    ----------
+    dropped_nothing : bool
+        Whether this pass removed no rater and no subject.
+    """
+
+    # Attribute declarations
+    # Populated at this level
     number:     int
     n_raters:   int
     n_subjects: int
 
     @property
     def dropped_nothing(self) -> bool:
+        """Whether this pass removed no rater and no subject."""
         return self.n_raters == 0 and self.n_subjects == 0
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class DropReport:
     """
     I record what was removed for thinness, and how the removing went.
@@ -31,38 +50,52 @@ class DropReport:
     threshold and taking out a subject can push a rater below its own. So
     sweeps repeat until one drops nothing, and I record what that cost.
 
-    I keep every pass separately, because the sequence is the
-    diagnostic. A dataset going 1,617 to 1,580 to 1,204 to 340 has cascaded, and
-    that is a very different event from a single clean cut to 340 -- yet both
-    end at the same number and a total alone cannot tell them apart.
+    I keep every pass separately, because the sequence is the diagnostic. A
+    dataset going 1,617 to 1,580 to 1,204 to 340 has cascaded, and that is a
+    very different event from a single clean cut to 340. Since both end at
+    the same number, and a total alone cannot tell them apart, I provide
+    that extra information.
 
     Attributes
     ----------
-    min_ratings_per_rater, min_ratings_per_subject:
+    min_ratings_per_rater, min_ratings_per_subject : int
         The rule that was applied: the fewest ratings a rater or a subject
         could keep and stay. Recorded so the report says what it enforced,
-        not only what it removed -- "nothing dropped" means little without
+        not only what it removed: "nothing dropped" means little without
         the rule nothing fell below.
-    passes:
+    passes : tuple[DropPass, ...]
         The sweeps that ran, the last one dropping nothing. Required: the
         drop loop always runs at least one.
-    dropped_raters:
+    dropped_raters : dict[str, int]
         Rater name to how many ratings that rater had when removed.
-    dropped_subject_ids:
-        Every subject removed, for the full rendering. Summarised as a
+    dropped_subject_ids : tuple[str | int, ...]
+        Every subject removed, for the full rendering. Summarized as a
         distribution otherwise.
-    dropped_subject_distribution:
+    dropped_subject_distribution : dict[int, int]
         How many subjects were removed holding how many ratings:
         ``{0: 12, 1: 380}``.
+
+    Properties
+    ----------
+    n_passes : int
+        How many passes ran.
+    n_raters_dropped : int
+        How many raters were removed.
+    n_subjects_dropped : int
+        How many subjects were removed.
+    dropped_nothing : bool
+        Whether no rater and no subject was removed.
     """
 
+    # Attribute declarations
+    # Populated at this level
     min_ratings_per_rater:   int
     min_ratings_per_subject: int
     passes:    tuple[DropPass, ...]
 
-    dropped_raters:      dict[str, int] = field(default_factory=dict)
-    dropped_subject_ids: tuple[str | int, ...] = ()
-    dropped_subject_distribution: dict[int, int] = field(default_factory=dict)
+    dropped_raters:      dict[str, int]
+    dropped_subject_ids: tuple[str | int, ...]
+    dropped_subject_distribution: dict[int, int]
 
     def __post_init__(self) -> None:
         """
@@ -115,21 +148,26 @@ class DropReport:
 
     @property
     def n_passes(self) -> int:
+        """How many passes ran."""
         return len(self.passes)
 
     @property
     def n_raters_dropped(self) -> int:
+        """How many raters were removed."""
         return len(self.dropped_raters)
 
     @property
     def n_subjects_dropped(self) -> int:
+        """How many subjects were removed."""
         return len(self.dropped_subject_ids)
 
     @property
     def dropped_nothing(self) -> bool:
+        """Whether no rater and no subject was removed."""
         return not self.dropped_raters and not self.dropped_subject_ids
 
     def summary(self) -> dict:
+        """My record in plain types, for writing to disk."""
         return {
             "min_ratings_per_rater":   self.min_ratings_per_rater,
             "min_ratings_per_subject": self.min_ratings_per_subject,
@@ -149,6 +187,10 @@ class DropReport:
         }
 
     def render(self, verbosity: str = "summary") -> str:
+        """
+        Me as text: 'summary' gives the rule, the totals and up to three
+        dropped raters; 'full' adds each pass and up to ten subject ids.
+        """
         pad  = "    "
         rule = (
             f"at least {self.min_ratings_per_rater} ratings per rater and "
@@ -208,4 +250,5 @@ class DropReport:
         return "\n".join(lines)
 
     def __repr__(self) -> str:
+        """My summary rendering."""
         return self.render()

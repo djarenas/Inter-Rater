@@ -6,16 +6,14 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-import numpy as np
-
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
 from .point_estimate_result import PointEstimateResult
 
 if TYPE_CHECKING:
-    from ...data_profiles.agreement_profile import AgreementProfile
     from ...data_profiles.balance_profile import BalanceProfile
     from ...data_profiles.rater_profile import RaterProfile
+    from ...data_profiles.agreement_profile import AgreementProfile
     from ..ci_results.ci_result import CIResult
 
 _ERROR_PREFIX = "[FleissKappaResult] Error"
@@ -30,131 +28,125 @@ KAPPA_MAX_NOT_COMPUTED = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class FleissKappaResult(PointEstimateResult):
     """
     I am Fleiss' kappa, exact or approximate, weighted or unweighted,
-    with data context.
+    with additional context.
 
-    I inherit point, confidence_interval, bootstrap_distribution, and
-    balance_profile from PointEstimateResult. balance_profile tells users
-    and visualizers whether this is the exact coefficient from Fleiss 1971
-    or a generalization applied to unbalanced data.
+    I inherit point_estimate, confidence_interval, parts, kappa_max and
+    agreement_profile from PointEstimateResult, and balance_profile,
+    rater_profile, ci_method, weights_type, weight_matrix and
+    random_state from PanelResult.
 
-    When is_exact is True, I am the exact formula (balanced data, constant
-    raters per subject). When False, I am a valid generalization using
-    per-subject averaging of p_j, but not the original coefficient.
+    balance_profile tells users and visualizers whether this is the
+    exact coefficient from Fleiss 1971 or a generalization applied to
+    unbalanced data.
+
+    When is_exact is True, I am the exact formula (balanced data,
+    constant raters per subject). When False, I am a valid
+    generalization using per-subject averaging of p_j, but not the
+    original coefficient.
 
     weights_type is on me (not just on the config) because weighted and
     unweighted Fleiss' kappa are different statistics with different
     interpretations. A result must be self-describing.
 
-    My parts are Po and Pe, and I check them against the rest of me: they
-    are weighted exactly when I am, and when unweighted, Pe is the sum of
-    squared category shares in my agreement profile -- so the parts and the
-    profile must come from the same data. kappa_max is always NotComputed:
-    pooled shares put no limit below 1 on agreement.
+    My parts are Po and Pe, and I check them against the rest of me:
+    they are weighted exactly when I am, and when unweighted, Pe is the
+    sum of squared category shares in my agreement profile, so the
+    parts and the profile must come from the same data. kappa_max is
+    always NotComputed: pooled shares put no limit below 1 on agreement.
+
+    References
+    ----------
+    Fleiss, J. L. (1971). Measuring nominal scale agreement among many
+        raters. Psychological Bulletin, 76(5), 378--382.
 
     Attributes
     ----------
-    point : float
-        Fleiss' kappa (inherited from PointEstimateResult).
-    confidence_interval : CIResult | None
-        The interval, bootstrap or parametric (inherited).
-    bootstrap_distribution : np.ndarray | NotComputed | None
-        Bootstrap distribution (inherited); NotComputed when the draws were
-        not kept.
-    balance_profile : BalanceProfile
-        Balance structure of the data (inherited). Its is_balanced property
-        determines whether this result is exact or approximate.
-    rater_profile : RaterProfile | NotComputed
-        The raters (inherited). NotComputed when built from counts.
-    parts : AgreementParts
-        Po and Pe (inherited). Always computed for Fleiss' kappa.
-    kappa_max : NotComputed
-        Always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason
-        (inherited).
+    point_estimate : float
+        The coefficient value (from PointEstimateResult).
+    confidence_interval : CIResult
+        The interval and an account of how it was produced: its bounds
+        and alpha, and, for a bootstrap interval, the method asked for
+        against the one that ran and the number of resamples that failed
+        (from PointEstimateResult).
+    parts : AgreementParts | NotComputed
+        The observed and chance terms the point estimate is built from
+        (from PointEstimateResult). For me: always AgreementParts, Po
+        and Pe, weighted exactly when I am.
+    kappa_max : float | NotComputed
+        The largest value the coefficient could reach given the
+        marginals it corrects for (from PointEstimateResult). For me:
+        always NotComputed, with KAPPA_MAX_NOT_COMPUTED as the reason.
     agreement_profile : AgreementProfile
-        Prevalence, rater marginals, specific agreement (inherited).
+        Category prevalence, per-rater marginals, specific agreement,
+        and the prevalence and bias indices where they apply (from
+        PointEstimateResult).
+    balance_profile : BalanceProfile
+        How many ratings each subject has (from PanelResult). For me: I
+        am the exact formula when this profile is balanced, and an
+        approximation when not; my is_exact says which.
+    rater_profile : RaterProfile
+        Who the raters are, how much each rated, how much each pair
+        overlapped (from PanelResult).
     ci_method : str
-        Method used: "percentile", "bca", or "parametric_null".
+        The interval method (from PanelResult). For me: "percentile",
+        "bca" or "parametric_null".
     weights_type : str
-        Weighting scheme: "identity" (unweighted), "linear", "quadratic",
-        or "custom". Determines what statistic this result represents.
-    weight_matrix : list[list[float]] | None, default None
-        The weight matrix that was used, as nested lists (row i, column j is
-        the credit for categories i and j). None when unweighted. Recorded so
-        a report shows the numbers, not only the name of the scheme.
+        The weighting: "identity" (unweighted), "linear", "quadratic" or
+        "custom" (from PanelResult).
+    weight_matrix : list[list[float]] | None
+        The weight matrix that was used, as nested lists; None exactly
+        when weights_type is "identity" (from PanelResult).
+    random_state : int | None
+        The seed the analysis was run with; None exactly when my
+        interval is parametric, which uses no random numbers (from
+        PanelResult).
+
+    Properties
+    ----------
+    is_exact : bool
+        True when the data is balanced (the exact Fleiss formula); False
+        when the unbalanced approximation was used.
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT: ClassVar[str] = "fleiss_kappa"
-    NAME:        ClassVar[str] = "Fleiss' κ"
-    SYMBOL:      ClassVar[str] = "κ"
+    COEFFICIENT_NAME: ClassVar[str] = "fleiss_kappa"
+    PRINTED_NAME:     ClassVar[str] = "Fleiss' κ"
+    SYMBOL:           ClassVar[str] = "κ"
+    CHANCE_MODEL:     ClassVar[str] = "pooled"
+    _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
+        {"percentile", "bca", "parametric_null"}
+    )
+    _ACCEPTS_WEIGHTS: ClassVar[bool] = True
+
+    # Inherited from parent class PanelResult
+    balance_profile: BalanceProfile
+    rater_profile: RaterProfile
+    ci_method: str
+    weights_type: str
+    weight_matrix: list[list[float]] | None
+    random_state: int | None
 
     # Inherited from parent class PointEstimateResult
-    point: float
-    confidence_interval: CIResult | None
-    bootstrap_distribution: np.ndarray | NotComputed | None
-    balance_profile: BalanceProfile
-    rater_profile: RaterProfile | NotComputed
+    point_estimate: float
+    confidence_interval: CIResult
     parts: AgreementParts
     kappa_max: NotComputed
     agreement_profile: AgreementProfile
-
-    # Populated at this level
-    ci_method: str
-    weights_type: str
-    weight_matrix: list[list[float]] | None = None
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate Fleiss' kappa result attributes."""
 
-        # Validate ci_method
-        if not isinstance(self.ci_method, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: ci_method must be str, "
-                f"got {type(self.ci_method).__name__}"
-            )
-        if self.ci_method not in {"percentile", "bca", "parametric_null"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: ci_method must be 'percentile', 'bca', "
-                f"or 'parametric_null', got '{self.ci_method}'"
-            )
-
-        # Validate weights_type
-        if not isinstance(self.weights_type, str):
-            raise TypeError(
-                f"{_ERROR_PREFIX}: weights_type must be str, "
-                f"got {type(self.weights_type).__name__}"
-            )
-        if self.weights_type not in {"identity", "linear", "quadratic", "custom"}:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: weights_type must be 'identity', 'linear', "
-                f"'quadratic', or 'custom', got '{self.weights_type}'"
-            )
-
-        # Validate weight_matrix: none when unweighted, square when given
-        if self.weight_matrix is not None:
-            if self.weights_type == "identity":
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: weight_matrix must be None when "
-                    f"weights_type is 'identity' (unweighted)"
-                )
-            matrix = np.asarray(self.weight_matrix, dtype=float)
-            if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: weight_matrix must be square, "
-                    f"got shape {matrix.shape}"
-                )
-
-        # Call parent validation (validates point, confidence_interval,
-        # bootstrap_distribution, balance_profile type)
+        # Call parent validation (profiles, interval method, weighting,
+        # point estimate and interval)
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
@@ -206,20 +198,18 @@ class FleissKappaResult(PointEstimateResult):
 
     def summary(self) -> dict:
         """
-        Return point, CI, bootstrap diagnostics, and Fleiss-specific metadata.
+        Return point estimate, CI, bootstrap diagnostics, and Fleiss-specific
+        metadata.
 
         Returns
         -------
         dict
-            Keys from parent (including balance) plus 'is_exact', 'ci_method',
-            'weights_type', 'weight_matrix'.
+            Keys from parent (including balance, ci_method, weights_type,
+            weight_matrix) plus 'is_exact'.
         """
         result = super().summary()
         result.update({
             "is_exact": self.is_exact,
-            "ci_method": self.ci_method,
-            "weights_type": self.weights_type,
-            "weight_matrix": self.weight_matrix,
         })
         return result
 

@@ -175,5 +175,5 @@ def test_messy_file_to_a_coefficient(cleaned, expected):
         ),
         subject_ids=expected["subject_ids"],
     )
-    assert np.isfinite(result.point)
-    assert result.point == KrippendorffAlphaAnalyzer(reference, config).estimate().point
+    assert np.isfinite(result.point_estimate)
+    assert result.point_estimate == KrippendorffAlphaAnalyzer(reference, config).estimate().point_estimate

@@ -9,7 +9,7 @@ coverage for SubsetPermutationResult and MultiKSubsetResult.
 Tests are grouped by class in hierarchy order:
 
   PointEstimateResult
-  HypothesisTestResult (standalone -- not an AnalysisResult)
+  HypothesisTestResult (standalone -- not a PanelResult)
   PermutationResult
   PairwisePermutationResult (with accessor method)
   SubsetPermutationResult (with accessor method)
@@ -26,10 +26,11 @@ import math
 import warnings
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from interrater.intermediates.results import (
-    AnalysisResult,
+    PanelResult,
     PointEstimateResult,
     HypothesisTestResult,
     FleissKappaResult,
@@ -39,9 +40,6 @@ from interrater.intermediates.results import (
     KrippendorffAlphaResult,
     CohenKappaResult,
     CongerKappaResult,
-)
-from interrater.intermediates.results.hypothesis_test_result import (
-    permutation_p_value_from_counts,
 )
 from interrater.intermediates.results.analyzer_results.individual_marginal_result import (
     IndividualMarginalResult,
@@ -62,10 +60,14 @@ from interrater.intermediates.results.permutation_results.multi_k_subset_result 
     MultiKSubsetResult,
 )
 from interrater.intermediates.results.ci_results import (
+    BCABootstrapCIResult,
     BootstrapCIResult,
+    EmptyBootstrapCIResult,
     ParametricCIResult,
+    PercentileBootstrapCIResult,
 )
-from interrater.intermediates.estimator_parts.nij_matrix import NijMatrix
+from interrater.analyzers.ci_methods import percentile_ci
+from fixtures.from_counts import ratings_from_counts
 from interrater.intermediates.data_profiles.balance_profile import BalanceProfile
 from interrater.intermediates.data_profiles.agreement_profile import AgreementProfile
 from interrater.intermediates.data_profiles.rater_profile import RaterProfile
@@ -83,19 +85,7 @@ from .conftest import BALANCED_NIJ, UNBALANCED_NIJ
 # -- Helpers ----------------------------------------------------------------- #
 
 
-_PROFILE = AgreementProfile.build_from_nij_matrix(NijMatrix(BALANCED_NIJ.copy()))
-
-# The fields every point estimate carries that most tests here are not
-# about. The parts, kappa_max and rater profile say they were left out; the
-# agreement profile is a small real one. Tests about these fields build
-# their own.
-_NOT_UNDER_TEST = dict(
-    parts=NotComputed("not under test"),
-    kappa_max=NotComputed("not under test"),
-    agreement_profile=_PROFILE,
-    rater_profile=NotComputed("not under test"),
-)
-
+_PROFILE = AgreementProfile.build_from_ratings(ratings_from_counts(BALANCED_NIJ))
 
 def _raters(
     n_raters: int = 3, n_per_rater=None, n_subjects: int = 4, names=None,
@@ -112,8 +102,29 @@ def _raters(
         rater_names=tuple(names) if names else tuple(f"rater{i}" for i in range(n_raters)),
         n_subjects=n_subjects,
         n_per_rater=per,
-        rater_overlap=RaterSharedMatrix(np.minimum.outer(per, per)),
+        rater_overlap=RaterSharedMatrix(shared=np.minimum.outer(per, per)),
     )
+
+
+# _PROFILE's raters: ratings_from_counts names them slot_1, slot_2, slot_3,
+# and a result's rater profile must name the same raters as its agreement
+# profile
+_PROFILE_RATERS = _raters(3, names=tuple(_PROFILE.rater_marginals))
+
+
+# The fields every point estimate carries that most tests here are not
+# about. The parts and kappa_max say they were left out; the agreement and
+# rater profiles are small real ones. Tests about these fields build their
+# own.
+# The weight matrix every weighted test result records (3 categories)
+_LINEAR = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]
+
+_NOT_UNDER_TEST = dict(
+    parts=NotComputed(reason="not under test"),
+    kappa_max=NotComputed(reason="not under test"),
+    agreement_profile=_PROFILE,
+    rater_profile=_PROFILE_RATERS,
+)
 
 
 def _fields(point: float, pe: float, weighted: bool = False) -> dict:
@@ -128,9 +139,9 @@ def _fields(point: float, pe: float, weighted: bool = False) -> dict:
             observed=point * (1 - pe) + pe, chance=pe,
             kind="agreement", weighted=weighted,
         ),
-        kappa_max=NotComputed("no limit below 1"),
+        kappa_max=NotComputed(reason="no limit below 1"),
         agreement_profile=_PROFILE,
-        rater_profile=NotComputed("built from counts: no rater identity"),
+        rater_profile=_PROFILE_RATERS,
     )
 
 
@@ -141,14 +152,18 @@ def _pooled(point: float, weighted: bool = False) -> dict:
 
 
 def _gwet(point: float) -> dict:
-    """Gwet's AC1: Pe is Sum p_j (1 - p_j) / (K - 1) over the shares in _PROFILE."""
+    """Gwet's AC1, unweighted: Pe is Sum p_j (1 - p_j) / (K - 1) over the shares in _PROFILE."""
     shares = list(_PROFILE.prevalence.values())
-    return _fields(point, sum(p * (1 - p) for p in shares) / (len(shares) - 1))
+    pe = sum(p * (1 - p) for p in shares) / (len(shares) - 1)
+    return _fields(point, pe)
 
 
 def _uniform(point: float, weighted: bool = False) -> dict:
-    """Brennan-Prediger: Pe is 1/K for the K categories in _PROFILE."""
-    return _fields(point, 1 / len(_PROFILE.category_names), weighted)
+    """Brennan-Prediger: Pe is 1/K for the K categories in _PROFILE; sum(W)/K^2 weighted."""
+    n_categories = len(_PROFILE.category_names)
+    if weighted:
+        return _fields(point, float(np.sum(_LINEAR)) / n_categories**2, weighted)
+    return _fields(point, 1 / n_categories, weighted)
 
 
 def _rater_profile(index) -> AgreementProfile:
@@ -165,6 +180,9 @@ _PAIR = _rater_profile([[0, 0], [1, 1], [2, 1], [1, 2]])
 # Three raters, the BALANCED_NIJ subjects with rater identity
 _PANEL = _rater_profile([[0, 0, 1], [1, 1, 1], [2, 1, 2], [0, 0, 0]])
 
+# _PANEL's raters, by name; results refer to them by position
+_PANEL_RATER_NAMES = tuple(_PANEL.rater_marginals)
+
 # As _NOT_UNDER_TEST, for the individual-marginal results, which need each
 # rater's marginals and the raters themselves: three raters
 _PANEL_NOT_UNDER_TEST = dict(_NOT_UNDER_TEST, agreement_profile=_PANEL, rater_profile=_raters(3))
@@ -177,7 +195,8 @@ def _marginals(profile: AgreementProfile) -> np.ndarray:
 def _cohen(point: float, weighted: bool = False) -> dict:
     """Cohen's kappa for _PAIR: Pe = Sum p_a p_b, and kappa_max = 1."""
     p_a, p_b = _marginals(_PAIR)
-    fields = _fields(point, float((p_a * p_b).sum()), weighted)
+    pe = p_a @ np.asarray(_LINEAR) @ p_b if weighted else (p_a * p_b).sum()
+    fields = _fields(point, float(pe), weighted)
     return dict(fields, kappa_max=1.0, agreement_profile=_PAIR, rater_profile=_raters(2))
 
 
@@ -189,12 +208,15 @@ def _conger(point: float) -> dict:
 
 
 def _light(point: float) -> dict:
-    """Light's kappa for _PANEL: every pair's kappa is ``point``, ceiling 1."""
-    pairs = list(itertools.combinations(_PANEL.rater_marginals, 2))
+    """Light's kappa for _PANEL: every pair's kappa is ``point``, ceiling 1.
+
+    Pairs are keyed by position in the rater profile, (0, 1), (0, 2), (1, 2).
+    """
+    pairs = list(itertools.combinations(range(3), 2))
     pair = _fields(point, 0.5)["parts"]
     return dict(
-        parts=NotComputed("a mean of pairs"),
-        kappa_max=NotComputed("an upper bound only"),
+        parts=NotComputed(reason="a mean of pairs"),
+        kappa_max=NotComputed(reason="an upper bound only"),
         agreement_profile=_PANEL,
         rater_profile=_raters(3),
         pair_parts={p: pair for p in pairs},
@@ -209,20 +231,41 @@ def _alpha(point: float, weighted: bool = False) -> dict:
             observed=(1 - point) * 0.5, chance=0.5,
             kind="disagreement", weighted=weighted,
         ),
-        kappa_max=NotComputed("no limit below 1"),
+        kappa_max=NotComputed(reason="no limit below 1"),
         agreement_profile=_PROFILE,
-        rater_profile=NotComputed("built from counts: no rater identity"),
+        rater_profile=_PROFILE_RATERS,
     )
 
 
-def _ci(lower: float = 0.45, upper: float = 0.55, **overrides) -> BootstrapCIResult:
+def _draws_with_bounds(
+    lower: float, upper: float, alpha: float, n_resamples: int, n_failed: int,
+) -> np.ndarray:
     """
-    A plain percentile interval, for tests that need one but are not about it.
+    Draws whose percentile bounds are ``lower`` and ``upper``: n_failed NaN,
+    then the usable ones on a straight line, whose alpha/2 and 1 - alpha/2
+    quantiles fall exactly on the two bounds.
+    """
+    draws = np.full(n_resamples, np.nan)
+    n_usable = n_resamples - n_failed
+    if n_usable == 1:
+        draws[n_failed:] = lower
+    elif n_usable > 1:
+        q_low, q_high = alpha / 2, 1 - alpha / 2
+        span = (upper - lower) / (q_high - q_low)
+        draws[n_failed:] = (lower - span * q_low) + span * np.linspace(0, 1, n_usable)
+    return draws
 
-    Intervals validate themselves, so the results that hold them no longer
-    re-check bounds, ordering or types. Tests that used to pass a tuple of two
-    floats pass one of these instead; tests that are *about* the interval build
-    their own with the fields they care about.
+
+def _ci(lower: float = 0.45, upper: float = 0.55, point: float | None = None, **overrides):
+    """
+    A plain bootstrap interval, for tests that need one but are not about it,
+    with draws its bounds follow from.
+
+    Percentile by default. ``method_used="bca"`` gives a BCa interval whose
+    z0 is measured against ``point`` (the midpoint if not given), with its
+    jackknife estimates not kept; ``method_intended="bca"`` with
+    ``method_used="percentile"`` gives BCa's fallback; ``method_used=None``
+    an empty interval.
     """
     base = dict(
         lower=lower,
@@ -234,7 +277,72 @@ def _ci(lower: float = 0.45, upper: float = 0.55, **overrides) -> BootstrapCIRes
         method_used="percentile",
     )
     base.update(overrides)
-    return BootstrapCIResult(**base)
+    acceleration = base.pop("acceleration", 0.0)
+    base.pop("bias_correction", None)
+    base["draws"] = _draws_with_bounds(
+        base["lower"], base["upper"], base["alpha"], base["n_resamples"], base["n_failed"],
+    )
+    if base["method_used"] is None:
+        return EmptyBootstrapCIResult(**base)
+    if base["method_used"] == "bca":
+        point = (base["lower"] + base["upper"]) / 2 if point is None else point
+        z0 = BCABootstrapCIResult.compute_bias_correction(base["draws"], point)
+        base["lower"], base["upper"] = BCABootstrapCIResult.compute_bounds(
+            base["draws"], base["alpha"], z0, acceleration,
+        )
+        return BCABootstrapCIResult(
+            **base, point_estimate=point,
+            jackknife_estimates=NotComputed(reason="not under test"),
+            acceleration=acceleration, bias_correction=z0,
+        )
+    return PercentileBootstrapCIResult(**base)
+
+
+def _ci_from(draws, alpha: float = 0.05):
+    """The percentile interval ``percentile_ci`` builds from ``draws``."""
+    return percentile_ci(np.asarray(draws, dtype=float), alpha)
+
+
+def _not_kept(ci):
+    """``ci`` with its draws dropped, as keep_draws false leaves it."""
+    return dataclasses.replace(ci, draws=NotComputed(reason="draws not kept: keep_draws false"))
+
+
+def _parametric_ci(lower: float = 0.35, upper: float = 0.45) -> ParametricCIResult:
+    """
+    A parametric interval, for tests that need an interval with no draws.
+    It warns when built (pinned in test_analyzer_classes.py); here it is
+    scaffolding, so the warning is suppressed for these lines only.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        return ParametricCIResult(
+            lower=lower, upper=upper, alpha=0.05,
+            method_intended="parametric_null", method_used="parametric_null",
+            variance_source="null",
+            variance_reference="Fleiss, Nee & Landis (1979), Eq. 12",
+        )
+
+
+def _interval(method: str, lower: float, upper: float, point: float | None = None):
+    """A plain interval of ``method``, the one a result's ci_method names."""
+    if method == "parametric_null":
+        return _parametric_ci(lower, upper)
+    if method == "bca":
+        return _ci(lower, upper, point=point, method_intended="bca", method_used="bca")
+    return _ci(lower, upper)
+
+
+def _ci_around(point: float, method: str = "percentile"):
+    """An interval 0.05 either side of ``point`` (of 0.5 if it is NaN)."""
+    centre = point if math.isfinite(point) else 0.5
+    return _interval(method, centre - 0.05, centre + 0.05, point=point)
+
+
+def _draws_around(point: float, method: str = "percentile") -> np.ndarray | None:
+    """Draws that agree with ``_ci_around(point, method)``; None for parametric."""
+    ci = _ci_around(point, method)
+    return _draws_for(ci) if isinstance(ci, BootstrapCIResult) else None
 
 
 def _undefined_ci(**overrides) -> BootstrapCIResult:
@@ -249,32 +357,33 @@ def _undefined_ci(**overrides) -> BootstrapCIResult:
         method_used=None,
     )
     base.update(overrides)
-    return BootstrapCIResult(**base)
+    return EmptyBootstrapCIResult(**base, draws=np.full(base["n_resamples"], np.nan))
 
 
 def _draws_for(ci: BootstrapCIResult) -> np.ndarray:
-    """Draws that agree with ``ci``: n_resamples of them, n_failed NaN."""
-    draws = np.full(ci.n_resamples, np.nan)
-    if ci.n_usable:
-        low, high = (ci.lower, ci.upper) if ci.is_defined else (0.0, 0.0)
-        draws[ci.n_failed:] = np.linspace(low, high, ci.n_usable)
-    return draws
+    """The draws ``ci`` holds."""
+    return ci.draws
 
 
 def _pe(point, ci=None) -> PointEstimateResult:
     """A PointEstimateResult whose draws, if any, agree with its interval."""
     draws = _draws_for(ci) if isinstance(ci, BootstrapCIResult) else None
-    return PointEstimateResult(point, ci, draws, _bp(), **_NOT_UNDER_TEST)
+    return PointEstimateResult(point_estimate=point, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=ci.method_intended, **_NOT_UNDER_TEST)
+
+
+def _matrix_for(weights_type: str) -> list[list[float]] | None:
+    """The matrix a result records: None when unweighted, else _LINEAR."""
+    return None if weights_type == "identity" else _LINEAR
 
 
 def _bp() -> BalanceProfile:
     """Balanced profile: 4 subjects, 3 categories, 3 raters each."""
-    return BalanceProfile.build_from_nij_matrix(NijMatrix(BALANCED_NIJ.copy()))
+    return BalanceProfile.build_from_ratings(ratings_from_counts(BALANCED_NIJ))
 
 
 def _unbalanced_bp() -> BalanceProfile:
     """Unbalanced profile: 4 subjects, 2 categories, variable raters."""
-    return BalanceProfile.build_from_nij_matrix(NijMatrix(UNBALANCED_NIJ.copy()))
+    return BalanceProfile.build_from_ratings(ratings_from_counts(UNBALANCED_NIJ))
 
 
 # -- Pairs and subsets: each one is its coefficient's own result ----------- #
@@ -292,27 +401,25 @@ def _unit(
     One pair's or subset's result, as the analysis builds it.
 
     Cohen's units are two raters on _PAIR; Fleiss' and Gwet's sit on the
-    small balanced panel. The interval defaults to a plain one, and the
-    draws agree with it, or say they were not kept.
+    small balanced panel. The interval defaults to a plain one, holding its
+    draws, or saying they were not kept.
     """
     ci = _ci(0.40, 0.60) if ci is None else ci
-    if keep_draws:
-        draws = _draws_for(ci)
-    else:
-        draws = NotComputed("draws not kept: keep_draws false")
+    if not keep_draws:
+        ci = _not_kept(ci)
     shared = dict(ci_method=ci.method_intended)
     if coefficient == "cohen_kappa":
         return CohenKappaResult(
-            point, ci, draws, _bp(), weights_type="identity",
+            point_estimate=point, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None,
             **shared, **_cohen(point),
         )
     if coefficient == "fleiss_kappa":
         return FleissKappaResult(
-            point, ci, draws, _bp(), weights_type="identity",
+            point_estimate=point, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None,
             **shared, **_pooled(point),
         )
     if coefficient == "gwet_ac1":
-        return GwetsAC1Result(point, ci, draws, _bp(), **shared, **_gwet(point))
+        return GwetsAC1Result(point_estimate=point, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, **shared, **_gwet(point))
     raise ValueError(f"no unit builder for {coefficient}")
 
 
@@ -349,13 +456,12 @@ def _pairwise_kwargs(**overrides):
         balance_profile=_bp(),
         rater_profile=_RATERS,
         weights_type="identity",
-        weight_matrix=None,
+        random_state=42, weight_matrix=None,
         pair_results=_units(PAIRS),
         n_pairs=3,
         mean_over_pairs=PAIRWISE_MEAN,
         bootstrap_mean_method=None,
         bootstrap_ci_of_mean=None,
-        bootstrap_distribution_of_mean=None,
     )
     base.update(overrides)
     return base
@@ -366,7 +472,6 @@ def _pairwise_with_bootstrap(**overrides):
     return _pairwise_kwargs(**{
         "bootstrap_mean_method": "correlated",
         "bootstrap_ci_of_mean": _ci(0.45, 0.55, n_resamples=3),
-        "bootstrap_distribution_of_mean": np.array([0.48, 0.50, 0.52]),
         **overrides,
     })
 
@@ -388,14 +493,13 @@ def _subset_kwargs(**overrides):
         balance_profile=_bp(),
         rater_profile=_RATERS,
         weights_type="identity",
-        weight_matrix=None,
+        random_state=42, weight_matrix=None,
         subset_results=_units(SUBSETS_K2, "fleiss_kappa"),
         n_subsets=3,
         subset_k=2,
         mean_over_subsets=SUBSET_K2_MEAN,
         bootstrap_mean_method=None,
         bootstrap_ci_of_mean=None,
-        bootstrap_distribution_of_mean=None,
     )
     base.update(overrides)
     return base
@@ -417,7 +521,6 @@ def _subset_with_bootstrap(**overrides):
     return _subset_kwargs(**{
         "bootstrap_mean_method": "correlated",
         "bootstrap_ci_of_mean": _ci(0.45, 0.55, n_resamples=3),
-        "bootstrap_distribution_of_mean": np.array([0.48, 0.50, 0.52]),
         **overrides,
     })
 
@@ -435,7 +538,7 @@ def _multi_k_kwargs(**overrides):
         balance_profile=bp,
         rater_profile=_RATERS,
         weights_type="identity",
-        weight_matrix=None,
+        random_state=42, weight_matrix=None,
         per_k_results={
             2: SubsetPermutationResult(**_subset_kwargs(balance_profile=bp)),
             3: SubsetPermutationResult(**_subset_k3_kwargs(balance_profile=bp)),
@@ -454,27 +557,25 @@ def _multi_k_kwargs(**overrides):
 class TestPointEstimateResultConstruction:
     """Valid construction with various combinations of optional fields."""
 
-    def test_point_only(self):
-        """Minimal: a point estimate and its balance profile; no interval, no draws."""
-        r = PointEstimateResult(
-            point=0.75,
-            confidence_interval=None,
-            bootstrap_distribution=None,
-            balance_profile=_bp(),
-            **_NOT_UNDER_TEST,
-        )
-        assert r.point == 0.75
-        assert r.confidence_interval is None
-        assert r.bootstrap_distribution is None
+    def test_interval_required(self):
+        """The analyzers always compute an interval, so None is refused."""
+        with pytest.raises(TypeError, match="confidence_interval must be a CIResult, got NoneType"):
+            PointEstimateResult(
+                point_estimate=0.75,
+                confidence_interval=None,
+
+                balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
+                **_NOT_UNDER_TEST,
+            )
 
     def test_balance_profile_required(self):
         """Every result carries the balance profile of its data."""
         with pytest.raises(ValueError, match="balance_profile must not be None"):
             PointEstimateResult(
-                point=0.75,
-                confidence_interval=None,
-                bootstrap_distribution=None,
-                balance_profile=None,
+                point_estimate=0.75,
+                confidence_interval=_ci_around(0.75),
+
+                balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
                 **_NOT_UNDER_TEST,
             )
 
@@ -482,10 +583,10 @@ class TestPointEstimateResultConstruction:
         """Point estimate with a bootstrap interval and its draws."""
         ci = _ci(0.3, 0.7)
         r = PointEstimateResult(
-            point=0.5,
+            point_estimate=0.5,
             confidence_interval=ci,
-            bootstrap_distribution=_draws_for(ci),
-            balance_profile=_bp(),
+
+            balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         )
         assert r.confidence_interval is ci
@@ -495,40 +596,37 @@ class TestPointEstimateResultConstruction:
         """Point estimate with bootstrap distribution and its interval."""
         boot = np.array([0.4, 0.5, 0.6])
         r = PointEstimateResult(
-            point=0.5,
-            confidence_interval=_ci(0.4, 0.6, n_resamples=3),
-            bootstrap_distribution=boot,
-            balance_profile=_bp(),
+            point_estimate=0.5,
+            confidence_interval=_ci_from(boot),
+            balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         )
-        np.testing.assert_array_equal(r.bootstrap_distribution, boot)
+        np.testing.assert_array_equal(r.confidence_interval.draws, boot)
 
     def test_with_balance_profile(self):
         """Point estimate with balance profile."""
         bp = _bp()
         r = PointEstimateResult(
-            point=0.5,
-            confidence_interval=None,
-            bootstrap_distribution=None,
-            balance_profile=bp,
+            point_estimate=0.5,
+            confidence_interval=_ci_around(0.5),
+
+            balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         )
         assert r.balance_profile is bp
 
     def test_all_fields(self):
         """All optional fields populated."""
-        boot = np.array([0.3, 0.4, 0.5, 0.6, 0.7])
         bp = _bp()
         r = PointEstimateResult(
-            point=0.5,
+            point_estimate=0.5,
             confidence_interval=_ci(0.3, 0.7, n_resamples=5),
-            bootstrap_distribution=boot,
-            balance_profile=bp,
+            balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         )
-        assert r.point == 0.5
+        assert r.point_estimate == 0.5
         assert r.confidence_interval.as_tuple() == (0.3, 0.7)
-        assert len(r.bootstrap_distribution) == 5
+        assert len(r.confidence_interval.draws) == 5
         assert r.balance_profile is bp
 
     def test_with_parametric_ci(self):
@@ -540,10 +638,12 @@ class TestPointEstimateResultConstruction:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             ci = ParametricCIResult(
-                lower=0.401, upper=0.639, alpha=0.05, variance_source="null",
+                lower=0.401, upper=0.639, alpha=0.05, method_intended="parametric_null", method_used="parametric_null", variance_source="null", variance_reference="Fleiss, Nee & Landis (1979), Eq. 12",
             )
-        r = PointEstimateResult(0.52, ci, None, _bp(), **_NOT_UNDER_TEST)
+        r = FleissKappaResult(point_estimate=0.52, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=None, weight_matrix=None, ci_method="parametric_null", **_pooled(0.52))
         assert r.confidence_interval is ci
+        # No random numbers were used, which results in no seed
+        assert r.summary()["random_state"] is None
 
     def test_with_undefined_ci(self):
         """An interval that produced no bounds is still an interval."""
@@ -551,21 +651,30 @@ class TestPointEstimateResultConstruction:
         assert r.confidence_interval.is_defined is False
         assert r.point_outside_interval is False
 
-    def test_is_analysis_result(self):
-        """PointEstimateResult is a subclass of AnalysisResult."""
-        r = PointEstimateResult(0.5, None, None, _bp(), **_NOT_UNDER_TEST)
-        assert isinstance(r, AnalysisResult)
+    def test_interval_method_must_match_ci_method(self):
+        """A result that says bca cannot hold an interval asked for as percentile."""
+        with pytest.raises(ValueError, match="ci_method is 'bca' but confidence_interval was asked for with 'percentile'"):
+            FleissKappaResult(
+                point_estimate=0.6, confidence_interval=_ci_around(0.6),
+                balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
+                **_pooled(0.6),
+            )
+
+    def test_is_panel_result(self):
+        """PointEstimateResult is a subclass of PanelResult."""
+        r = PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+        assert isinstance(r, PanelResult)
 
     def test_is_frozen(self):
         """Frozen dataclass: cannot reassign attributes."""
-        r = PointEstimateResult(0.5, None, None, _bp(), **_NOT_UNDER_TEST)
+        r = PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
         with pytest.raises(AttributeError):
-            r.point = 0.9
+            r.point_estimate = 0.9
 
     def test_int_point_accepted(self):
         """Integer point values are accepted (int is numeric)."""
-        r = PointEstimateResult(1, None, None, _bp(), **_NOT_UNDER_TEST)
-        assert r.point == 1
+        r = PointEstimateResult(point_estimate=1, confidence_interval=_ci_around(1), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+        assert r.point_estimate == 1
 
 
 class TestPointEstimateResultValidationRejects:
@@ -573,47 +682,53 @@ class TestPointEstimateResultValidationRejects:
 
     def test_point_not_numeric(self):
         """Point must be int or float, not str."""
-        with pytest.raises(TypeError, match="point must be float"):
-            PointEstimateResult("0.5", None, None, _bp(), **_NOT_UNDER_TEST)
+        with pytest.raises(TypeError, match="point_estimate must be float"):
+            PointEstimateResult(point_estimate="0.5", confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+
+    def test_point_bool_rejected(self):
+        """True is an int to Python, but it is not a coefficient value."""
+        with pytest.raises(TypeError, match="point_estimate must be float, got bool"):
+            PointEstimateResult(point_estimate=True, confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+
+    @pytest.mark.parametrize("seed", [True, "42", 42.0])
+    def test_random_state_must_be_int_or_none(self, seed):
+        """The seed is printed and compared, so it must be a plain integer."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            PointEstimateResult(point_estimate=0.5, confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", random_state=seed, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+
+    def test_bootstrap_interval_needs_a_seed(self):
+        """A bootstrap interval was drawn with a seed, so None is refused."""
+        with pytest.raises(ValueError, match="must be the seed the bootstrap was drawn with"):
+            PointEstimateResult(point_estimate=0.5, confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", random_state=None, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+
+    def test_parametric_interval_refuses_a_seed(self):
+        """A parametric interval uses no random numbers, so a seed is refused."""
+        with pytest.raises(ValueError, match="must be None for a parametric interval"):
+            FleissKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="parametric_null", **_pooled(0.6))
 
     def test_ci_tuple_rejected(self):
         """A bare pair of floats is no longer an interval."""
         with pytest.raises(TypeError, match="confidence_interval must be"):
-            PointEstimateResult(0.5, (0.3, 0.7), None, _bp(), **_NOT_UNDER_TEST)
+            PointEstimateResult(point_estimate=0.5, confidence_interval=(0.3, 0.7), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
 
     def test_ci_list_rejected(self):
         with pytest.raises(TypeError, match="confidence_interval must be"):
-            PointEstimateResult(0.5, [0.3, 0.7], None, _bp(), **_NOT_UNDER_TEST)
+            PointEstimateResult(point_estimate=0.5, confidence_interval=[0.3, 0.7], balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
 
     # Bounds ordering, bounds types and interval length are no longer checked
     # here. An interval validates those when it is built, so a result that
     # re-checked them would be asserting something already guaranteed, in a
     # second place that could drift from the first. See the CIResult tests.
 
-    def test_bootstrap_not_ndarray(self):
-        """Bootstrap distribution must be np.ndarray."""
-        with pytest.raises(TypeError, match="bootstrap_distribution must be"):
-            PointEstimateResult(0.5, None, [0.4, 0.5, 0.6], _bp(), **_NOT_UNDER_TEST)
-
-    def test_bootstrap_wrong_ndim(self):
-        """Bootstrap distribution must be 1-dimensional."""
-        with pytest.raises(ValueError, match="must be 1-dimensional"):
-            PointEstimateResult(0.5, None, np.array([[0.4, 0.5]]), _bp(), **_NOT_UNDER_TEST)
-
-    def test_bootstrap_empty(self):
-        """Bootstrap distribution must not be empty."""
-        with pytest.raises(ValueError, match="must have at least 1 value"):
-            PointEstimateResult(0.5, None, np.array([]), _bp(), **_NOT_UNDER_TEST)
-
     def test_balance_profile_wrong_type(self):
         """Balance profile must be BalanceProfile, not dict."""
         with pytest.raises(TypeError, match="balance_profile must be"):
-            PointEstimateResult(0.5, None, None, {"n_raters": 3}, **_NOT_UNDER_TEST)
+            PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile={"n_raters": 3}, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
 
     def test_error_prefix(self):
         """Error messages start with [PointEstimateResult] Error."""
         with pytest.raises(TypeError, match=r"\[PointEstimateResult\] Error"):
-            PointEstimateResult("bad", None, None, _bp(), **_NOT_UNDER_TEST)
+            PointEstimateResult(point_estimate="bad", confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
 
 
 class TestPointEstimateResultPointOutsideInterval:
@@ -631,7 +746,7 @@ class TestPointEstimateResultPointOutsideInterval:
 
     def test_point_below_interval_is_allowed(self):
         r = _pe(0.2, _ci(0.3, 0.7))
-        assert r.point == 0.2
+        assert r.point_estimate == 0.2
         assert r.point_outside_interval is True
 
     def test_point_above_interval_is_allowed(self):
@@ -657,7 +772,7 @@ class TestPointEstimateResultPointOutsideInterval:
 
     def test_no_interval_is_not_outside(self):
         assert (
-            PointEstimateResult(0.5, None, None, _bp(), **_NOT_UNDER_TEST).point_outside_interval
+            PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).point_outside_interval
             is False
         )
 
@@ -673,15 +788,15 @@ class TestPointEstimateResultPointOutsideInterval:
 class TestPointEstimateResultStr:
     """The compact display string under different field combinations."""
 
-    def test_point_only(self):
-        """Just the point value, no CI or bootstrap."""
-        s = str(PointEstimateResult(0.523, None, None, _bp(), **_NOT_UNDER_TEST))
-        assert s == "= 0.523"
+    def test_point_and_interval(self):
+        """The point and its interval; the base class has no name to print."""
+        s = str(PointEstimateResult(point_estimate=0.523, confidence_interval=_ci_around(0.523), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST))
+        assert s == "= 0.523 [0.473, 0.573] (95% CI, method: percentile, n=1000)\n  seed 42"
 
     def test_with_ci(self):
         """Point + CI. The interval renders itself."""
         s = str(_pe(0.523, _ci(0.481, 0.565)))
-        assert s == "= 0.523 [0.481, 0.565] (95% CI, percentile, n=1000)"
+        assert s == "= 0.523 [0.481, 0.565] (95% CI, method: percentile, n=1000)\n  seed 42"
 
     def test_ci_qualifiers_travel_with_the_interval(self):
         """A fallback and a failure count appear without this class's help."""
@@ -696,51 +811,69 @@ class TestPointEstimateResultStr:
     def test_with_ci_and_bootstrap(self):
         """The bootstrap count is dropped once an interval says n= itself."""
         boot = np.ones(1000)
-        s = str(PointEstimateResult(1.0, _ci(1.0, 1.0), boot, _bp(), **_NOT_UNDER_TEST))
+        s = str(PointEstimateResult(point_estimate=1.0, confidence_interval=_ci(1.0, 1.0), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST))
         assert "n=1000" in s
         assert "n_bootstrap" not in s
 
     def test_undefined_ci_says_so(self):
         s = str(_pe(0.5, _undefined_ci()))
         assert "[undefined]" in s
-        assert "no method ran" in s
+        assert "method: none" in s
 
 
 class TestPointEstimateResultRaterProfile:
-    """The raters, or NotComputed; and the two profiles must agree."""
+    """The raters are required, and the two profiles must agree."""
 
-    def test_not_computed_accepted(self):
-        r = PointEstimateResult(0.5, None, None, _bp(), **_NOT_UNDER_TEST)
-        assert isinstance(r.rater_profile, NotComputed)
-
-    def test_wrong_type_refused(self):
-        with pytest.raises(TypeError, match="rater_profile must be RaterProfile or NotComputed"):
-            PointEstimateResult(0.5, None, None, _bp(), **dict(_NOT_UNDER_TEST, rater_profile=None))
+    def test_missing_raters_refused(self):
+        for missing in (None, NotComputed(reason="no raters")):
+            with pytest.raises(TypeError, match="rater_profile must be RaterProfile, got"):
+                PointEstimateResult(
+                    point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=missing),
+                )
 
     def test_both_profiles_describe_the_same_subjects(self):
         with pytest.raises(ValueError, match="rater_profile has 5 subjects but balance_profile has 4"):
             PointEstimateResult(
-                0.5, None, None, _bp(), **dict(_NOT_UNDER_TEST, rater_profile=_raters(3, n_subjects=5)),
+                point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=_raters(3, n_subjects=5)),
             )
 
     def test_summary_names_the_raters(self):
-        r = PointEstimateResult(0.5, None, None, _bp(), **dict(_NOT_UNDER_TEST, rater_profile=_raters(2)))
-        assert r.summary()["raters"]["rater_names"] == ["rater0", "rater1"]
+        r = PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+        assert r.summary()["raters"]["rater_names"] == ["slot_1", "slot_2", "slot_3"]
+
+    def test_agreement_profile_names_other_raters_refused(self):
+        """rater_profile holds the names; the agreement profile's copy must match."""
+        fields = dict(_NOT_UNDER_TEST, rater_profile=_raters(3, names=("ann", "bob", "cat")))
+        with pytest.raises(ValueError, match="the agreement profile's raters are"):
+            PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **fields)
+
+    def test_agreement_profile_raters_in_another_order_refused(self):
+        """Same names, another order: positions would point at the wrong raters."""
+        reordered = _raters(3, names=("slot_2", "slot_1", "slot_3"))
+        with pytest.raises(ValueError, match="in the same order"):
+            PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=reordered))
 
 
 class TestPointEstimateResultSummary:
     """The plain-types dict under different field combinations."""
 
     def test_point_only(self):
-        """Minimal summary: the point and the required fields."""
-        d = PointEstimateResult(0.75, None, None, _bp(), **_NOT_UNDER_TEST).summary()
-        assert set(d) == {"point", "balance", "raters", "parts", "kappa_max", "agreement_profile"}
-        assert d["point"] == 0.75
+        """Minimal summary: the point, its interval and the required fields."""
+        d = PointEstimateResult(point_estimate=0.75, confidence_interval=_ci_around(0.75), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).summary()
+        assert set(d) == {
+            "_package_version",
+            "point_estimate", "ci", "ci_lower", "ci_upper", "point_outside_interval",
+            "bootstrap_draws_mean", "bootstrap_se",
+            "ci_method", "weights_type", "weight_matrix", "random_state",
+            "balance", "raters", "chance_model", "parts", "kappa_max", "agreement_profile",
+        }
+        assert d["point_estimate"] == 0.75
+        assert d["random_state"] == 42
 
     def test_with_ci(self):
         """CI adds the interval's own summary plus hoisted bounds."""
         d = _pe(0.5, _ci(0.3, 0.7)).summary()
-        assert d["point"] == 0.5
+        assert d["point_estimate"] == 0.5
         assert d["ci_lower"] == 0.3
         assert d["ci_upper"] == 0.7
         assert d["point_outside_interval"] is False
@@ -751,7 +884,7 @@ class TestPointEstimateResultSummary:
         """Draws add their mean and standard error; counts live in 'ci'."""
         boot = np.array([1.0, 2.0, 3.0])
         d = PointEstimateResult(
-            2.0, _ci(1.0, 3.0, n_resamples=3), boot, _bp(),
+            point_estimate=2.0, confidence_interval=_ci_from(boot), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         ).summary()
         assert abs(d["bootstrap_draws_mean"] - 2.0) < 1e-12
@@ -762,7 +895,7 @@ class TestPointEstimateResultSummary:
     def test_with_balance_profile(self):
         """Balance profile adds nested 'balance' dict."""
         bp = _bp()
-        d = PointEstimateResult(0.5, None, None, bp, **_NOT_UNDER_TEST).summary()
+        d = PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).summary()
         assert "balance" in d
         assert isinstance(d["balance"], dict)
 
@@ -771,13 +904,15 @@ class TestPointEstimateResultSummary:
         boot = np.array([0.4, 0.5, 0.6])
         bp = _bp()
         d = PointEstimateResult(
-            0.5, _ci(0.4, 0.6, n_resamples=3), boot, bp,
+            point_estimate=0.5, confidence_interval=_ci(0.4, 0.6, n_resamples=3), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         ).summary()
         expected_keys = {
-            "point", "ci", "ci_lower", "ci_upper", "point_outside_interval",
+            "_package_version",
+            "point_estimate", "ci", "ci_lower", "ci_upper", "point_outside_interval",
             "bootstrap_draws_mean", "bootstrap_se",
-            "balance", "raters", "parts", "kappa_max", "agreement_profile",
+            "ci_method", "weights_type", "weight_matrix", "random_state",
+            "balance", "raters", "chance_model", "parts", "kappa_max", "agreement_profile",
         }
         assert set(d.keys()) == expected_keys
 
@@ -787,7 +922,7 @@ class TestPointEstimateResultParts:
 
     def _result(self, point, **overrides):
         kwargs = dict(_NOT_UNDER_TEST, **overrides)
-        return PointEstimateResult(point, None, None, _bp(), **kwargs)
+        return PointEstimateResult(point_estimate=point, confidence_interval=_ci_around(point), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **kwargs)
 
     def test_parts_that_rebuild_the_point_accepted(self):
         parts = AgreementParts(observed=0.8, chance=0.5, kind="agreement", weighted=False)
@@ -849,81 +984,44 @@ class TestPointEstimateResultParts:
         assert d["kappa_max"] == {"not_computed": "not under test"}
 
 
-class TestPointEstimateResultDrawsMatchInterval:
-    """Draws and interval are two views of one bootstrap; I refuse a mismatch."""
+class TestPointEstimateResultBCaPoint:
+    """
+    The interval checks its draws itself. What only I can check: a BCa
+    interval measured its bias correction against my point.
+    """
 
-    def test_draws_without_interval_refused(self):
-        with pytest.raises(ValueError, match="not a BootstrapCIResult"):
-            PointEstimateResult(0.5, None, np.array([0.4, 0.5, 0.6]), _bp(), **_NOT_UNDER_TEST)
+    def test_bca_interval_at_my_point_accepted(self):
+        r = FleissKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.6))
+        assert r.confidence_interval.point_estimate == 0.6
 
-    def test_draws_with_parametric_interval_refused(self):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
-            ci = ParametricCIResult(
-                lower=0.401, upper=0.639, alpha=0.05, variance_source="null",
-            )
-        with pytest.raises(ValueError, match="ParametricCIResult"):
-            PointEstimateResult(0.52, ci, np.array([0.5, 0.5]), _bp(), **_NOT_UNDER_TEST)
-
-    def test_bootstrap_interval_without_draws_refused(self):
-        with pytest.raises(ValueError, match="comes with the draws"):
-            PointEstimateResult(0.5, _ci(0.3, 0.7), None, _bp(), **_NOT_UNDER_TEST)
-
-    def test_draw_count_must_match(self):
-        with pytest.raises(ValueError, match="has 3 draws but .* resampled 1000"):
-            PointEstimateResult(0.5, _ci(0.3, 0.7), np.array([0.4, 0.5, 0.6]), _bp(), **_NOT_UNDER_TEST)
-
-    def test_failed_count_must_match(self):
-        draws = np.array([np.nan, 0.4, 0.5, 0.6])
-        with pytest.raises(ValueError, match="1 unusable .* counted 0 failed"):
-            PointEstimateResult(0.5, _ci(0.3, 0.7, n_resamples=4), draws, _bp(), **_NOT_UNDER_TEST)
-
-    def test_infinite_draw_counts_as_failed(self):
-        """Same rule as the interval: usable means finite."""
-        draws = np.array([np.inf, 0.4, 0.5, 0.6])
-        ci = _ci(0.4, 0.6, n_resamples=4, n_failed=1)
-        assert PointEstimateResult(0.5, ci, draws, _bp(), **_NOT_UNDER_TEST).point == 0.5
-
-    def test_every_draw_failed_is_consistent(self):
-        ci = _undefined_ci()
-        r = PointEstimateResult(0.5, ci, np.full(200, np.nan), _bp(), **_NOT_UNDER_TEST)
-        assert r.confidence_interval.is_defined is False
+    def test_bca_interval_at_another_point_refused(self):
+        with pytest.raises(ValueError, match="the BCa interval was computed at point estimate 0.5, but my point estimate is 0.6"):
+            FleissKappaResult(point_estimate=0.6, confidence_interval=_ci(0.55, 0.65, point=0.5, method_intended="bca", method_used="bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.6))
 
     def test_error_prefix(self):
-        with pytest.raises(ValueError, match=r"\[PointEstimateResult\] Error"):
-            PointEstimateResult(0.5, _ci(0.3, 0.7), None, _bp(), **_NOT_UNDER_TEST)
+        with pytest.raises(ValueError, match=r"\[FleissKappaResult\] Error"):
+            FleissKappaResult(point_estimate=0.6, confidence_interval=_ci(0.55, 0.65, point=0.5, method_intended="bca", method_used="bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.6))
 
 
 class TestPointEstimateResultDrawsNotKept:
     """
     A bootstrap whose draws were not kept (keep_draws: false in a permutation
-    analysis) holds NotComputed in their place, saying why. None still means
-    no bootstrap at all.
+    analysis) holds NotComputed in their place on its interval, saying why.
     """
 
-    NOT_KEPT = NotComputed("draws not kept: keep_draws false")
-
     def test_bootstrap_interval_with_draws_not_kept(self):
-        r = PointEstimateResult(0.5, _ci(0.3, 0.7), self.NOT_KEPT, _bp(), **_NOT_UNDER_TEST)
-        assert r.bootstrap_distribution is self.NOT_KEPT
-
-    def test_none_still_refused_with_a_bootstrap_interval(self):
-        with pytest.raises(ValueError, match="or with NotComputed saying why"):
-            PointEstimateResult(0.5, _ci(0.3, 0.7), None, _bp(), **_NOT_UNDER_TEST)
-
-    def test_not_kept_needs_a_bootstrap_interval(self):
-        with pytest.raises(ValueError, match="only a bootstrap has draws to not keep"):
-            PointEstimateResult(0.5, None, self.NOT_KEPT, _bp(), **_NOT_UNDER_TEST)
+        r = PointEstimateResult(point_estimate=0.5, confidence_interval=_not_kept(_ci(0.3, 0.7)), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
+        assert r.confidence_interval.draws.reason == "draws not kept: keep_draws false"
 
     def test_summary_says_why(self):
-        d = PointEstimateResult(0.5, _ci(0.3, 0.7), self.NOT_KEPT, _bp(), **_NOT_UNDER_TEST).summary()
+        d = PointEstimateResult(point_estimate=0.5, confidence_interval=_not_kept(_ci(0.3, 0.7)), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).summary()
         assert d["bootstrap_draws_mean"] == {"not_computed": "draws not kept: keep_draws false"}
         assert d["bootstrap_se"] == {"not_computed": "draws not kept: keep_draws false"}
 
     def test_plot_says_why(self):
         from interrater.visualizers import plot_bootstrap_distribution
 
-        r = PointEstimateResult(0.5, _ci(0.3, 0.7), self.NOT_KEPT, _bp(), **_NOT_UNDER_TEST)
+        r = PointEstimateResult(point_estimate=0.5, confidence_interval=_not_kept(_ci(0.3, 0.7)), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST)
         with pytest.raises(ValueError, match="draws were not kept"):
             plot_bootstrap_distribution(r)
 
@@ -934,23 +1032,23 @@ class TestPointEstimateResultDrawMoments:
     def test_nan_draws_do_not_poison_the_summary(self):
         """One NaN draw used to make both numbers NaN."""
         draws = np.array([np.nan, 1.0, 2.0, 3.0])
-        ci = _ci(1.0, 3.0, n_resamples=4, n_failed=1)
-        d = PointEstimateResult(2.0, ci, draws, _bp(), **_NOT_UNDER_TEST).summary()
+        ci = _ci_from(draws)
+        d = PointEstimateResult(point_estimate=2.0, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).summary()
         assert d["bootstrap_draws_mean"] == 2.0
         assert d["bootstrap_se"] == 1.0
 
     def test_se_divides_by_n_minus_1(self):
-        """Efron & Tibshirani (1993) eq. 6.6."""
+        """Efron & Tibshirani (1986) eq. 2.4."""
         draws = np.array([0.0, 1.0])
         d = PointEstimateResult(
-            0.5, _ci(0.0, 1.0, n_resamples=2), draws, _bp(),
+            point_estimate=0.5, confidence_interval=_ci_from(draws), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile",
             **_NOT_UNDER_TEST,
         ).summary()
         assert abs(d["bootstrap_se"] - np.sqrt(0.5)) < 1e-12
 
     def test_every_draw_failed_gives_none(self):
         d = PointEstimateResult(
-            0.5, _undefined_ci(), np.full(200, np.nan), _bp(),
+            point_estimate=0.5, confidence_interval=_undefined_ci(), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_NOT_UNDER_TEST,
         ).summary()
         assert d["bootstrap_draws_mean"] is None
@@ -959,7 +1057,7 @@ class TestPointEstimateResultDrawMoments:
     def test_one_usable_draw_has_a_mean_but_no_se(self):
         draws = np.array([np.nan, 0.5])
         ci = _ci(0.5, 0.5, n_resamples=2, n_failed=1)
-        d = PointEstimateResult(0.5, ci, draws, _bp(), **_NOT_UNDER_TEST).summary()
+        d = PointEstimateResult(point_estimate=0.5, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_NOT_UNDER_TEST).summary()
         assert d["bootstrap_draws_mean"] == 0.5
         assert d["bootstrap_se"] is None
 
@@ -968,89 +1066,105 @@ class TestPointEstimateResultDrawMoments:
 #                         HypothesisTestResult                                 #
 # ============================================================================ #
 
+_NULL_REFERENCE = "Fleiss, Nee & Landis (1979), Eq. 12"
+
+
+def _permutation_test(**overrides) -> HypothesisTestResult:
+    """
+    A valid permutation test, every field passed.
+
+    Hand-worked counts: 10 permutations, one undefined (NaN), so 9 usable;
+    2 at or above the observed 0.2, 7 at or below. With the observed data
+    counted as one more arrangement (Phipson & Smyth 2010): greater = 3/10,
+    less = 8/10, two-sided = 2 * 3/10 = 0.6.
+    """
+    kwargs = dict(
+        coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+        point_estimate=0.2, method="permutation", alternative="two-sided",
+        p_value=0.6, alpha=0.05, reject_null=False,
+        z_statistic=None, null_variance=None, null_variance_reference=None,
+        null_distribution=np.array(
+            [-0.3, -0.2, -0.1, 0.0, 0.05, 0.1, 0.15, 0.25, 0.3, np.nan]
+        ),
+        n_resamples=10, scheme="within_rater_shuffle", random_state=42,
+        n_usable=9, n_at_or_above=2, n_at_or_below=7,
+    )
+    kwargs.update(overrides)
+    return HypothesisTestResult(**kwargs)
+
+
+def _parametric_test(**overrides) -> HypothesisTestResult:
+    """A valid parametric-null test, every field passed."""
+    kwargs = dict(
+        coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+        point_estimate=0.65, method="parametric_null", alternative="two-sided",
+        p_value=0.0006, alpha=0.05, reject_null=True,
+        z_statistic=3.42, null_variance=0.036, null_variance_reference=_NULL_REFERENCE,
+        null_distribution=None, n_resamples=None, scheme=None, random_state=None,
+        n_usable=None, n_at_or_above=None, n_at_or_below=None,
+    )
+    kwargs.update(overrides)
+    return HypothesisTestResult(**kwargs)
+
+
+_PARAMETRIC_ONLY = ("z_statistic", "null_variance", "null_variance_reference")
+_PERMUTATION_ONLY = (
+    "null_distribution", "n_resamples", "scheme", "random_state",
+    "n_usable", "n_at_or_above", "n_at_or_below",
+)
+
 
 class TestHypothesisTestResultConstruction:
-    """Valid construction with different method flavours."""
+    """Valid construction, keyword-only, with every field passed."""
 
     def test_parametric_null(self):
-        """Parametric null: z_statistic and null_variance populated."""
-        r = HypothesisTestResult(
-            p_value=0.001,
-            alpha=0.05,
-            reject_null=True,
-            method="parametric_null",
-            point=0.65,
-            z_statistic=3.42,
-            null_variance=0.036,
-            coefficient="fleiss_kappa",
-        )
-        assert r.p_value == 0.001
-        assert r.reject_null is True
-        assert r.z_statistic == 3.42
-        assert r.null_variance == 0.036
-        assert r.null_distribution is None
-        assert r.n_permutations is None
+        r = _parametric_test()
+        assert (r.p_value, r.reject_null, r.z_statistic, r.null_variance) == (0.0006, True, 3.42, 0.036)
+        assert all(getattr(r, name) is None for name in _PERMUTATION_ONLY)
 
     def test_permutation(self):
-        """Permutation: null_distribution and n_permutations populated."""
-        null_dist = np.array([0.01, -0.02, 0.03, 0.05, -0.01])
-        r = HypothesisTestResult(
-            p_value=0.04,
-            alpha=0.05,
-            reject_null=True,
-            method="permutation",
-            point=0.5,
-            null_distribution=null_dist,
-            n_permutations=5000,
-            coefficient="fleiss_kappa",
-        )
-        assert r.method == "permutation"
-        assert r.n_permutations == 5000
-        np.testing.assert_array_equal(r.null_distribution, null_dist)
-        assert r.z_statistic is None
-
-    def test_permutation_minimal(self):
-        """Permutation with only required optional fields."""
-        r = HypothesisTestResult(
-            p_value=0.5,
-            alpha=0.05,
-            reject_null=False,
-            method="permutation",
-            point=0.1,
-            n_permutations=1000,
-            coefficient="fleiss_kappa",
-        )
-        assert r.null_distribution is None
-        assert r.z_statistic is None
-        assert r.null_variance is None
+        r = _permutation_test()
+        assert (r.method, r.n_resamples, r.n_usable) == ("permutation", 10, 9)
+        assert all(getattr(r, name) is None for name in _PARAMETRIC_ONLY)
 
     def test_is_frozen(self):
-        """Frozen dataclass: cannot reassign attributes."""
-        r = HypothesisTestResult(
-            0.001, 0.05, True, "parametric_null", 0.65,
-            z_statistic=3.42, null_variance=0.036,
-            coefficient="fleiss_kappa",
-        )
         with pytest.raises(AttributeError):
-            r.p_value = 0.01
+            _parametric_test().p_value = 0.01
+
+    def test_positional_arguments_refused(self):
+        """kw_only: a swapped p-value and alpha cannot pass unseen."""
+        with pytest.raises(TypeError):
+            HypothesisTestResult(0.03, 0.05, True, "permutation", 0.41, "fleiss_kappa")
+
+    def test_every_field_must_be_passed(self):
+        """No defaults: a field left out is an error, even one that would be None."""
+        kwargs = dict(
+            coefficient_name="fleiss_kappa", weights_type="identity", weight_matrix=None,
+            point_estimate=0.65, method="parametric_null", alternative="two-sided",
+            p_value=0.0006, alpha=0.05, reject_null=True,
+            z_statistic=3.42, null_variance=0.036, null_variance_reference=_NULL_REFERENCE,
+        )
+        with pytest.raises(TypeError, match="missing"):
+            HypothesisTestResult(**kwargs)
 
     def test_boundary_p_equals_alpha_reject(self):
         """At p == alpha, either decision is valid -- reject accepted."""
-        r = HypothesisTestResult(
-            p_value=0.05, alpha=0.05, reject_null=True,
-            method="permutation", point=0.3, n_permutations=100,
-            coefficient="fleiss_kappa",
-        )
-        assert r.reject_null is True
+        assert _parametric_test(p_value=0.05, reject_null=True).reject_null is True
 
     def test_boundary_p_equals_alpha_no_reject(self):
         """At p == alpha, either decision is valid -- fail to reject accepted."""
-        r = HypothesisTestResult(
-            p_value=0.05, alpha=0.05, reject_null=False,
-            method="permutation", point=0.3, n_permutations=100,
-            coefficient="fleiss_kappa",
-        )
-        assert r.reject_null is False
+        assert _parametric_test(p_value=0.05, reject_null=False).reject_null is False
+
+    def test_equal_tests_compare_equal(self):
+        """
+        null_distribution is left out of ==: compared with ==, two arrays give
+        an array of True/False values, which used to make == raise.
+        """
+        assert _permutation_test() == _permutation_test()
+        assert _permutation_test() != _permutation_test(random_state=7)
+
+    def test_repr_leaves_out_the_null_distribution(self):
+        assert "null_distribution" not in repr(_permutation_test())
 
 
 class TestHypothesisTestResultValidation:
@@ -1060,400 +1174,368 @@ class TestHypothesisTestResultValidation:
 
     def test_p_value_not_numeric(self):
         with pytest.raises(TypeError, match="p_value must be float"):
-            HypothesisTestResult(
-                p_value="0.5", alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value="0.5")
 
     def test_p_value_negative(self):
         with pytest.raises(ValueError, match=r"p_value must be in \[0, 1\]"):
-            HypothesisTestResult(
-                p_value=-0.1, alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=-0.1)
 
     def test_p_value_above_one(self):
         with pytest.raises(ValueError, match=r"p_value must be in \[0, 1\]"):
-            HypothesisTestResult(
-                p_value=1.5, alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=1.5)
 
     # --- alpha -------------------------------------------------------------- #
 
     def test_alpha_not_numeric(self):
         with pytest.raises(TypeError, match="alpha must be float"):
-            HypothesisTestResult(
-                p_value=0.5, alpha="0.05", reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(alpha="0.05")
 
     def test_alpha_zero(self):
         with pytest.raises(ValueError, match=r"alpha must be in \(0, 1\)"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.0, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(alpha=0.0)
 
     def test_alpha_one(self):
         with pytest.raises(ValueError, match=r"alpha must be in \(0, 1\)"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=1.0, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(alpha=1.0)
 
     # --- reject_null -------------------------------------------------------- #
 
     def test_reject_null_not_bool(self):
         with pytest.raises(TypeError, match="reject_null must be bool"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=0,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(reject_null=1)
 
     def test_reject_null_false_but_p_below_alpha(self):
         """p < alpha but reject_null=False is inconsistent."""
         with pytest.raises(ValueError, match="reject_null is False but"):
-            HypothesisTestResult(
-                p_value=0.01, alpha=0.05, reject_null=False,
-                method="permutation", point=0.5, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=0.01, reject_null=False)
 
     def test_reject_null_true_but_p_above_alpha(self):
         """p > alpha but reject_null=True is inconsistent."""
         with pytest.raises(ValueError, match="reject_null is True but"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=True,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(p_value=0.5, reject_null=True)
 
     # --- method ------------------------------------------------------------- #
 
     def test_method_not_str(self):
         with pytest.raises(TypeError, match="method must be str"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method=42, point=0.1,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(method=42)
 
     def test_method_invalid(self):
         with pytest.raises(ValueError, match="method must be"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method="custom", point=0.1,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(method="custom")
 
     # --- point -------------------------------------------------------------- #
 
     def test_point_not_numeric(self):
-        with pytest.raises(TypeError, match="point must be float"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method="permutation", point="0.1", n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+        with pytest.raises(TypeError, match="point_estimate must be float"):
+            _parametric_test(point_estimate="0.1")
 
     def test_point_nan_refused(self):
         """What a permutation test used to return for an undefined coefficient."""
         with pytest.raises(ValueError, match="undefined"):
-            HypothesisTestResult(
-                p_value=0.0, alpha=0.05, reject_null=True,
-                method="permutation", point=float("nan"), n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _permutation_test(point_estimate=float("nan"))
 
-    # --- Cross-validation: method-specific required fields ------------------ #
+    # --- alternative -------------------------------------------------------- #
 
-    def test_parametric_null_requires_z_statistic(self):
-        with pytest.raises(ValueError, match="z_statistic must not be None"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", point=0.65,
-                null_variance=0.036,
-                coefficient="fleiss_kappa",
-            )
+    @pytest.mark.parametrize("build", [_permutation_test, _parametric_test])
+    @pytest.mark.parametrize("alternative", [None, "sideways"])
+    def test_alternative_required_and_known(self, build, alternative):
+        """Both methods' p-values depend on the alternative."""
+        with pytest.raises(ValueError, match="alternative must be"):
+            build(alternative=alternative)
 
-    def test_parametric_null_requires_null_variance(self):
-        with pytest.raises(ValueError, match="null_variance must not be None"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", point=0.65,
-                z_statistic=3.42,
-                coefficient="fleiss_kappa",
-            )
+    # --- Each method fills its own fields and only those -------------------- #
 
-    def test_permutation_requires_n_permutations(self):
-        with pytest.raises(ValueError, match="n_permutations must not be None"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                coefficient="fleiss_kappa",
-            )
+    @pytest.mark.parametrize("name", _PERMUTATION_ONLY)
+    def test_permutation_needs_its_fields(self, name):
+        with pytest.raises(ValueError, match=f"{name} must be given for method='permutation'"):
+            _permutation_test(**{name: None})
 
-    # --- Optional field type/value checks ----------------------------------- #
+    @pytest.mark.parametrize("name", _PARAMETRIC_ONLY)
+    def test_parametric_needs_its_fields(self, name):
+        with pytest.raises(ValueError, match=f"{name} must be given for method='parametric_null'"):
+            _parametric_test(**{name: None})
+
+    @pytest.mark.parametrize("name, value", [
+        ("z_statistic", 3.42), ("null_variance", 0.036),
+        ("null_variance_reference", _NULL_REFERENCE),
+    ])
+    def test_permutation_refuses_parametric_fields(self, name, value):
+        with pytest.raises(ValueError, match=f"{name} must be None for method='permutation'"):
+            _permutation_test(**{name: value})
+
+    @pytest.mark.parametrize("name, value", [
+        ("scheme", "within_rater_shuffle"), ("random_state", 42), ("n_resamples", 10),
+    ])
+    def test_parametric_refuses_permutation_fields(self, name, value):
+        with pytest.raises(ValueError, match=f"{name} must be None for method='parametric_null'"):
+            _parametric_test(**{name: value})
+
+    # --- Values of the fields that are set ---------------------------------- #
 
     def test_z_statistic_not_numeric(self):
         with pytest.raises(TypeError, match="z_statistic must be float"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", point=0.65,
-                z_statistic="3.42", null_variance=0.036,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(z_statistic="3.42")
 
     def test_null_variance_not_numeric(self):
         with pytest.raises(TypeError, match="null_variance must be float"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", point=0.65,
-                z_statistic=3.42, null_variance="0.036",
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(null_variance="0.036")
 
     def test_null_variance_negative(self):
         with pytest.raises(ValueError, match="null_variance must be >= 0"):
-            HypothesisTestResult(
-                p_value=0.001, alpha=0.05, reject_null=True,
-                method="parametric_null", point=0.65,
-                z_statistic=3.42, null_variance=-0.01,
-                coefficient="fleiss_kappa",
-            )
+            _parametric_test(null_variance=-0.01)
 
     def test_null_distribution_not_ndarray(self):
         with pytest.raises(TypeError, match="null_distribution must be"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                null_distribution=[0.1, 0.2], n_permutations=100,
-                coefficient="fleiss_kappa",
-            )
+            _permutation_test(null_distribution=[0.1, 0.2])
 
-    def test_n_permutations_not_int(self):
-        with pytest.raises(TypeError, match="n_permutations must be int"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                n_permutations=100.0,
-                coefficient="fleiss_kappa",
-            )
+    @pytest.mark.parametrize("value", [10.0, True])
+    def test_n_permutations_not_int(self, value):
+        with pytest.raises(TypeError, match="n_resamples must be int"):
+            _permutation_test(n_resamples=value)
+
+    @pytest.mark.parametrize("name", ["p_value", "alpha", "point_estimate", "z_statistic", "null_variance"])
+    def test_bool_refused_as_number(self, name):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match=f"{name} must be float"):
+            _parametric_test(**{name: True})
 
     def test_n_permutations_zero(self):
-        with pytest.raises(ValueError, match="n_permutations must be >= 1"):
-            HypothesisTestResult(
-                p_value=0.04, alpha=0.05, reject_null=True,
-                method="permutation", point=0.5,
-                n_permutations=0,
-                coefficient="fleiss_kappa",
-            )
+        with pytest.raises(ValueError, match="n_resamples must be >= 1"):
+            _permutation_test(n_resamples=0)
 
     # --- Error prefix ------------------------------------------------------- #
 
     def test_error_prefix(self):
         with pytest.raises(TypeError, match=r"\[HypothesisTestResult\] Error"):
-            HypothesisTestResult(
-                p_value="bad", alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=100,
-                coefficient="fleiss_kappa",
+            _parametric_test(p_value="bad")
+
+
+class TestHypothesisTestResultCoefficientAndWeights:
+    """Which coefficient was tested, and with which weighting."""
+
+    def test_coefficient_name_unknown_refused(self):
+        """Checked against COEFFICIENT_RESULTS, where every result's name lives."""
+        with pytest.raises(ValueError, match="coefficient_name must be one of"):
+            _permutation_test(coefficient_name="fleiss")
+
+    def test_every_coefficient_accepted(self):
+        from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS
+
+        for name in COEFFICIENT_RESULTS:
+            assert _permutation_test(coefficient_name=name).coefficient_name == name
+
+    def test_weighted_test_recorded_and_printed(self):
+        r = _permutation_test(
+            coefficient_name="cohen_kappa", weights_type="quadratic",
+            weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
+        )
+        assert str(r).startswith("H₀: Cohen's κ (quadratic weights) = 0,")
+        assert r.summary()["weights_type"] == "quadratic"
+        assert r.summary()["weight_matrix"] == [[1.0, 0.75], [0.75, 1.0]]
+
+    def test_unweighted_prints_no_weighting(self):
+        assert str(_permutation_test()).startswith("H₀: Fleiss' κ = 0,")
+
+    def test_weights_on_coefficient_without_weighted_form_refused(self):
+        with pytest.raises(ValueError, match="no weighted form"):
+            _permutation_test(
+                coefficient_name="scotts_pi", weights_type="quadratic",
+                weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
             )
+
+    def test_matrix_without_weighting_refused(self):
+        with pytest.raises(ValueError, match="weight_matrix must be None exactly when"):
+            _permutation_test(weight_matrix=[[1.0, 0.0], [0.0, 1.0]])
 
 
 class TestHypothesisTestResultStr:
-    """Two __str__ branches: parametric and permutation."""
+    """The two printouts, parametric and permutation."""
+
+    # The shuffles' mean in _permutation_test, NaN left out: 0.25 / 9
+    _NULL_MEAN = "0.028"
+
+    @pytest.mark.parametrize("name, printed", [
+        ("gwet_ac1", "Gwet's AC1"),
+        ("brennan_prediger", "Brennan-Prediger"),
+    ])
+    def test_not_zero_under_independence_states_the_null(self, name, printed):
+        """AC1 and Brennan-Prediger are not 0 for independent raters: the
+        line names the null in words and gives the mean of the shuffles."""
+        assert str(_permutation_test(coefficient_name=name)).startswith(
+            f"H₀: raters rate independently ({printed} null mean "
+            f"{self._NULL_MEAN}), two-sided p = 0.600000"
+        )
+
+    def test_ac2_keeps_its_weighting(self):
+        r = _permutation_test(
+            coefficient_name="gwet_ac1", weights_type="quadratic",
+            weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
+        )
+        assert str(r).startswith(
+            f"H₀: raters rate independently (Gwet's AC1 (quadratic weights) "
+            f"null mean {self._NULL_MEAN}),"
+        )
+
+    @pytest.mark.parametrize("name, printed", [
+        ("fleiss_kappa", "Fleiss' κ"),
+        ("scotts_pi", "Scott's π"),
+        ("cohen_kappa", "Cohen's κ"),
+        ("conger_kappa", "Conger's κ"),
+        ("light_kappa", "Light's κ"),
+        ("krippendorff_alpha", "Krippendorff's α"),
+    ])
+    def test_zero_under_independence_says_equals_zero(self, name, printed):
+        """The kappa family and alpha are 0 for independent raters, so the
+        line keeps "= 0" and gives no null mean."""
+        line = str(_permutation_test(coefficient_name=name))
+        assert line.startswith(f"H₀: {printed} = 0, ")
+        assert "null mean" not in line
 
     def test_parametric_format(self):
-        """Parametric: shows z statistic."""
-        r = HypothesisTestResult(
-            p_value=0.0006,
-            alpha=0.05,
-            reject_null=True,
-            method="parametric_null",
-            point=0.65,
-            z_statistic=3.42,
-            null_variance=0.036,
-            coefficient="fleiss_kappa",
+        assert str(_parametric_test()) == (
+            "H₀: Fleiss' κ = 0, z = 3.42, two-sided p = 0.000600 (method: "
+            "parametric null, null variance: Fleiss, Nee & Landis (1979), "
+            "Eq. 12), reject at α = 0.05"
         )
-        s = str(r)
-        assert "z = 3.42" in s
-        assert "reject" in s
-        assert "α = 0.05" in s
-        assert "H₀: Fleiss' κ = 0" in s
 
     def test_permutation_format(self):
-        """Permutation: shows n_permutations."""
-        r = HypothesisTestResult(
-            p_value=0.003,
-            alpha=0.05,
-            reject_null=True,
-            method="permutation",
-            point=0.5,
-            n_permutations=5000,
-            coefficient="fleiss_kappa",
+        assert str(_permutation_test()) == (
+            "H₀: Fleiss' κ = 0, two-sided p = 0.600000 (method: permutation, "
+            "9 of 10 permutations usable, within_rater_shuffle, seed 42), fail "
+            "to reject at α = 0.05. Two-sided p is twice the smaller one-sided p "
+            "(Fisher's rule; Kulinskaya 2008)"
         )
-        s = str(r)
-        assert "5000 permutations" in s
-        assert "reject" in s
-        assert "H₀: Fleiss' κ = 0" in s
+
+    def test_all_permutations_usable(self):
+        """No undefined permutation: just the count."""
+        r = _permutation_test(
+            null_distribution=np.zeros(9), n_resamples=9, alternative="greater", p_value=0.3,
+        )
+        assert "(method: permutation, 9 permutations, within_rater_shuffle, seed 42)" in str(r)
 
     def test_very_small_p_value(self):
         """p < 0.000001 uses 'p < 0.000001' format."""
-        r = HypothesisTestResult(
-            1e-10, 0.05, True, "parametric_null", 0.9,
-            z_statistic=8.0, null_variance=0.012,
-            coefficient="fleiss_kappa",
-        )
-        s = str(r)
-        assert "p < 0.000001" in s
+        assert "two-sided p < 0.000001" in str(_parametric_test(p_value=1e-10))
 
-    def test_normal_p_value_format(self):
-        """Normal p-values show 6 decimal places."""
-        r = HypothesisTestResult(
-            0.042, 0.05, True, "permutation", 0.5, n_permutations=1000,
-            coefficient="fleiss_kappa",
-        )
-        s = str(r)
-        assert "p = 0.042000" in s
+    def test_one_sided_permutation_has_no_doubling_note(self):
+        r = _permutation_test(alternative="greater", p_value=0.3)
+        assert "greater p = 0.300000" in str(r)
+        assert "Kulinskaya" not in str(r)
 
 
 class TestHypothesisTestResultSummary:
-    """summary() returns method-specific keys."""
+    """summary() gives every field but null_distribution; the other method's are None."""
 
-    def test_required_keys_always_present(self):
-        """Permutation with only required extras has base keys + n_permutations."""
-        d = HypothesisTestResult(
-            0.5, 0.05, False, "permutation", 0.1, n_permutations=100,
-            coefficient="fleiss_kappa",
-        ).summary()
-        assert set(d.keys()) == {
-            "p_value", "alpha", "reject_null", "method", "point",
-            "coefficient", "n_permutations",
-        }
+    KEYS = {
+        "_package_version",
+        "coefficient_name", "weights_type", "weight_matrix", "point_estimate", "method",
+        "alternative", "p_value", "alpha", "reject_null",
+        "z_statistic", "null_variance", "null_variance_reference",
+        "n_resamples", "scheme", "random_state",
+        "n_usable", "n_at_or_above", "n_at_or_below",
+    }
 
-    def test_parametric_keys(self):
-        """z_statistic and null_variance included when present."""
-        d = HypothesisTestResult(
-            0.001, 0.05, True, "parametric_null", 0.65,
-            z_statistic=3.42, null_variance=0.036,
-            coefficient="fleiss_kappa",
-        ).summary()
-        assert d["z_statistic"] == 3.42
-        assert d["null_variance"] == 0.036
-        assert "n_permutations" not in d
+    @pytest.mark.parametrize("build", [_permutation_test, _parametric_test])
+    def test_same_keys_for_both_methods(self, build):
+        assert set(build().summary()) == self.KEYS
 
-    def test_permutation_keys(self):
-        """n_permutations included when present; null_distribution is not."""
-        d = HypothesisTestResult(
-            0.04, 0.05, True, "permutation", 0.5,
-            null_distribution=np.array([0.0, 0.1]),
-            n_permutations=5000,
-            coefficient="fleiss_kappa",
-        ).summary()
-        assert d["n_permutations"] == 5000
-        assert "null_distribution" not in d
-        assert "z_statistic" not in d
+    def test_parametric_values(self):
+        d = _parametric_test().summary()
+        assert (d["z_statistic"], d["null_variance"]) == (3.42, 0.036)
+        assert d["null_variance_reference"] == _NULL_REFERENCE
+        assert all(d[name] is None for name in _PERMUTATION_ONLY if name != "null_distribution")
+
+    def test_permutation_values(self):
+        d = _permutation_test().summary()
+        assert (d["n_resamples"], d["scheme"], d["random_state"]) == (10, "within_rater_shuffle", 42)
+        assert (d["n_usable"], d["n_at_or_above"], d["n_at_or_below"]) == (9, 2, 7)
+        assert all(d[name] is None for name in _PARAMETRIC_ONLY)
 
 
 class TestHypothesisTestResultCounts:
-    """
-    The p-value follows from the counts the result records.
-
-    Hand-worked counts: 9 usable permutations, 2 at or above the observed
-    value, 7 at or below. With the observed data counted as one more
-    arrangement (Phipson & Smyth 2010): greater = 3/10, less = 8/10,
-    two-sided = 2 * 3/10.
-    """
+    """The permutation p-value follows from the counts the result records."""
 
     @pytest.mark.parametrize("alternative, expected", [
         ("greater", 0.3), ("less", 0.8), ("two-sided", 0.6),
     ])
     def test_formula(self, alternative, expected):
-        assert permutation_p_value_from_counts(2, 7, 9, alternative) == pytest.approx(expected)
+        assert HypothesisTestResult.compute_permutation_p_value(2, 7, 9, alternative) == pytest.approx(expected)
 
     def test_two_sided_capped_at_one(self):
         """Both tails at 0.6; twice the smaller would be 1.2."""
-        assert permutation_p_value_from_counts(5, 5, 9, "two-sided") == 1.0
+        assert HypothesisTestResult.compute_permutation_p_value(5, 5, 9, "two-sided") == 1.0
 
     def test_never_zero(self):
         """No permutation as extreme as the observed: 1/(B+1), not 0."""
-        assert permutation_p_value_from_counts(0, 9, 9, "greater") == pytest.approx(0.1)
-
-    def _result(self, **overrides):
-        kwargs = dict(
-            p_value=0.6, alpha=0.05, reject_null=False, method="permutation",
-            point=0.2, coefficient="fleiss_kappa", n_permutations=10,
-            alternative="two-sided",
-            n_usable=9, n_at_or_above=2, n_at_or_below=7,
-        )
-        kwargs.update(overrides)
-        return HypothesisTestResult(**kwargs)
+        assert HypothesisTestResult.compute_permutation_p_value(0, 9, 9, "greater") == pytest.approx(0.1)
 
     def test_consistent_counts_accepted(self):
-        assert self._result().n_usable == 9
+        assert _permutation_test().n_usable == 9
 
     def test_p_value_not_following_counts_refused(self):
         with pytest.raises(ValueError, match="does not follow from the counts"):
-            self._result(p_value=0.3)
-
-    def test_counts_without_alternative_refused(self):
-        with pytest.raises(ValueError, match="alternative must be too"):
-            self._result(alternative=None)
-
-    def test_counts_recorded_together(self):
-        with pytest.raises(ValueError, match="recorded together"):
-            self._result(n_at_or_below=None)
+            _permutation_test(p_value=0.3)
 
     @pytest.mark.parametrize("overrides, match", [
-        (dict(n_usable=11), "cannot exceed n_permutations"),
+        (dict(n_usable=11), "cannot exceed n_resamples"),
         (dict(n_usable=0), "n_usable must be >= 1"),
         (dict(n_at_or_above=10), r"n_at_or_above must be in \[0"),
         (dict(n_at_or_below=-1), r"n_at_or_below must be in \[0"),
     ])
     def test_counts_out_of_range_refused(self, overrides, match):
         with pytest.raises(ValueError, match=match):
-            self._result(**overrides)
+            _permutation_test(**overrides)
 
-    def test_alternative_invalid_refused(self):
-        with pytest.raises(ValueError, match="alternative must be"):
-            HypothesisTestResult(
-                p_value=0.5, alpha=0.05, reject_null=False,
-                method="permutation", point=0.1, n_permutations=10,
-                alternative="sideways",
-                coefficient="fleiss_kappa",
-            )
+    def test_count_not_int_refused(self):
+        with pytest.raises(TypeError, match="n_usable must be int"):
+            _permutation_test(n_usable=9.0)
 
-    def test_str_names_alternative_and_usable_draws(self):
-        s = str(self._result())
-        assert "two-sided p = 0.600000" in s
-        assert "9 of 10 permutations usable" in s
 
-    def test_coefficient_required(self):
-        """Every coefficient returns this class, so it must say which it is."""
-        kwargs = dict(p_value=0.5, alpha=0.05, reject_null=False,
-                      method="permutation", point=0.1, n_permutations=10)
-        with pytest.raises(TypeError, match="coefficient"):
-            HypothesisTestResult(**kwargs)
+class TestNullVarianceReference:
+    """A parametric result names its null variance; a permutation result has none."""
 
-    def test_coefficient_unknown_refused(self):
-        with pytest.raises(ValueError, match="coefficient must be one of"):
-            self._result(coefficient="fleiss")
+    def test_printed(self):
+        assert "(method: parametric null, null variance: Fleiss, Nee & Landis (1979), Eq. 12)" in str(_parametric_test())
 
-    def test_str_names_coefficient(self):
-        assert str(self._result()).startswith("H₀: Fleiss' κ = 0")
+    @pytest.mark.parametrize("reference", ["", "   "])
+    def test_must_name_a_source(self, reference):
+        with pytest.raises(ValueError, match="null_variance_reference must name"):
+            _parametric_test(null_variance_reference=reference)
 
-    def test_summary_has_counts(self):
-        d = self._result().summary()
-        assert d["alternative"] == "two-sided"
-        assert (d["n_usable"], d["n_at_or_above"], d["n_at_or_below"]) == (9, 2, 7)
+    def test_interval_names_its_variance(self):
+        import warnings
+        from interrater.intermediates.results.ci_results import ParametricCIResult
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ci = ParametricCIResult(lower=0.4, upper=0.6, alpha=0.05,
+                                    method_intended="parametric_null", method_used="parametric_null",
+                                    variance_source="null", variance_reference="Fleiss, Nee & Landis (1979), Eq. 12")
+            assert "null variance of Fleiss, Nee & Landis (1979), Eq. 12" in str(ci)
+            assert ci.summary()["variance_reference"] == "Fleiss, Nee & Landis (1979), Eq. 12"
+            with pytest.raises(ValueError, match="variance_reference must name"):
+                ParametricCIResult(lower=0.4, upper=0.6, alpha=0.05,
+                                   method_intended="parametric_null", method_used="parametric_null",
+                                   variance_source="null", variance_reference="")
+
+
+class TestHypothesisTestResultSchemeAndSeed:
+    """scheme and random_state: set on every permutation test, checked."""
+
+    def test_recorded(self):
+        r = _permutation_test(scheme="pool_and_redistribute", random_state=7)
+        assert (r.scheme, r.random_state) == ("pool_and_redistribute", 7)
+        assert "pool_and_redistribute, seed 7)" in str(r)
+        d = r.summary()
+        assert (d["scheme"], d["random_state"]) == ("pool_and_redistribute", 7)
+
+    def test_unknown_scheme_refused(self):
+        with pytest.raises(ValueError, match="scheme must be 'within_rater_shuffle'"):
+            _permutation_test(scheme="within_subject")
+
+    def test_bool_seed_refused(self):
+        with pytest.raises(TypeError, match="random_state must be int"):
+            _permutation_test(random_state=True)
 
 
 # ============================================================================ #
@@ -1478,10 +1560,45 @@ class TestCoefficientNames:
     @pytest.mark.parametrize("cls", LEAVES, ids=lambda c: c.__name__)
     def test_each_class_declares_its_own(self, cls):
         """Declared on the class itself, not inherited, and not a dataclass field."""
-        for attr in ("COEFFICIENT", "NAME", "SYMBOL"):
+        for attr in ("COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL", "CHANCE_MODEL"):
             assert vars(cls).get(attr), (cls.__name__, attr)
         assert "_name" not in vars(cls)
-        assert {f.name for f in dataclasses.fields(cls)}.isdisjoint({"COEFFICIENT", "NAME", "SYMBOL"})
+        assert {f.name for f in dataclasses.fields(cls)}.isdisjoint(
+            {"COEFFICIENT_NAME", "PRINTED_NAME", "SYMBOL", "CHANCE_MODEL"}
+        )
+
+    @pytest.mark.parametrize("cls", LEAVES, ids=lambda c: c.__name__)
+    def test_chance_model_is_a_known_one(self, cls):
+        from interrater.intermediates.results.analyzer_results.point_estimate_result import (
+            CHANCE_MODELS,
+        )
+
+        assert cls.CHANCE_MODEL in CHANCE_MODELS
+
+    def test_chance_models(self):
+        """Which chance agreement each coefficient builds."""
+        from interrater.intermediates.results.analyzer_results import result_class_for
+
+        expected = {
+            "fleiss_kappa": "pooled", "scotts_pi": "pooled",
+            "cohen_kappa": "per_rater", "conger_kappa": "per_rater", "light_kappa": "per_rater",
+            "brennan_prediger": "uniform", "gwet_ac1": "gwet",
+            "krippendorff_alpha": "krippendorff",
+        }
+        assert {c: result_class_for(c).CHANCE_MODEL for c in expected} == expected
+
+    def test_base_declares_none(self):
+        assert PointEstimateResult.CHANCE_MODEL == ""
+
+    def test_result_summary_carries_it(self):
+        r = FleissKappaResult(
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None, **_pooled(0.6),
+        )
+        assert r.summary()["chance_model"] == "pooled"
+
+    def test_permutation_summary_carries_it(self):
+        r = PairwisePermutationResult(**_pairwise_kwargs())
+        assert r.summary()["chance_model"] == "per_rater"
 
     def test_one_class_per_coefficient(self):
         from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS
@@ -1490,7 +1607,7 @@ class TestCoefficientNames:
             self.LEAVES, key=lambda c: c.__name__,
         )
         for coefficient, cls in COEFFICIENT_RESULTS.items():
-            assert cls.COEFFICIENT == coefficient
+            assert cls.COEFFICIENT_NAME == coefficient
 
     def test_every_coefficient_the_package_runs_has_a_name(self):
         from interrater.contracts import (
@@ -1498,19 +1615,17 @@ class TestCoefficientNames:
             SUBSET_PERMUTATION_COEFFICIENTS,
         )
         from interrater.intermediates.results.analyzer_results import COEFFICIENT_RESULTS
-        from interrater.intermediates.results.hypothesis_test_result import TESTED_COEFFICIENTS
 
         known = set(COEFFICIENT_RESULTS)
-        assert TESTED_COEFFICIENTS <= known
         assert PAIRWISE_PERMUTATION_COEFFICIENTS <= known
         assert SUBSET_PERMUTATION_COEFFICIENTS <= known
 
     def test_names_are_greek(self):
         from interrater.intermediates.results.analyzer_results import result_class_for
 
-        assert result_class_for("fleiss_kappa").NAME == "Fleiss' κ"
+        assert result_class_for("fleiss_kappa").PRINTED_NAME == "Fleiss' κ"
         assert result_class_for("scotts_pi").SYMBOL == "π"
-        assert result_class_for("krippendorff_alpha").NAME == "Krippendorff's α"
+        assert result_class_for("krippendorff_alpha").PRINTED_NAME == "Krippendorff's α"
 
     def test_unknown_name_raises(self):
         from interrater.intermediates.results.analyzer_results import result_class_for
@@ -1520,55 +1635,114 @@ class TestCoefficientNames:
 
     def test_printed_result_uses_the_name(self):
         r = FleissKappaResult(
-            0.6, None, None, _bp(), ci_method="bca", weights_type="identity", **_pooled(0.6),
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None, **_pooled(0.6),
         )
         assert str(r).startswith("Fleiss' κ = 0.600")
+
+
+class TestPanelResultChecksOnPointResults:
+    """
+    PanelResult checks the interval method and the weighting once, for
+    every point result. Tests for permutation results are in
+    TestPermutationResult.
+    """
+
+    # A coefficient with no weighted form, and the fields that build it
+    NO_WEIGHTED_FORM = [
+        (ScottsPiResult, lambda: _pooled(0.5)),
+        (CongerKappaResult, lambda: _conger(0.5)),
+        (LightKappaResult, lambda: dict(_light(0.5), n_pairs=3)),
+        (PointEstimateResult, lambda: _NOT_UNDER_TEST),
+    ]
+
+    @pytest.mark.parametrize("cls, fields", NO_WEIGHTED_FORM)
+    def test_no_weighted_form_records_identity(self, cls, fields):
+        r = cls(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **fields())
+        assert (r.weights_type, r.weight_matrix) == ("identity", None)
+
+    @pytest.mark.parametrize("cls, fields", NO_WEIGHTED_FORM)
+    def test_no_weighted_form_must_be_unweighted(self, cls, fields):
+        with pytest.raises(ValueError, match="this coefficient has no weighted form"):
+            cls(
+                point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), ci_method="bca",
+                weights_type="linear", random_state=42, weight_matrix=_LINEAR, **fields(),
+            )
+
+    def test_weighting_without_a_matrix_refused(self):
+        with pytest.raises(ValueError, match="got weights_type 'linear' with no matrix"):
+            FleissKappaResult(
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), ci_method="bca",
+                weights_type="linear", random_state=42, weight_matrix=None, **_pooled(0.6, weighted=True),
+            )
+
+    def test_parametric_null_refused_names_why(self):
+        with pytest.raises(ValueError, match="does not implement a parametric null"):
+            KrippendorffAlphaResult(
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="parametric_null",
+                **_alpha(0.65),
+            )
+
+    @pytest.mark.parametrize("cls, fields", [
+        (FleissKappaResult, lambda: _pooled(0.6)),
+        (ScottsPiResult, lambda: _pooled(0.6)),
+        (CohenKappaResult, lambda: _cohen(0.6)),
+    ])
+    def test_parametric_null_allowed_where_implemented(self, cls, fields):
+        r = cls(point_estimate=0.6, confidence_interval=_ci_around(0.6, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=None, weight_matrix=None, ci_method="parametric_null", **fields())
+        assert r.ci_method == "parametric_null"
+
+    def test_error_prefix(self):
+        with pytest.raises(ValueError, match=r"\[PanelResult\] Error"):
+            KrippendorffAlphaResult(
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "invalid"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="invalid",
+                **_alpha(0.65),
+            )
 
 
 class TestPermutationResult:
     """Base class: coefficient_name, ci_method, balance_profile."""
 
     def test_valid_construction(self):
-        r = PermutationResult("cohen_kappa", "percentile", _bp(), _RATERS, "identity", None)
+        r = PermutationResult(coefficient_name="cohen_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
         assert r.coefficient_name == "cohen_kappa"
         assert r.ci_method == "percentile"
 
-    def test_is_analysis_result(self):
-        r = PermutationResult("cohen_kappa", "bca", _bp(), _RATERS, "identity", None)
-        assert isinstance(r, AnalysisResult)
+    def test_is_panel_result(self):
+        r = PermutationResult(coefficient_name="cohen_kappa", ci_method="bca", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
+        assert isinstance(r, PanelResult)
 
     def test_coefficient_name_not_str(self):
         """Non-str coefficient_name raises TypeError (not ValueError)."""
         with pytest.raises(TypeError, match="coefficient_name must be str"):
-            PermutationResult(42, "percentile", _bp(), _RATERS, "identity", None)
+            PermutationResult(coefficient_name=42, ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_coefficient_name_empty(self):
         with pytest.raises(ValueError, match="coefficient_name must be non-empty"):
-            PermutationResult("", "percentile", _bp(), _RATERS, "identity", None)
+            PermutationResult(coefficient_name="", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
-            PermutationResult("cohen_kappa", 42, _bp(), _RATERS, "identity", None)
+            PermutationResult(coefficient_name="cohen_kappa", ci_method=42, balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_ci_method_parametric_null(self):
         """parametric_null is not available for permutation results."""
         with pytest.raises(ValueError, match="ci_method must be"):
-            PermutationResult("cohen_kappa", "parametric_null", _bp(), _RATERS, "identity", None)
+            PermutationResult(coefficient_name="cohen_kappa", ci_method="parametric_null", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
-            PermutationResult("cohen_kappa", "invalid", _bp(), _RATERS, "identity", None)
+            PermutationResult(coefficient_name="cohen_kappa", ci_method="invalid", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_balance_profile_none(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            PermutationResult("cohen_kappa", "percentile", None, _RATERS, "identity", None)
+            PermutationResult(coefficient_name="cohen_kappa", ci_method="percentile", balance_profile=None, rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_balance_profile_wrong_type(self):
         with pytest.raises(TypeError, match="balance_profile must be BalanceProfile"):
-            PermutationResult("cohen_kappa", "percentile", {"n_raters": 3}, _RATERS, "identity", None)
+            PermutationResult(coefficient_name="cohen_kappa", ci_method="percentile", balance_profile={"n_raters": 3}, rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
     def test_summary_keys(self):
-        d = PermutationResult("fleiss_kappa", "bca", _bp(), _RATERS, "identity", None).summary()
+        d = PermutationResult(coefficient_name="fleiss_kappa", ci_method="bca", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None).summary()
         assert d["coefficient_name"] == "fleiss_kappa"
         assert d["ci_method"] == "bca"
         assert d["weights_type"] == "identity"
@@ -1580,39 +1754,39 @@ class TestPermutationResult:
     LINEAR = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]
 
     def test_weighted_records_its_matrix(self):
-        d = PermutationResult("fleiss_kappa", "percentile", _bp(), _RATERS, "linear", self.LINEAR).summary()
+        d = PermutationResult(coefficient_name="fleiss_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="linear", random_state=42, weight_matrix=self.LINEAR).summary()
         assert d["weights_type"] == "linear"
         assert d["weight_matrix"] == self.LINEAR
 
     def test_unknown_weights_type_refused(self):
         with pytest.raises(ValueError, match="weights_type must be one of"):
-            PermutationResult("fleiss_kappa", "percentile", _bp(), _RATERS, "cubic", self.LINEAR)
+            PermutationResult(coefficient_name="fleiss_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="cubic", random_state=42, weight_matrix=self.LINEAR)
 
     def test_weighting_without_a_matrix_refused(self):
         with pytest.raises(ValueError, match="got weights_type 'linear' with no matrix"):
-            PermutationResult("fleiss_kappa", "percentile", _bp(), _RATERS, "linear", None)
+            PermutationResult(coefficient_name="fleiss_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="linear", random_state=42, weight_matrix=None)
 
     def test_matrix_without_a_weighting_refused(self):
         with pytest.raises(ValueError, match="got weights_type 'identity' with a matrix"):
-            PermutationResult("fleiss_kappa", "percentile", _bp(), _RATERS, "identity", self.LINEAR)
+            PermutationResult(coefficient_name="fleiss_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=self.LINEAR)
 
     def test_non_square_matrix_refused(self):
         with pytest.raises(ValueError, match=r"weight_matrix must be square, got shape \(2, 3\)"):
-            PermutationResult("fleiss_kappa", "percentile", _bp(), _RATERS, "custom", self.LINEAR[:2])
+            PermutationResult(coefficient_name="fleiss_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="custom", random_state=42, weight_matrix=self.LINEAR[:2])
 
-    @pytest.mark.parametrize("coefficient", ["scotts_pi", "gwet_ac1", "conger_kappa"])
+    @pytest.mark.parametrize("coefficient", ["scotts_pi", "conger_kappa"])
     def test_no_weighted_form_must_be_unweighted(self, coefficient):
-        with pytest.raises(ValueError, match=f"{coefficient} has no weighted form"):
-            PermutationResult(coefficient, "percentile", _bp(), _RATERS, "linear", self.LINEAR)
+        with pytest.raises(ValueError, match="this coefficient has no weighted form"):
+            PermutationResult(coefficient_name=coefficient, ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="linear", random_state=42, weight_matrix=self.LINEAR)
 
     def test_unit_with_other_weights_refused(self):
         """The mean is weighted as its units are; a container that says otherwise is refused."""
         with pytest.raises(ValueError, match="pair \\(0, 1\\) was computed with weights_type 'identity'"):
-            PairwisePermutationResult(**_pairwise_kwargs(weights_type="linear", weight_matrix=self.LINEAR))
+            PairwisePermutationResult(**_pairwise_kwargs(weights_type="linear", random_state=42, weight_matrix=self.LINEAR))
 
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[PermutationResult\] Error"):
-            PermutationResult("", "percentile", _bp(), _RATERS, "identity", None)
+            PermutationResult(coefficient_name="", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="identity", random_state=42, weight_matrix=None)
 
 
 # ============================================================================ #
@@ -1638,7 +1812,7 @@ class TestPairwisePermutationResultConstruction:
         r = PairwisePermutationResult(**_pairwise_with_bootstrap())
         assert r.bootstrap_mean_method == "correlated"
         assert r.bootstrap_ci_of_mean.as_tuple() == (0.45, 0.55)
-        assert len(r.bootstrap_distribution_of_mean) == 3
+        assert len(r.bootstrap_ci_of_mean.draws) == 3
 
     def test_independent_method(self):
         r = PairwisePermutationResult(
@@ -1649,14 +1823,14 @@ class TestPairwisePermutationResultConstruction:
     def test_is_permutation_result(self):
         r = PairwisePermutationResult(**_pairwise_kwargs())
         assert isinstance(r, PermutationResult)
-        assert isinstance(r, AnalysisResult)
+        assert isinstance(r, PanelResult)
 
     def test_each_pair_is_its_coefficient_result(self):
         """A pair is a CohenKappaResult, with everything one carries."""
         r = PairwisePermutationResult(**_pairwise_kwargs())
         pair = r.pair_results[(0, 1)]
         assert isinstance(pair, CohenKappaResult)
-        assert pair.point == 0.6
+        assert pair.point_estimate == 0.6
         assert pair.kappa_max == 1.0
         assert pair.balance_profile.n_subjects == 4
 
@@ -1684,6 +1858,31 @@ class TestPairwisePermutationResultValidation:
         with pytest.raises(ValueError, match=r"got \(2, 1\)"):
             PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
 
+    def test_no_seed_rejected(self):
+        """Every pair is bootstrapped, so the container always has a seed."""
+        with pytest.raises(ValueError, match="random_state must be the seed every bootstrap"):
+            PairwisePermutationResult(**_pairwise_kwargs(random_state=None))
+
+    def test_unit_with_another_seed_rejected(self):
+        """Every pair's bootstrap is spawned from the container's seed."""
+        units = _units(PAIRS)
+        units[(0, 2)] = dataclasses.replace(units[(0, 2)], random_state=7)
+        with pytest.raises(ValueError, match="records random_state 7, not 42"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
+
+    def test_parent_checked_before_my_fields(self):
+        """Parents first: a bad seed is reported before a bad n_pairs."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            PairwisePermutationResult(**_pairwise_kwargs(random_state="42", n_pairs=0))
+
+    @pytest.mark.parametrize("name, match", [
+        ("n_pairs", "n_pairs must be int"), ("mean_over_pairs", "mean_over_pairs must be float"),
+    ])
+    def test_bool_refused_as_number(self, name, match):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match=match):
+            PairwisePermutationResult(**_pairwise_kwargs(**{name: True}))
+
     def test_n_pairs_not_int(self):
         """Non-int n_pairs raises TypeError."""
         with pytest.raises(TypeError, match="n_pairs must be int"):
@@ -1694,11 +1893,33 @@ class TestPairwisePermutationResultValidation:
         with pytest.raises(ValueError, match="n_pairs must be >= 1"):
             PairwisePermutationResult(**_pairwise_kwargs(n_pairs=0))
 
-    def test_n_pairs_mismatch(self):
-        with pytest.raises(
-            ValueError, match="pair_results has 3 entries but there are 5 pairs"
-        ):
+    def test_n_pairs_not_every_pair(self):
+        """Three raters have C(3, 2) = 3 pairs, never 5."""
+        with pytest.raises(ValueError, match=r"3 raters have C\(3, 2\) = 3"):
             PairwisePermutationResult(**_pairwise_kwargs(n_pairs=5))
+
+    def test_pair_left_out_refused(self):
+        """
+        A pair dropped, and n_pairs lowered to match: the mean would be over
+        part of the panel. An analysis keeps every pair, NotComputed or not.
+        """
+        units = _units(PAIRS)
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match=r"there are 2 pairs, but 3 raters have C\(3, 2\) = 3"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units, n_pairs=2))
+
+    def test_bool_rater_index_in_key_refused(self):
+        """bool is a subclass of int (PEP 285): (False, 1) would otherwise pass as (0, 1)."""
+        units = _units(PAIRS)
+        units = {((False, 1) if key == (0, 1) else key): unit for key, unit in units.items()}
+        with pytest.raises(ValueError, match="keys must be sorted tuples"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
+
+    def test_entries_fewer_than_n_pairs(self):
+        units = _units(PAIRS)
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match="pair_results has 2 entries but there are 3 pairs"):
+            PairwisePermutationResult(**_pairwise_kwargs(pair_results=units))
 
     def test_pair_must_be_a_result(self):
         """A bare number is no longer a pair: a pair is a result."""
@@ -1718,11 +1939,11 @@ class TestPairwisePermutationResultValidation:
 
     def test_pair_must_have_an_interval(self):
         """The per-pair bootstrap always runs: no config turns it off, so a
-        computed pair without an interval can only be a bug."""
+        computed pair without a bootstrap interval can only be a bug."""
         units = _units(PAIRS)
         units[(0, 2)] = CohenKappaResult(
-            0.4, None, None, _bp(), ci_method="percentile",
-            weights_type="identity", **_cohen(0.4),
+            point_estimate=0.4, confidence_interval=_parametric_ci(), balance_profile=_bp(), ci_method="parametric_null",
+            weights_type="identity", random_state=None, weight_matrix=None, **_cohen(0.4),
         )
         with pytest.raises(
             TypeError,
@@ -1741,19 +1962,19 @@ class TestPairwisePermutationResultValidation:
 
     def test_mean_must_be_the_pairs_mean(self):
         """A mean that disagrees with its own pairs was built from something else."""
-        with pytest.raises(ValueError, match="the mean is 0.6, but the pairs' defined points average 0.5"):
+        with pytest.raises(ValueError, match="the mean is 0.6, but the pairs' defined point estimates average 0.5"):
             PairwisePermutationResult(**_pairwise_kwargs(mean_over_pairs=0.6))
 
     def test_not_computed_pair_left_out_of_the_mean(self):
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,  # (0.6 + 0.4) / 2
         ))
         assert r.pair_results[(1, 2)].reason == "raters 1, 2 share 0 subjects"
 
     def test_no_pair_computed_mean_is_nan(self):
-        units = {key: NotComputed("share 0 subjects") for key in PAIRS}
+        units = {key: NotComputed(reason="share 0 subjects") for key in PAIRS}
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=float("nan"),
         ))
@@ -1792,6 +2013,15 @@ class TestPairwisePermutationResultValidation:
                 bootstrap_ci_of_mean=(0.7, 0.3),
             ))
 
+    def test_bootstrap_ci_of_mean_must_be_asked_for_my_ci_method(self):
+        """A BCa fallback interval on a percentile result is refused."""
+        with pytest.raises(ValueError, match="but my ci_method is 'percentile'"):
+            PairwisePermutationResult(**_pairwise_with_bootstrap(
+                bootstrap_ci_of_mean=_ci(
+                    0.45, 0.55, n_resamples=3, method_intended="bca",
+                ),
+            ))
+
     def test_pairs_may_fail_independently(self):
         """The reason each pair carries its own interval object.
 
@@ -1812,25 +2042,13 @@ class TestPairwisePermutationResultValidation:
         assert cis[(1, 2)].method_used is None
         assert cis[(1, 2)].is_defined is False
 
-    def test_bootstrap_dist_wrong_ndim(self):
-        with pytest.raises(ValueError, match="must be 1-dimensional"):
-            PairwisePermutationResult(**_pairwise_with_bootstrap(
-                bootstrap_distribution_of_mean=np.array([[0.5, 0.6]]),
-            ))
-
-    def test_bootstrap_dist_empty(self):
-        with pytest.raises(ValueError, match="must have at least 1 value"):
-            PairwisePermutationResult(**_pairwise_with_bootstrap(
-                bootstrap_distribution_of_mean=np.array([]),
-            ))
-
     def test_draws_may_be_left_out(self):
         """NotComputed is what keep_draws: false leaves; the intervals stay."""
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=_units(PAIRS, keep_draws=False),
         ))
         for unit in r.pair_results.values():
-            assert isinstance(unit.bootstrap_distribution, NotComputed)
+            assert isinstance(unit.confidence_interval.draws, NotComputed)
             assert unit.confidence_interval.is_defined
 
     def test_draws_kept_for_every_pair_or_none(self):
@@ -1846,7 +2064,7 @@ class TestPairwisePermutationResultValidation:
     def test_not_computed_pair_does_not_count_as_a_mix(self):
         """A pair with no result has no draws to keep either way."""
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,
         ))
@@ -1860,7 +2078,7 @@ class TestPairwisePermutationResultValidation:
             n_pairs=len(values),
         ))
         assert sum(
-            isinstance(unit.bootstrap_distribution, np.ndarray)
+            isinstance(unit.confidence_interval.draws, np.ndarray)
             for unit in r.pair_results.values()
         ) == 21
 
@@ -1908,7 +2126,7 @@ class TestPairwisePermutationResultSummary:
         assert d["raters"]["rater_names"] == ["ann", "bob", "cat"]
         first = d["pair_results"][0]
         assert (first["raters"], first["positions"]) == (["ann", "bob"], [0, 1])
-        assert first["result"]["point"] == 0.6
+        assert first["result"]["point_estimate"] == 0.6
         assert first["result"]["ci_lower"] == 0.40
 
     def test_with_bootstrap(self):
@@ -1916,15 +2134,16 @@ class TestPairwisePermutationResultSummary:
         assert d["bootstrap_mean_method"] == "correlated"
         assert d["mean_ci_lower"] == 0.45
         assert d["mean_ci_upper"] == 0.55
-        # Draws of the mean are 0.48, 0.50, 0.52
-        assert d["bootstrap_draws_mean"] == pytest.approx(0.50)
-        assert d["bootstrap_se"] == pytest.approx(0.02)
+        # The mean's draws are the ones its interval holds
+        draws = _ci(0.45, 0.55, n_resamples=3).draws
+        assert d["bootstrap_draws_mean"] == pytest.approx(np.mean(draws))
+        assert d["bootstrap_se"] == pytest.approx(np.std(draws, ddof=1))
         assert "bootstrap_n" not in d
         assert len(d["pair_results"]) == 3
 
     def test_not_computed_pair(self):
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         d = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,
         )).summary()
@@ -1965,7 +2184,7 @@ class TestSubsetPermutationResultConstruction:
         r = SubsetPermutationResult(**_subset_with_bootstrap())
         assert r.bootstrap_mean_method == "correlated"
         assert r.bootstrap_ci_of_mean.as_tuple() == (0.45, 0.55)
-        assert len(r.bootstrap_distribution_of_mean) == 3
+        assert len(r.bootstrap_ci_of_mean.draws) == 3
 
     def test_independent_method(self):
         r = SubsetPermutationResult(
@@ -1976,7 +2195,7 @@ class TestSubsetPermutationResultConstruction:
     def test_is_permutation_result(self):
         r = SubsetPermutationResult(**_subset_kwargs())
         assert isinstance(r, PermutationResult)
-        assert isinstance(r, AnalysisResult)
+        assert isinstance(r, PanelResult)
 
     def test_k3_single_subset(self):
         """k=3 with 3 raters gives 1 subset."""
@@ -1989,11 +2208,25 @@ class TestSubsetPermutationResultConstruction:
         r = SubsetPermutationResult(**_subset_k3_kwargs())
         subset = r.subset_results[(0, 1, 2)]
         assert isinstance(subset, FleissKappaResult)
-        assert subset.point == 0.55
+        assert subset.point_estimate == 0.55
 
 
 class TestSubsetPermutationResultValidation:
     """Each validation constraint tested with one failing input."""
+
+    def test_parent_checked_before_my_fields(self):
+        """Parents first: a bad seed is reported before a bad subset_k."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            SubsetPermutationResult(**_subset_kwargs(random_state="42", subset_k=1))
+
+    @pytest.mark.parametrize("name, match", [
+        ("subset_k", "subset_k must be int"), ("n_subsets", "n_subsets must be int"),
+        ("mean_over_subsets", "mean_over_subsets must be float"),
+    ])
+    def test_bool_refused_as_number(self, name, match):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match=match):
+            SubsetPermutationResult(**_subset_kwargs(**{name: True}))
 
     def test_subset_k_not_int(self):
         with pytest.raises(TypeError, match="subset_k must be int"):
@@ -2026,12 +2259,23 @@ class TestSubsetPermutationResultValidation:
         with pytest.raises(ValueError, match="n_subsets must be >= 1"):
             SubsetPermutationResult(**_subset_kwargs(n_subsets=0))
 
-    def test_n_subsets_mismatch(self):
-        with pytest.raises(
-            ValueError,
-            match="subset_results has 3 entries but there are 5 subsets",
-        ):
+    def test_n_subsets_not_every_subset(self):
+        """Three raters have C(3, 2) = 3 subsets of two, never 5."""
+        with pytest.raises(ValueError, match=r"3 raters have C\(3, 2\) = 3"):
             SubsetPermutationResult(**_subset_kwargs(n_subsets=5))
+
+    def test_subset_left_out_refused(self):
+        """A subset dropped, and n_subsets lowered to match."""
+        units = _units(SUBSETS_K2, "fleiss_kappa")
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match=r"there are 2 subsets, but 3 raters have C\(3, 2\) = 3"):
+            SubsetPermutationResult(**_subset_kwargs(subset_results=units, n_subsets=2))
+
+    def test_entries_fewer_than_n_subsets(self):
+        units = _units(SUBSETS_K2, "fleiss_kappa")
+        del units[(1, 2)]
+        with pytest.raises(ValueError, match="subset_results has 2 entries but there are 3 subsets"):
+            SubsetPermutationResult(**_subset_kwargs(subset_results=units))
 
     def test_subset_must_be_its_coefficients_class(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
@@ -2045,8 +2289,8 @@ class TestSubsetPermutationResultValidation:
     def test_subset_must_have_an_interval(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
         units[(0, 2)] = FleissKappaResult(
-            0.4, None, None, _bp(), ci_method="percentile",
-            weights_type="identity", **_pooled(0.4),
+            point_estimate=0.4, confidence_interval=_parametric_ci(), balance_profile=_bp(), ci_method="parametric_null",
+            weights_type="identity", random_state=None, weight_matrix=None, **_pooled(0.4),
         )
         with pytest.raises(
             TypeError,
@@ -2055,12 +2299,12 @@ class TestSubsetPermutationResultValidation:
             SubsetPermutationResult(**_subset_kwargs(subset_results=units))
 
     def test_mean_must_be_the_subsets_mean(self):
-        with pytest.raises(ValueError, match="the subsets' defined points average 0.5"):
+        with pytest.raises(ValueError, match="the subsets' defined point estimates average 0.5"):
             SubsetPermutationResult(**_subset_kwargs(mean_over_subsets=0.6))
 
     def test_not_computed_subset_left_out_of_the_mean(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
-        units[(1, 2)] = NotComputed("raters 1, 2: 1 subjects rated by at least two of them")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2: 1 subjects rated by at least two of them")
         r = SubsetPermutationResult(**_subset_kwargs(
             subset_results=units, mean_over_subsets=0.5,  # (0.6 + 0.4) / 2
         ))
@@ -2097,6 +2341,15 @@ class TestSubsetPermutationResultValidation:
                 bootstrap_ci_of_mean=(0.7, 0.3),
             ))
 
+    def test_bootstrap_ci_of_mean_must_be_asked_for_my_ci_method(self):
+        """A BCa fallback interval on a percentile result is refused."""
+        with pytest.raises(ValueError, match="but my ci_method is 'percentile'"):
+            SubsetPermutationResult(**_subset_with_bootstrap(
+                bootstrap_ci_of_mean=_ci(
+                    0.45, 0.55, n_resamples=3, method_intended="bca",
+                ),
+            ))
+
     def test_subsets_may_fail_independently(self):
         """Routine here rather than exceptional.
 
@@ -2119,25 +2372,13 @@ class TestSubsetPermutationResultValidation:
         assert cis[(1, 2)].method_used is None
         assert cis[(1, 2)].is_defined is False
 
-    def test_bootstrap_dist_wrong_ndim(self):
-        with pytest.raises(ValueError, match="must be 1-dimensional"):
-            SubsetPermutationResult(**_subset_with_bootstrap(
-                bootstrap_distribution_of_mean=np.array([[0.5, 0.6]]),
-            ))
-
-    def test_bootstrap_dist_empty(self):
-        with pytest.raises(ValueError, match="must have at least 1 value"):
-            SubsetPermutationResult(**_subset_with_bootstrap(
-                bootstrap_distribution_of_mean=np.array([]),
-            ))
-
     def test_draws_may_be_left_out(self):
         """NotComputed is what keep_draws: false leaves; the intervals stay."""
         r = SubsetPermutationResult(**_subset_kwargs(
             subset_results=_units(SUBSETS_K2, "fleiss_kappa", keep_draws=False),
         ))
         for unit in r.subset_results.values():
-            assert isinstance(unit.bootstrap_distribution, NotComputed)
+            assert isinstance(unit.confidence_interval.draws, NotComputed)
             assert unit.confidence_interval.is_defined
 
     def test_draws_kept_for_every_subset_or_none(self):
@@ -2158,7 +2399,7 @@ class TestSubsetPermutationResultValidation:
             n_subsets=len(values),
         ))
         assert sum(
-            isinstance(unit.bootstrap_distribution, np.ndarray)
+            isinstance(unit.confidence_interval.draws, np.ndarray)
             for unit in r.subset_results.values()
         ) == 136
 
@@ -2206,22 +2447,23 @@ class TestSubsetPermutationResultSummary:
         # Tuple keys stringified for JSON; each subset is its own summary
         first = d["subset_results"][0]
         assert (first["raters"], first["positions"]) == (["ann", "bob"], [0, 1])
-        assert first["result"]["point"] == 0.6
+        assert first["result"]["point_estimate"] == 0.6
 
     def test_with_bootstrap(self):
         d = SubsetPermutationResult(**_subset_with_bootstrap()).summary()
         assert d["bootstrap_mean_method"] == "correlated"
         assert d["mean_ci_lower"] == 0.45
         assert d["mean_ci_upper"] == 0.55
-        # Draws of the mean are 0.48, 0.50, 0.52
-        assert d["bootstrap_draws_mean"] == pytest.approx(0.50)
-        assert d["bootstrap_se"] == pytest.approx(0.02)
+        # The mean's draws are the ones its interval holds
+        draws = _ci(0.45, 0.55, n_resamples=3).draws
+        assert d["bootstrap_draws_mean"] == pytest.approx(np.mean(draws))
+        assert d["bootstrap_se"] == pytest.approx(np.std(draws, ddof=1))
         assert "bootstrap_n" not in d
         assert len(d["subset_results"]) == 3
 
     def test_not_computed_subset(self):
         units = _units(SUBSETS_K2, "fleiss_kappa")
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         d = SubsetPermutationResult(**_subset_kwargs(
             subset_results=units, mean_over_subsets=0.5,
         )).summary()
@@ -2240,49 +2482,14 @@ _PERMUTATION_KINDS = [
 
 @pytest.mark.parametrize("kind", _PERMUTATION_KINDS)
 class TestPermutationDrawsMatchIntervals:
-    """The mean's draws agree with the mean's interval. Each unit's draws
-    are checked by the unit's own result when it is built."""
-
-    def test_mean_draws_without_interval_refused(self, kind):
-        cls, kwargs = kind
-        with pytest.raises(ValueError, match="not a BootstrapCIResult"):
-            cls(**kwargs(
-                bootstrap_mean_method="correlated",
-                bootstrap_distribution_of_mean=np.array([0.5, 0.5]),
-            ))
-
-    def test_mean_interval_without_draws_refused(self, kind):
-        cls, kwargs = kind
-        with pytest.raises(ValueError, match="comes with the draws"):
-            cls(**kwargs(
-                bootstrap_mean_method="correlated",
-                bootstrap_ci_of_mean=_ci(0.45, 0.55),
-            ))
-
-    def test_mean_draw_count_must_match(self, kind):
-        cls, kwargs = kind
-        with pytest.raises(ValueError, match="has 2 draws but .* resampled 1000"):
-            cls(**kwargs(
-                bootstrap_mean_method="correlated",
-                bootstrap_ci_of_mean=_ci(0.45, 0.55),
-                bootstrap_distribution_of_mean=np.array([0.5, 0.5]),
-            ))
-
-    def test_mean_failed_count_must_match(self, kind):
-        cls, kwargs = kind
-        with pytest.raises(ValueError, match="1 unusable .* counted 0 failed"):
-            cls(**kwargs(
-                bootstrap_mean_method="correlated",
-                bootstrap_ci_of_mean=_ci(0.45, 0.55, n_resamples=3),
-                bootstrap_distribution_of_mean=np.array([np.nan, 0.5, 0.5]),
-            ))
+    """The mean's draws live on the mean's interval, which checks them
+    itself; the summary describes the usable ones."""
 
     def test_every_mean_draw_failed_is_consistent(self, kind):
         cls, kwargs = kind
         r = cls(**kwargs(
             bootstrap_mean_method="correlated",
-            bootstrap_ci_of_mean=_undefined_ci(),
-            bootstrap_distribution_of_mean=np.full(200, np.nan),
+            bootstrap_ci_of_mean=_undefined_ci(method_intended="percentile"),
         ))
         d = r.summary()
         assert d["bootstrap_draws_mean"] is None
@@ -2293,8 +2500,7 @@ class TestPermutationDrawsMatchIntervals:
         cls, kwargs = kind
         d = cls(**kwargs(
             bootstrap_mean_method="correlated",
-            bootstrap_ci_of_mean=_ci(0.45, 0.55, n_resamples=4, n_failed=1),
-            bootstrap_distribution_of_mean=np.array([np.nan, 0.4, 0.5, 0.6]),
+            bootstrap_ci_of_mean=_ci_from([np.nan, 0.4, 0.5, 0.6]),
         )).summary()
         assert d["bootstrap_draws_mean"] == pytest.approx(0.5)
         assert d["bootstrap_se"] == pytest.approx(0.1)
@@ -2324,14 +2530,13 @@ class TestMultiKSubsetResultConstruction:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             subset_results=_units(SUBSETS_K2, "fleiss_kappa"),
             n_subsets=3,
             subset_k=2,
             mean_over_subsets=SUBSET_K2_MEAN,
             bootstrap_mean_method=None,
             bootstrap_ci_of_mean=None,
-            bootstrap_distribution_of_mean=None,
         )
         r = MultiKSubsetResult(
             coefficient_name="fleiss_kappa",
@@ -2339,7 +2544,7 @@ class TestMultiKSubsetResultConstruction:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             per_k_results={2: result_k2},
             ks=[2],
         )
@@ -2349,7 +2554,24 @@ class TestMultiKSubsetResultConstruction:
     def test_is_permutation_result(self):
         r = MultiKSubsetResult(**_multi_k_kwargs())
         assert isinstance(r, PermutationResult)
-        assert isinstance(r, AnalysisResult)
+        assert isinstance(r, PanelResult)
+
+
+class TestMultiKSubsetResultToFrame:
+    """One frame with every subset of every k, and a column saying which k."""
+
+    def test_k_column_first(self):
+        frame = MultiKSubsetResult(**_multi_k_kwargs()).to_frame()
+        assert frame.columns[0] == "k"
+
+    def test_every_subset_of_every_k(self):
+        """Three subsets of two raters, then the one subset of three."""
+        r = MultiKSubsetResult(**_multi_k_kwargs())
+        frame = r.to_frame()
+        assert list(frame["k"]) == [2, 2, 2, 3]
+        for k in r.ks:
+            rows = frame[frame["k"] == k].drop(columns="k").reset_index(drop=True)
+            pd.testing.assert_frame_equal(rows, r[k].to_frame())
 
 
 class TestMultiKSubsetResultValidation:
@@ -2359,7 +2581,7 @@ class TestMultiKSubsetResultValidation:
         """Every k is computed under the same weights as the whole result."""
         linear = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]
         with pytest.raises(ValueError, match="per_k_results\\[2\\] was weighted 'identity', but the parent says 'linear'"):
-            MultiKSubsetResult(**_multi_k_kwargs(weights_type="linear", weight_matrix=linear))
+            MultiKSubsetResult(**_multi_k_kwargs(weights_type="linear", random_state=42, weight_matrix=linear))
 
     def test_ks_not_list(self):
         with pytest.raises(TypeError, match="ks must be list"):
@@ -2372,6 +2594,25 @@ class TestMultiKSubsetResultValidation:
     def test_ks_element_not_int(self):
         with pytest.raises(TypeError, match="ks elements must be int"):
             MultiKSubsetResult(**_multi_k_kwargs(ks=[2.0, 3]))
+
+    def test_ks_element_bool_refused(self):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="ks elements must be int"):
+            MultiKSubsetResult(**_multi_k_kwargs(ks=[True, 3]))
+
+    def test_per_k_seed_must_match(self):
+        """Every k's bootstraps are spawned from the analysis's one seed."""
+        bp = _bp()
+        units = {
+            key: dataclasses.replace(unit, random_state=7)
+            for key, unit in _units(SUBSETS_K2, "fleiss_kappa").items()
+        }
+        k2 = SubsetPermutationResult(**_subset_kwargs(
+            balance_profile=bp, random_state=7, subset_results=units,
+        ))
+        k3 = SubsetPermutationResult(**_subset_k3_kwargs(balance_profile=bp))
+        with pytest.raises(ValueError, match=r"per_k_results\[2\] records random_state 7, but the parent's is 42"):
+            MultiKSubsetResult(**_multi_k_kwargs(balance_profile=bp, per_k_results={2: k2, 3: k3}))
 
     def test_ks_value_too_small(self):
         with pytest.raises(ValueError, match="ks values must be >= 2"):
@@ -2411,14 +2652,13 @@ class TestMultiKSubsetResultValidation:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             subset_results=_units(SUBSETS_K2, "gwet_ac1"),
             n_subsets=3,
             subset_k=2,
             mean_over_subsets=SUBSET_K2_MEAN,
             bootstrap_mean_method=None,
             bootstrap_ci_of_mean=None,
-            bootstrap_distribution_of_mean=None,
         )
         with pytest.raises(ValueError, match="coefficient_name="):
             MultiKSubsetResult(
@@ -2427,7 +2667,7 @@ class TestMultiKSubsetResultValidation:
                 balance_profile=bp,
                 rater_profile=_RATERS,
                 weights_type="identity",
-                weight_matrix=None,
+                random_state=42, weight_matrix=None,
                 per_k_results={2: wrong_result},
                 ks=[2],
             )
@@ -2442,14 +2682,13 @@ class TestMultiKSubsetResultValidation:
             balance_profile=bp_child,  # Different object!
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             subset_results=_units(SUBSETS_K2, "fleiss_kappa"),
             n_subsets=3,
             subset_k=2,
             mean_over_subsets=SUBSET_K2_MEAN,
             bootstrap_mean_method=None,
             bootstrap_ci_of_mean=None,
-            bootstrap_distribution_of_mean=None,
         )
         with pytest.raises(ValueError, match="different balance_profile"):
             MultiKSubsetResult(
@@ -2458,7 +2697,7 @@ class TestMultiKSubsetResultValidation:
                 balance_profile=bp_parent,
                 rater_profile=_RATERS,
                 weights_type="identity",
-                weight_matrix=None,
+                random_state=42, weight_matrix=None,
                 per_k_results={2: result_k2},
                 ks=[2],
             )
@@ -2472,14 +2711,13 @@ class TestMultiKSubsetResultValidation:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             subset_results=_units(SUBSETS_K2, "fleiss_kappa"),
             n_subsets=3,
             subset_k=2,  # subset_k=2 but stored under key 3
             mean_over_subsets=SUBSET_K2_MEAN,
             bootstrap_mean_method=None,
             bootstrap_ci_of_mean=None,
-            bootstrap_distribution_of_mean=None,
         )
         with pytest.raises(ValueError, match="subset_k=2, expected 3"):
             MultiKSubsetResult(
@@ -2488,7 +2726,7 @@ class TestMultiKSubsetResultValidation:
                 balance_profile=bp,
                 rater_profile=_RATERS,
                 weights_type="identity",
-                weight_matrix=None,
+                random_state=42, weight_matrix=None,
                 per_k_results={3: result_wrong_k},
                 ks=[3],
             )
@@ -2540,7 +2778,7 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             subset_results={
                 (0, 1): _unit(0.6, "fleiss_kappa", ci=_ci(0.50, 0.70)),
                 (0, 2): _unit(0.4, "fleiss_kappa", ci=_ci(0.30, 0.50)),
@@ -2551,7 +2789,7 @@ class TestMultiKSubsetResultStr:
             mean_over_subsets=SUBSET_K2_MEAN,
             bootstrap_mean_method="correlated",
             bootstrap_ci_of_mean=_ci(0.45, 0.55, n_resamples=3),
-            bootstrap_distribution_of_mean=boot_dist,
+
         )
         result_k3 = SubsetPermutationResult(
             coefficient_name="fleiss_kappa",
@@ -2559,14 +2797,13 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             subset_results=_units(SUBSETS_K3, "fleiss_kappa"),
             n_subsets=1,
             subset_k=3,
             mean_over_subsets=SUBSET_K3_MEAN,
             bootstrap_mean_method=None,
             bootstrap_ci_of_mean=None,
-            bootstrap_distribution_of_mean=None,
         )
         r = MultiKSubsetResult(
             coefficient_name="fleiss_kappa",
@@ -2574,13 +2811,13 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             per_k_results={2: result_k2, 3: result_k3},
             ks=[2, 3],
         )
         s = str(r)
         assert "mean 0.500   [0.450, 0.550]" in s
-        assert "intervals: 95% CI, percentile, n=3, correlated bootstrap" in s
+        assert "intervals: 95% CI, method: percentile, n=3, correlated bootstrap, seed 42" in s
         # k=3 has no bootstrap of the mean, so its line ends at the mean
         assert any(line.rstrip().endswith("mean 0.550") for line in s.splitlines())
 
@@ -2591,8 +2828,8 @@ class TestMultiKSubsetResultStr:
         result_k2 = SubsetPermutationResult(**_subset_kwargs(
             balance_profile=bp,
             bootstrap_mean_method="correlated",
-            bootstrap_ci_of_mean=_undefined_ci(),
-            bootstrap_distribution_of_mean=np.full(200, np.nan),
+            bootstrap_ci_of_mean=_undefined_ci(method_intended="percentile"),
+
         ))
         r = MultiKSubsetResult(
             coefficient_name="fleiss_kappa",
@@ -2600,7 +2837,7 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             per_k_results={2: result_k2},
             ks=[2],
         )
@@ -2613,9 +2850,7 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             bootstrap_mean_method="correlated",
             bootstrap_ci_of_mean=_ci(0.45, 0.55, n_failed=312),
-            bootstrap_distribution_of_mean=_draws_for(
-                _ci(0.45, 0.55, n_failed=312)
-            ),
+
         ))
         r = MultiKSubsetResult(
             coefficient_name="fleiss_kappa",
@@ -2623,7 +2858,7 @@ class TestMultiKSubsetResultStr:
             balance_profile=bp,
             rater_profile=_RATERS,
             weights_type="identity",
-            weight_matrix=None,
+            random_state=42, weight_matrix=None,
             per_k_results={2: result_k2},
             ks=[2],
         )
@@ -2658,19 +2893,19 @@ class TestFleissKappaResult:
 
     def test_valid_construction(self):
         r = FleissKappaResult(
-            0.6, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_pooled(0.6),
         )
-        assert r.point == 0.6
+        assert r.point_estimate == 0.6
         assert r.ci_method == "bca"
         assert r.weights_type == "identity"
 
     def test_is_point_estimate_result(self):
         """FleissKappaResult inherits from PointEstimateResult."""
         r = FleissKappaResult(
-            0.6, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_pooled(0.6),
         )
         assert isinstance(r, PointEstimateResult)
@@ -2678,15 +2913,15 @@ class TestFleissKappaResult:
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
             FleissKappaResult(
-                0.6, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_pooled(0.6),
             )
 
     def test_ci_method_parametric_null_allowed(self):
         r = FleissKappaResult(
-            0.6, None, None, _bp(),
-            ci_method="parametric_null", weights_type="identity",
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "parametric_null"), balance_profile=_bp(),
+            ci_method="parametric_null", weights_type="identity", random_state=None, weight_matrix=None,
             **_pooled(0.6),
         )
         assert r.ci_method == "parametric_null"
@@ -2694,23 +2929,23 @@ class TestFleissKappaResult:
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
             FleissKappaResult(
-                0.6, None, None, _bp(),
-                ci_method=42, weights_type="identity",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, 42), balance_profile=_bp(),
+                ci_method=42, weights_type="identity", random_state=42, weight_matrix=None,
                 **_pooled(0.6),
             )
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
             FleissKappaResult(
-                0.6, None, None, _bp(),
-                ci_method="invalid", weights_type="identity",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "invalid"), balance_profile=_bp(),
+                ci_method="invalid", weights_type="identity", random_state=42, weight_matrix=None,
                 **_pooled(0.6),
             )
 
     @pytest.mark.parametrize("wt", ["identity", "linear", "quadratic", "custom"])
     def test_valid_weights_types(self, wt):
         r = FleissKappaResult(
-            0.6, None, None, _bp(), ci_method="bca", weights_type=wt,
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(wt), ci_method="bca", weights_type=wt,
             **_pooled(0.6, weighted=wt != "identity"),
         )
         assert r.weights_type == wt
@@ -2718,38 +2953,38 @@ class TestFleissKappaResult:
     def test_weights_type_not_str(self):
         with pytest.raises(TypeError, match="weights_type must be str"):
             FleissKappaResult(
-                0.6, None, None, _bp(), ci_method="bca", weights_type=42,
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(42), ci_method="bca", weights_type=42,
                 **_pooled(0.6),
             )
 
     def test_weights_type_invalid(self):
         with pytest.raises(ValueError, match="weights_type must be"):
             FleissKappaResult(
-                0.6, None, None, _bp(),
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("ordinal"),
                 ci_method="bca", weights_type="ordinal",
                 **_pooled(0.6),
             )
 
     def test_is_exact_balanced(self):
         r = FleissKappaResult(
-            0.6, None, None, _bp(),
-            ci_method="percentile", weights_type="identity",
+            point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=_bp(),
+            ci_method="percentile", weights_type="identity", random_state=42, weight_matrix=None,
             **_pooled(0.6),
         )
         assert r.is_exact is True
 
     def test_is_exact_unbalanced(self):
         r = FleissKappaResult(
-            0.6, None, None, _unbalanced_bp(),
-            ci_method="percentile", weights_type="identity",
+            point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=_unbalanced_bp(),
+            ci_method="percentile", weights_type="identity", random_state=42, weight_matrix=None,
             **_pooled(0.6),
         )
         assert r.is_exact is False
 
     def test_str_balanced_unweighted(self):
         s = str(FleissKappaResult(
-            0.523, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.523, confidence_interval=_ci_around(0.523, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_pooled(0.523),
         ))
         assert "Fleiss' κ" in s
@@ -2758,7 +2993,7 @@ class TestFleissKappaResult:
 
     def test_str_unbalanced_weighted(self):
         s = str(FleissKappaResult(
-            0.523, None, None, _unbalanced_bp(),
+            point_estimate=0.523, confidence_interval=_ci_around(0.523, "bca"), balance_profile=_unbalanced_bp(), random_state=42, weight_matrix=_matrix_for("linear"),
             ci_method="bca", weights_type="linear",
             **_pooled(0.523, weighted=True),
         ))
@@ -2767,8 +3002,8 @@ class TestFleissKappaResult:
 
     def test_summary_keys(self):
         d = FleissKappaResult(
-            0.6, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_pooled(0.6),
         ).summary()
         assert d["is_exact"] is True
@@ -2779,8 +3014,8 @@ class TestFleissKappaResult:
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[FleissKappaResult\] Error"):
             FleissKappaResult(
-                0.6, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_pooled(0.6),
             )
 
@@ -2788,8 +3023,8 @@ class TestFleissKappaResult:
         """Parent TypeError wrapped with Fleiss prefix."""
         with pytest.raises(TypeError, match=r"\[FleissKappaResult\] Error"):
             FleissKappaResult(
-                "bad", None, None, _bp(),
-                ci_method="bca", weights_type="identity",
+                point_estimate="bad", confidence_interval=_ci(), balance_profile=_bp(),
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_pooled(0.6),
             )
 
@@ -2800,17 +3035,17 @@ class TestFleissKappaResultParts:
     def _result(self, weights_type="identity", **fields):
         kwargs = dict(_pooled(0.6, weighted=weights_type != "identity"), **fields)
         return FleissKappaResult(
-            0.6, None, None, _bp(), ci_method="bca", weights_type=weights_type,
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(weights_type), ci_method="bca", weights_type=weights_type,
             **kwargs,
         )
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match=r"parts must be agreement parts \(Po and Pe\)"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_disagreement_parts_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=AgreementParts(0.2, 0.5, "disagreement", False))
+            self._result(parts=AgreementParts(observed=0.2, chance=0.5, kind="disagreement", weighted=False))
 
     def test_weighted_parts_on_unweighted_result_refused(self):
         parts = _pooled(0.6, weighted=True)["parts"]
@@ -2828,13 +3063,13 @@ class TestFleissKappaResultParts:
 
     def test_pe_from_other_data_refused(self):
         """Parts that rebuild the point, but not from the profile's shares."""
-        other = AgreementParts(0.8, 0.5, "agreement", False)
+        other = AgreementParts(observed=0.8, chance=0.5, kind="agreement", weighted=False)
         with pytest.raises(ValueError, match="describe different data"):
             self._result(parts=other)
 
     def test_weighted_pe_not_checked_against_shares(self):
         """Weighted Pe is p W p, which needs the weights; not checked here."""
-        weighted = AgreementParts(0.8, 0.5, "agreement", True)
+        weighted = AgreementParts(observed=0.8, chance=0.5, kind="agreement", weighted=True)
         assert self._result(weights_type="linear", parts=weighted).parts is weighted
 
 
@@ -2847,58 +3082,60 @@ class TestScottsPiResult:
     """Scott's pi: like Fleiss but no weights_type."""
 
     def test_valid_construction(self):
-        r = ScottsPiResult(0.5, None, None, _bp(), ci_method="percentile", **_pooled(0.5))
-        assert r.point == 0.5
+        r = ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_pooled(0.5))
+        assert r.point_estimate == 0.5
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            ScottsPiResult(0.5, None, None, None, ci_method="bca", **_pooled(0.5))
+            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5))
 
     def test_ci_method_parametric_null_allowed(self):
-        r = ScottsPiResult(0.5, None, None, _bp(), ci_method="parametric_null", **_pooled(0.5))
+        r = ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=None, weight_matrix=None, ci_method="parametric_null", **_pooled(0.5))
         assert r.ci_method == "parametric_null"
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
-            ScottsPiResult(0.5, None, None, _bp(), ci_method=42, **_pooled(0.5))
+            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42, **_pooled(0.5))
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
-            ScottsPiResult(0.5, None, None, _bp(), ci_method="wrong", **_pooled(0.5))
+            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "wrong"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="wrong", **_pooled(0.5))
 
     def test_is_exact_balanced(self):
         assert ScottsPiResult(
-            0.5, None, None, _bp(), ci_method="bca",
+            point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_pooled(0.5),
         ).is_exact is True
 
     def test_is_exact_unbalanced(self):
         assert ScottsPiResult(
-            0.5, None, None, _unbalanced_bp(), ci_method="bca",
+            point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_pooled(0.5),
         ).is_exact is False
 
     def test_str_balanced(self):
-        s = str(ScottsPiResult(0.5, None, None, _bp(), ci_method="bca", **_pooled(0.5)))
+        s = str(ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5)))
         assert "Scott's π" in s
         assert "exact formula" in s
 
     def test_str_unbalanced(self):
         s = str(ScottsPiResult(
-            0.5, None, None, _unbalanced_bp(), ci_method="bca",
+            point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_pooled(0.5),
         ))
         assert "approximation (unbalanced data)" in s
 
     def test_summary_keys(self):
-        d = ScottsPiResult(0.5, None, None, _bp(), ci_method="bca", **_pooled(0.5)).summary()
+        d = ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5)).summary()
         assert d["is_exact"] is True
         assert d["ci_method"] == "bca"
-        assert "weights_type" not in d
+        # No weighted form, so always recorded as unweighted
+        assert d["weights_type"] == "identity"
+        assert d["weight_matrix"] is None
 
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[ScottsPiResult\] Error"):
-            ScottsPiResult(0.5, None, None, None, ci_method="bca", **_pooled(0.5))
+            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5))
 
 
 class TestScottsPiResultParts:
@@ -2906,14 +3143,14 @@ class TestScottsPiResultParts:
 
     def _result(self, **fields):
         kwargs = dict(_pooled(0.5), **fields)
-        return ScottsPiResult(0.5, None, None, _bp(), ci_method="bca", **kwargs)
+        return ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **kwargs)
 
     def test_valid(self):
         assert self._result().parts.kind == "agreement"
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_weighted_parts_refused(self):
         with pytest.raises(ValueError, match="no weighted form"):
@@ -2924,7 +3161,7 @@ class TestScottsPiResultParts:
             self._result(kappa_max=1.0)
 
     def test_pe_from_other_data_refused(self):
-        other = AgreementParts(0.75, 0.5, "agreement", False)
+        other = AgreementParts(observed=0.75, chance=0.5, kind="agreement", weighted=False)
         with pytest.raises(ValueError, match="describe different data"):
             self._result(parts=other)
 
@@ -2938,80 +3175,114 @@ class TestGwetsAC1Result:
     """Gwet's AC1: no parametric_null (explicit 'not implemented' rejection)."""
 
     def test_valid_construction(self):
-        r = GwetsAC1Result(0.7, None, None, _bp(), ci_method="bca", **_gwet(0.7))
-        assert r.point == 0.7
+        r = GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
+        assert r.point_estimate == 0.7
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            GwetsAC1Result(0.7, None, None, None, ci_method="bca", **_gwet(0.7))
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
 
     def test_parametric_null_rejected(self):
-        """Gwet's AC1 explicitly rejects parametric_null with 'not implemented'."""
-        with pytest.raises(ValueError, match="parametric_null.*not implemented"):
-            GwetsAC1Result(0.7, None, None, _bp(), ci_method="parametric_null", **_gwet(0.7))
+        """Gwet's AC1 rejects parametric_null, saying the package does not implement one."""
+        with pytest.raises(ValueError, match="does not implement a parametric null"):
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="parametric_null", **_gwet(0.7))
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
-            GwetsAC1Result(0.7, None, None, _bp(), ci_method=42, **_gwet(0.7))
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42, **_gwet(0.7))
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
-            GwetsAC1Result(0.7, None, None, _bp(), ci_method="invalid", **_gwet(0.7))
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "invalid"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="invalid", **_gwet(0.7))
 
     def test_is_exact_balanced(self):
         assert GwetsAC1Result(
-            0.7, None, None, _bp(), ci_method="bca",
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_gwet(0.7),
         ).is_exact is True
 
     def test_is_exact_unbalanced(self):
         assert GwetsAC1Result(
-            0.7, None, None, _unbalanced_bp(), ci_method="bca",
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_gwet(0.7),
         ).is_exact is False
 
     def test_str_balanced(self):
-        s = str(GwetsAC1Result(0.7, None, None, _bp(), ci_method="bca", **_gwet(0.7)))
+        s = str(GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7)))
         assert "Gwet's AC1" in s
         assert "exact formula" in s
 
     def test_str_unbalanced_names_gwets_formula(self):
         """Unbalanced AC1 is Gwet's own formula for missing ratings, not an approximation."""
         s = str(GwetsAC1Result(
-            0.7, None, None, _unbalanced_bp(), ci_method="bca", **_gwet(0.7),
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7),
         ))
-        assert "unbalanced data: Gwet (2014) formula for missing ratings" in s
+        assert "unbalanced data: Gwet (2016) formula for missing ratings" in s
         assert "approximation" not in s
 
     def test_summary_keys(self):
-        d = GwetsAC1Result(0.7, None, None, _bp(), ci_method="bca", **_gwet(0.7)).summary()
+        d = GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7)).summary()
         assert d["is_exact"] is True
         assert d["ci_method"] == "bca"
-        assert "weights_type" not in d
+        assert d["weights_type"] == "identity"
+        assert d["weight_matrix"] is None
+
+    def test_str_weighted_says_ac2(self):
+        """The printed name stays Gwet's AC1; the data line says the weighting and AC2."""
+        w = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]
+        shares = list(_PROFILE.prevalence.values())
+        pe = sum(p * (1 - p) for p in shares) / (len(shares) - 1) * 5 / 3   # T_w = 5
+        s = str(GwetsAC1Result(
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="linear",
+            random_state=42, weight_matrix=w, **_fields(0.7, pe, weighted=True),
+        ))
+        assert "Gwet's AC1" in s
+        assert "linear weights (AC2)" in s
+
+    def test_weights_type_invalid(self):
+        with pytest.raises(ValueError, match="weights_type must be one of"):
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="cubic", random_state=42, weight_matrix=None, ci_method="bca",
+                           **_gwet(0.7))
+
+    def test_weight_matrix_with_identity_refused(self):
+        with pytest.raises(ValueError, match="weight_matrix must be None"):
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca",
+                           weights_type="identity", random_state=42, weight_matrix=[[1.0, 0.0], [0.0, 1.0]], **_gwet(0.7))
 
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[GwetsAC1Result\] Error"):
-            GwetsAC1Result(0.7, None, None, None, ci_method="bca", **_gwet(0.7))
+            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
 
 
 class TestGwetsAC1ResultParts:
     """Po and Pe always there, unweighted, Pe from the profile's shares."""
 
     def _result(self, **fields):
-        kwargs = dict(_gwet(0.7), **fields)
-        return GwetsAC1Result(0.7, None, None, _bp(), ci_method="bca", **kwargs)
+        kwargs = {**_gwet(0.7), "weights_type": "identity", "weight_matrix": None, "random_state": 42, **fields}
+        return GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca", **kwargs)
 
     def test_valid(self):
         assert self._result().parts.reproduces(0.7)
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
-    def test_weighted_parts_refused(self):
+    def test_weighted_parts_on_unweighted_result_refused(self):
         weighted = _fields(0.7, _gwet(0.7)["parts"].chance, weighted=True)["parts"]
-        with pytest.raises(ValueError, match="Gwet's AC2, a different coefficient"):
+        with pytest.raises(ValueError, match="parts.weighted is True but weights_type is 'identity'"):
             self._result(parts=weighted)
+
+    def test_weighted_pe_is_scaled_by_sum_of_weights(self):
+        """AC2: Pe is the AC1 term times T_w / K; anything else is refused."""
+        w = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]   # T_w = 5
+        ac1_pe = _gwet(0.7)["parts"].chance
+        ok = self._result(weights_type="linear", random_state=42, weight_matrix=w,
+                          parts=_fields(0.7, ac1_pe * 5 / 3, weighted=True)["parts"])
+        assert ok.parts.reproduces(0.7)
+        with pytest.raises(ValueError, match="describe different data"):
+            self._result(weights_type="linear", random_state=42, weight_matrix=w,
+                         parts=_fields(0.7, ac1_pe, weighted=True)["parts"])
 
     def test_computed_kappa_max_refused(self):
         with pytest.raises(TypeError, match="kappa_max must be NotComputed for Gwet's AC1"):
@@ -3033,41 +3304,41 @@ class TestBrennanPredigerResult:
 
     def test_valid_construction(self):
         r = BrennanPredigerResult(
-            0.8, None, None, _bp(),
-            ci_method="percentile", weights_type="identity",
+            point_estimate=0.8, confidence_interval=_ci_around(0.8), balance_profile=_bp(),
+            ci_method="percentile", weights_type="identity", random_state=42, weight_matrix=None,
             **_uniform(0.8),
         )
-        assert r.point == 0.8
+        assert r.point_estimate == 0.8
         assert r.weights_type == "identity"
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
             BrennanPredigerResult(
-                0.8, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_uniform(0.8),
             )
 
     def test_parametric_null_not_allowed(self):
         with pytest.raises(ValueError, match="ci_method must be"):
             BrennanPredigerResult(
-                0.8, None, None, _bp(),
-                ci_method="parametric_null", weights_type="identity",
+                point_estimate=0.8, confidence_interval=_ci_around(0.8, "parametric_null"), balance_profile=_bp(),
+                ci_method="parametric_null", weights_type="identity", random_state=42, weight_matrix=None,
                 **_uniform(0.8),
             )
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
             BrennanPredigerResult(
-                0.8, None, None, _bp(),
-                ci_method=42, weights_type="identity",
+                point_estimate=0.8, confidence_interval=_ci_around(0.8, 42), balance_profile=_bp(),
+                ci_method=42, weights_type="identity", random_state=42, weight_matrix=None,
                 **_uniform(0.8),
             )
 
     @pytest.mark.parametrize("wt", ["identity", "linear", "quadratic", "custom"])
     def test_valid_weights_types(self, wt):
         r = BrennanPredigerResult(
-            0.8, None, None, _bp(), ci_method="bca", weights_type=wt,
+            point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(wt), ci_method="bca", weights_type=wt,
             **_uniform(0.8, weighted=wt != "identity"),
         )
         assert r.weights_type == wt
@@ -3075,36 +3346,36 @@ class TestBrennanPredigerResult:
     def test_weights_type_not_str(self):
         with pytest.raises(TypeError, match="weights_type must be str"):
             BrennanPredigerResult(
-                0.8, None, None, _bp(), ci_method="bca", weights_type=42,
+                point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(42), ci_method="bca", weights_type=42,
                 **_uniform(0.8),
             )
 
     def test_weights_type_invalid(self):
         with pytest.raises(ValueError, match="weights_type must be"):
             BrennanPredigerResult(
-                0.8, None, None, _bp(),
+                point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("ordinal"),
                 ci_method="bca", weights_type="ordinal",
                 **_uniform(0.8),
             )
 
     def test_is_exact_balanced(self):
         assert BrennanPredigerResult(
-            0.8, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_uniform(0.8),
         ).is_exact is True
 
     def test_is_exact_unbalanced(self):
         assert BrennanPredigerResult(
-            0.8, None, None, _unbalanced_bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_unbalanced_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_uniform(0.8),
         ).is_exact is False
 
     def test_str_balanced_unweighted(self):
         s = str(BrennanPredigerResult(
-            0.835, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.835, confidence_interval=_ci_around(0.835, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_uniform(0.835),
         ))
         assert "Brennan-Prediger" in s
@@ -3114,16 +3385,16 @@ class TestBrennanPredigerResult:
     def test_str_unbalanced_names_gwets_formula(self):
         """Unbalanced Brennan-Prediger is Gwet's formula for missing ratings."""
         s = str(BrennanPredigerResult(
-            0.835, None, None, _unbalanced_bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.835, confidence_interval=_ci_around(0.835, "bca"), balance_profile=_unbalanced_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_uniform(0.835),
         ))
-        assert "unbalanced data: Gwet (2014) formula for missing ratings" in s
+        assert "unbalanced data: Gwet (2016) formula for missing ratings" in s
         assert "approximation" not in s
 
     def test_summary_keys(self):
         d = BrennanPredigerResult(
-            0.8, None, None, _bp(),
+            point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("linear"),
             ci_method="bca", weights_type="linear",
             **_uniform(0.8, weighted=True),
         ).summary()
@@ -3136,8 +3407,8 @@ class TestBrennanPredigerResult:
             ValueError, match=r"\[BrennanPredigerResult\] Error"
         ):
             BrennanPredigerResult(
-                0.8, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_uniform(0.8),
             )
 
@@ -3148,8 +3419,8 @@ class TestBrennanPredigerResultParts:
     def _result(self, weights_type="identity", weight_matrix=None, **fields):
         kwargs = dict(_uniform(0.8, weighted=weights_type != "identity"), **fields)
         return BrennanPredigerResult(
-            0.8, None, None, _bp(), ci_method="bca",
-            weights_type=weights_type, weight_matrix=weight_matrix, **kwargs,
+            point_estimate=0.8, confidence_interval=_ci_around(0.8, "bca"), balance_profile=_bp(), ci_method="bca",
+            weights_type=weights_type, random_state=42, weight_matrix=weight_matrix, **kwargs,
         )
 
     def test_valid(self):
@@ -3157,7 +3428,7 @@ class TestBrennanPredigerResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="parts must be agreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_weighted_parts_on_unweighted_result_refused(self):
         with pytest.raises(ValueError, match="parts.weighted is True but weights_type is 'identity'"):
@@ -3196,41 +3467,41 @@ class TestKrippendorffAlphaResult:
 
     def test_valid_construction(self):
         r = KrippendorffAlphaResult(
-            0.65, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_alpha(0.65),
         )
-        assert r.point == 0.65
+        assert r.point_estimate == 0.65
         assert r.weights_type == "identity"
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
             KrippendorffAlphaResult(
-                0.65, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_alpha(0.65),
             )
 
     def test_parametric_null_not_allowed(self):
         with pytest.raises(ValueError, match="ci_method must be"):
             KrippendorffAlphaResult(
-                0.65, None, None, _bp(),
-                ci_method="parametric_null", weights_type="identity",
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "parametric_null"), balance_profile=_bp(),
+                ci_method="parametric_null", weights_type="identity", random_state=42, weight_matrix=None,
                 **_alpha(0.65),
             )
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
             KrippendorffAlphaResult(
-                0.65, None, None, _bp(),
-                ci_method=42, weights_type="identity",
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, 42), balance_profile=_bp(),
+                ci_method=42, weights_type="identity", random_state=42, weight_matrix=None,
                 **_alpha(0.65),
             )
 
     @pytest.mark.parametrize("wt", ["identity", "linear", "quadratic", "custom"])
     def test_valid_weights_types(self, wt):
         r = KrippendorffAlphaResult(
-            0.65, None, None, _bp(), ci_method="bca", weights_type=wt,
+            point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(wt), ci_method="bca", weights_type=wt,
             **_alpha(0.65, weighted=wt != "identity"),
         )
         assert r.weights_type == wt
@@ -3238,14 +3509,14 @@ class TestKrippendorffAlphaResult:
     def test_weights_type_not_str(self):
         with pytest.raises(TypeError, match="weights_type must be str"):
             KrippendorffAlphaResult(
-                0.65, None, None, _bp(), ci_method="bca", weights_type=42,
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(42), ci_method="bca", weights_type=42,
                 **_alpha(0.65),
             )
 
     def test_weights_type_invalid(self):
         with pytest.raises(ValueError, match="weights_type must be"):
             KrippendorffAlphaResult(
-                0.65, None, None, _bp(),
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("ordinal"),
                 ci_method="bca", weights_type="ordinal",
                 **_alpha(0.65),
             )
@@ -3253,23 +3524,23 @@ class TestKrippendorffAlphaResult:
     def test_is_exact_always_true_balanced(self):
         """Alpha is always exact, even when balanced."""
         assert KrippendorffAlphaResult(
-            0.65, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_alpha(0.65),
         ).is_exact is True
 
     def test_is_exact_always_true_unbalanced(self):
         """Alpha handles unbalanced data natively -- still exact."""
         assert KrippendorffAlphaResult(
-            0.65, None, None, _unbalanced_bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_unbalanced_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_alpha(0.65),
         ).is_exact is True
 
     def test_str_balanced(self):
         s = str(KrippendorffAlphaResult(
-            0.625, None, None, _bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.625, confidence_interval=_ci_around(0.625, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_alpha(0.625),
         ))
         assert s.startswith("Krippendorff's α = 0.625")
@@ -3280,15 +3551,24 @@ class TestKrippendorffAlphaResult:
     def test_str_unbalanced(self):
         """Unbalanced shows 'exact formula (unbalanced data)' -- NOT 'approximation'."""
         s = str(KrippendorffAlphaResult(
-            0.625, None, None, _unbalanced_bp(),
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.625, confidence_interval=_ci_around(0.625, "bca"), balance_profile=_unbalanced_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_alpha(0.625),
         ))
         assert "exact formula (unbalanced data)" in s
 
+    def test_str_says_subjects_resampled(self):
+        """Its interval resamples subjects, not Krippendorff's pairs; the data line says so."""
+        s = str(KrippendorffAlphaResult(
+            point_estimate=0.625, confidence_interval=_ci_around(0.625, "bca"), balance_profile=_bp(),
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
+            **_alpha(0.625),
+        ))
+        assert s.splitlines()[-1].endswith("exact formula; subjects resampled, not pairs; seed 42")
+
     def test_summary_keys(self):
         d = KrippendorffAlphaResult(
-            0.65, None, None, _bp(),
+            point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("quadratic"),
             ci_method="bca", weights_type="quadratic",
             **_alpha(0.65, weighted=True),
         ).summary()
@@ -3301,8 +3581,8 @@ class TestKrippendorffAlphaResult:
             ValueError, match=r"\[KrippendorffAlphaResult\] Error"
         ):
             KrippendorffAlphaResult(
-                0.65, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_alpha(0.65),
             )
 
@@ -3313,7 +3593,7 @@ class TestKrippendorffAlphaResultParts:
     def _result(self, weights_type="identity", **fields):
         kwargs = dict(_alpha(0.65, weighted=weights_type != "identity"), **fields)
         return KrippendorffAlphaResult(
-            0.65, None, None, _bp(), ci_method="bca", weights_type=weights_type,
+            point_estimate=0.65, confidence_interval=_ci_around(0.65, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(weights_type), ci_method="bca", weights_type=weights_type,
             **kwargs,
         )
 
@@ -3327,7 +3607,7 @@ class TestKrippendorffAlphaResultParts:
 
     def test_parts_not_computed_refused(self):
         with pytest.raises(TypeError, match="disagreement parts"):
-            self._result(parts=NotComputed("no reason"))
+            self._result(parts=NotComputed(reason="no reason"))
 
     def test_unweighted_parts_on_weighted_result_refused(self):
         with pytest.raises(ValueError, match="parts.weighted is False but weights_type is 'quadratic'"):
@@ -3352,53 +3632,44 @@ class TestIndividualMarginalResult:
 
     def test_valid_construction(self):
         bp = _bp()
-        r = IndividualMarginalResult(0.6, None, None, bp, **_PANEL_NOT_UNDER_TEST)
-        assert r.point == 0.6
+        r = IndividualMarginalResult(point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_PANEL_NOT_UNDER_TEST)
+        assert r.point_estimate == 0.6
         assert r.balance_profile is bp
 
     def test_is_point_estimate_result(self):
-        r = IndividualMarginalResult(0.6, None, None, _bp(), **_PANEL_NOT_UNDER_TEST)
+        r = IndividualMarginalResult(point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_PANEL_NOT_UNDER_TEST)
         assert isinstance(r, PointEstimateResult)
 
     def test_balance_profile_none_rejected(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            IndividualMarginalResult(0.6, None, None, None, **_PANEL_NOT_UNDER_TEST)
-
-    def test_counts_without_raters_rejected(self):
-        """Built from counts there is no RaterProfile -- rejected."""
-        with pytest.raises(ValueError, match="rater_profile must be a RaterProfile"):
-            IndividualMarginalResult(
-                0.6, None, None, _bp(),
-                **dict(_PANEL_NOT_UNDER_TEST, rater_profile=NotComputed("built from counts: no rater identity")),
-            )
+            IndividualMarginalResult(point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_PANEL_NOT_UNDER_TEST)
 
     def test_error_prefix(self):
         with pytest.raises(
             ValueError, match=r"\[IndividualMarginalResult\] Error"
         ):
-            IndividualMarginalResult(0.6, None, None, None, **_PANEL_NOT_UNDER_TEST)
+            IndividualMarginalResult(point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_PANEL_NOT_UNDER_TEST)
 
     def test_parent_validation_propagated(self):
         """Point type error wraps with IndividualMarginalResult prefix."""
         with pytest.raises(
             TypeError, match=r"\[IndividualMarginalResult\] Error"
         ):
-            IndividualMarginalResult("bad", None, None, _bp(), **_PANEL_NOT_UNDER_TEST)
+            IndividualMarginalResult(point_estimate="bad", confidence_interval=_ci(), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_PANEL_NOT_UNDER_TEST)
 
 
 class TestIndividualMarginalResultProfile:
     """These coefficients need each rater's marginals, one row per rater."""
 
-    def test_profile_from_counts_refused(self):
-        with pytest.raises(TypeError, match="rater_marginals must be computed"):
-            IndividualMarginalResult(
-                0.6, None, None, _bp(), **dict(_NOT_UNDER_TEST, rater_profile=_raters(3)),
-            )
-
     def test_rater_count_must_match(self):
+        """Two raters' marginals for three raters: the names check refuses it."""
         fields = dict(_NOT_UNDER_TEST, agreement_profile=_PAIR, rater_profile=_raters(3))
-        with pytest.raises(ValueError, match="marginals for 2 raters but rater_profile has 3"):
-            IndividualMarginalResult(0.6, None, None, _bp(), **fields)
+        with pytest.raises(ValueError, match="the agreement profile's raters are"):
+            IndividualMarginalResult(point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **fields)
+
+    def test_light_is_individual_marginal(self):
+        """Light sits under IndividualMarginalResult, as its analyzer does."""
+        assert issubclass(LightKappaResult, IndividualMarginalResult)
 
 
 # ============================================================================ #
@@ -3412,19 +3683,19 @@ class TestCohenKappaResult:
     def test_valid_construction(self):
         bp = _bp()
         r = CohenKappaResult(
-            0.7, None, None, bp,
-            ci_method="percentile", weights_type="identity",
+            point_estimate=0.7, confidence_interval=_ci_around(0.7), balance_profile=bp,
+            ci_method="percentile", weights_type="identity", random_state=42, weight_matrix=None,
             **_cohen(0.7),
         )
-        assert r.point == 0.7
+        assert r.point_estimate == 0.7
         assert r.weights_type == "identity"
 
     def test_is_individual_marginal_result(self):
         """Cohen inherits from IndividualMarginalResult (not PointEstimateResult directly)."""
         bp = _bp()
         r = CohenKappaResult(
-            0.7, None, None, bp,
-            ci_method="bca", weights_type="identity",
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=bp,
+            ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
             **_cohen(0.7),
         )
         assert isinstance(r, IndividualMarginalResult)
@@ -3434,25 +3705,16 @@ class TestCohenKappaResult:
         """Inherited from IndividualMarginalResult."""
         with pytest.raises(ValueError, match="balance_profile must not be None"):
             CohenKappaResult(
-                0.7, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_cohen(0.7),
-            )
-
-    def test_counts_without_raters_rejected(self):
-        """Inherited from IndividualMarginalResult: no RaterProfile, rejected."""
-        with pytest.raises(ValueError, match="rater_profile must be a RaterProfile"):
-            CohenKappaResult(
-                0.7, None, None, _bp(),
-                ci_method="bca", weights_type="identity",
-                **dict(_cohen(0.7), rater_profile=NotComputed("built from counts: no rater identity")),
             )
 
     def test_parametric_null_allowed(self):
         bp = _bp()
         r = CohenKappaResult(
-            0.7, None, None, bp,
-            ci_method="parametric_null", weights_type="identity",
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "parametric_null"), balance_profile=bp,
+            ci_method="parametric_null", weights_type="identity", random_state=None, weight_matrix=None,
             **_cohen(0.7),
         )
         assert r.ci_method == "parametric_null"
@@ -3460,16 +3722,16 @@ class TestCohenKappaResult:
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
             CohenKappaResult(
-                0.7, None, None, _bp(),
-                ci_method=42, weights_type="identity",
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, 42), balance_profile=_bp(),
+                ci_method=42, weights_type="identity", random_state=42, weight_matrix=None,
                 **_cohen(0.7),
             )
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
             CohenKappaResult(
-                0.7, None, None, _bp(),
-                ci_method="invalid", weights_type="identity",
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "invalid"), balance_profile=_bp(),
+                ci_method="invalid", weights_type="identity", random_state=42, weight_matrix=None,
                 **_cohen(0.7),
             )
 
@@ -3477,7 +3739,7 @@ class TestCohenKappaResult:
     def test_valid_weights_types(self, wt):
         bp = _bp()
         r = CohenKappaResult(
-            0.7, None, None, bp, ci_method="bca", weights_type=wt,
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=bp, random_state=42, weight_matrix=_matrix_for(wt), ci_method="bca", weights_type=wt,
             **_cohen(0.7, weighted=wt != "identity"),
         )
         assert r.weights_type == wt
@@ -3485,7 +3747,7 @@ class TestCohenKappaResult:
     def test_weights_type_not_str(self):
         with pytest.raises(TypeError, match="weights_type must be str"):
             CohenKappaResult(
-                0.7, None, None, _bp(),
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for(42),
                 ci_method="bca", weights_type=42,
                 **_cohen(0.7),
             )
@@ -3493,7 +3755,7 @@ class TestCohenKappaResult:
     def test_weights_type_invalid(self):
         with pytest.raises(ValueError, match="weights_type must be"):
             CohenKappaResult(
-                0.7, None, None, _bp(),
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), random_state=42, weight_matrix=_matrix_for("ordinal"),
                 ci_method="bca", weights_type="ordinal",
                 **_cohen(0.7),
             )
@@ -3501,8 +3763,8 @@ class TestCohenKappaResult:
     def test_str_unweighted(self):
         bp = _bp()
         s = str(CohenKappaResult(
-            0.723, None, None, bp,
-            ci_method="percentile", weights_type="identity",
+            point_estimate=0.723, confidence_interval=_ci_around(0.723), balance_profile=bp,
+            ci_method="percentile", weights_type="identity", random_state=42, weight_matrix=None,
             **_cohen(0.723),
         ))
         assert "Cohen's κ" in s
@@ -3511,7 +3773,7 @@ class TestCohenKappaResult:
     def test_str_weighted(self):
         bp = _bp()
         s = str(CohenKappaResult(
-            0.723, None, None, bp,
+            point_estimate=0.723, confidence_interval=_ci_around(0.723, "bca"), balance_profile=bp, random_state=42, weight_matrix=_matrix_for("quadratic"),
             ci_method="bca", weights_type="quadratic",
             **_cohen(0.723, weighted=True),
         ))
@@ -3520,7 +3782,7 @@ class TestCohenKappaResult:
     def test_summary_keys(self):
         bp = _bp()
         d = CohenKappaResult(
-            0.7, None, None, bp,
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=bp, random_state=42, weight_matrix=_matrix_for("linear"),
             ci_method="bca", weights_type="linear",
             **_cohen(0.7, weighted=True),
         ).summary()
@@ -3533,8 +3795,8 @@ class TestCohenKappaResult:
         """Cohen's own prefix wraps parent errors."""
         with pytest.raises(ValueError, match=r"\[CohenKappaResult\] Error"):
             CohenKappaResult(
-                0.7, None, None, None,
-                ci_method="bca", weights_type="identity",
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None,
+                ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **_cohen(0.7),
             )
 
@@ -3545,8 +3807,8 @@ class TestCohenKappaResultParts:
     def _result(self, point=0.7, weights_type="identity", weight_matrix=None, **fields):
         kwargs = dict(_cohen(point, weighted=weights_type != "identity"), **fields)
         return CohenKappaResult(
-            point, None, None, _bp(), ci_method="bca",
-            weights_type=weights_type, weight_matrix=weight_matrix, **kwargs,
+            point_estimate=point, confidence_interval=_ci_around(point, "bca"), balance_profile=_bp(), ci_method="bca",
+            weights_type=weights_type, random_state=42, weight_matrix=weight_matrix, **kwargs,
         )
 
     def test_valid(self):
@@ -3557,14 +3819,14 @@ class TestCohenKappaResultParts:
     def test_three_raters_refused(self):
         with pytest.raises(ValueError, match="one pair of raters, got 3"):
             CohenKappaResult(
-                0.7, None, None, _bp(), ci_method="bca",
-                weights_type="identity",
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca",
+                weights_type="identity", random_state=42, weight_matrix=None,
                 **dict(_cohen(0.7), agreement_profile=_PANEL, rater_profile=_raters(3)),
             )
 
     def test_kappa_max_not_computed_refused(self):
         with pytest.raises(TypeError, match="kappa_max must be computed for Cohen's kappa"):
-            self._result(kappa_max=NotComputed("no reason"))
+            self._result(kappa_max=NotComputed(reason="no reason"))
 
     def test_kappa_max_the_marginals_do_not_give_refused(self):
         with pytest.raises(ValueError, match="kappa_max is 0.900000, but the raters' marginals allow 1.000000"):
@@ -3598,7 +3860,7 @@ class TestCohenKappaResultParts:
         nan = float("nan")
         r = self._result(
             point=nan, kappa_max=nan,
-            parts=AgreementParts(nan, nan, "agreement", False),
+            parts=AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False),
         )
         assert math.isnan(r.kappa_max)
 
@@ -3613,63 +3875,56 @@ class TestCongerKappaResult:
 
     def test_valid_construction(self):
         bp = _bp()
-        r = CongerKappaResult(0.6, None, None, bp, ci_method="percentile", **_conger(0.6))
-        assert r.point == 0.6
+        r = CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_conger(0.6))
+        assert r.point_estimate == 0.6
 
     def test_is_individual_marginal_result(self):
         """Conger inherits from IndividualMarginalResult."""
         bp = _bp()
-        r = CongerKappaResult(0.6, None, None, bp, ci_method="bca", **_conger(0.6))
+        r = CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_conger(0.6))
         assert isinstance(r, IndividualMarginalResult)
 
     def test_balance_profile_none_rejected(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            CongerKappaResult(0.6, None, None, None, ci_method="bca", **_conger(0.6))
-
-    def test_counts_without_raters_rejected(self):
-        """Inherited from IndividualMarginalResult: no RaterProfile, rejected."""
-        with pytest.raises(ValueError, match="rater_profile must be a RaterProfile"):
-            CongerKappaResult(
-                0.6, None, None, _bp(), ci_method="bca",
-                **dict(_conger(0.6), rater_profile=NotComputed("built from counts: no rater identity")),
-            )
+            CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_conger(0.6))
 
     def test_parametric_null_not_allowed(self):
         bp = _bp()
         with pytest.raises(ValueError, match="ci_method must be"):
-            CongerKappaResult(0.6, None, None, bp, ci_method="parametric_null", **_conger(0.6))
+            CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "parametric_null"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="parametric_null", **_conger(0.6))
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
             CongerKappaResult(
-                0.6, None, None, _bp(), ci_method=42,
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42,
                 **_conger(0.6),
             )
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
             CongerKappaResult(
-                0.6, None, None, _bp(), ci_method="invalid",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "invalid"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="invalid",
                 **_conger(0.6),
             )
 
     def test_str_shows_n_raters(self):
         bp = _bp()
-        s = str(CongerKappaResult(0.612, None, None, bp, ci_method="percentile", **_conger(0.612)))
+        s = str(CongerKappaResult(point_estimate=0.612, confidence_interval=_ci_around(0.612), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_conger(0.612)))
         assert "Conger's κ" in s
         assert "3 raters, every rater rated every subject" in s
 
     def test_summary_keys(self):
         bp = _bp()
-        d = CongerKappaResult(0.6, None, None, bp, ci_method="bca", **_conger(0.6)).summary()
+        d = CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_conger(0.6)).summary()
         assert d["ci_method"] == "bca"
-        # No weights_type or is_exact
-        assert "weights_type" not in d
+        # No weighted form, so always recorded as unweighted; no is_exact
+        assert d["weights_type"] == "identity"
+        assert d["weight_matrix"] is None
         assert "is_exact" not in d
 
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[CongerKappaResult\] Error"):
-            CongerKappaResult(0.6, None, None, None, ci_method="bca", **_conger(0.6))
+            CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_conger(0.6))
 
 
 class TestCongerKappaResultParts:
@@ -3680,31 +3935,31 @@ class TestCongerKappaResultParts:
         incomplete = _raters(3, n_per_rater=[4, 4, 3])
         with pytest.raises(ValueError, match="Conger's kappa is for complete data"):
             CongerKappaResult(
-                0.6, None, None, _bp(), ci_method="bca",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
                 **dict(_conger(0.6), rater_profile=incomplete),
             )
 
     def test_valid_panel(self):
-        r = CongerKappaResult(0.6, None, None, _bp(), ci_method="bca", **_conger(0.6))
+        r = CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_conger(0.6))
         assert isinstance(r.kappa_max, NotComputed)
 
     def test_panel_kappa_max_refused(self):
         with pytest.raises(TypeError, match="kappa_max must be NotComputed with 3 raters"):
             CongerKappaResult(
-                0.6, None, None, _bp(), ci_method="bca",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
                 **dict(_conger(0.6), kappa_max=1.0),
             )
 
     def test_pair_gets_cohens_ceiling(self):
         """Two raters: Conger's Pe is Cohen's, and so is the ceiling."""
-        r = CongerKappaResult(0.7, None, None, _bp(), ci_method="bca", **_cohen(0.7))
+        r = CongerKappaResult(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_cohen(0.7))
         assert r.kappa_max == 1.0
 
     def test_pair_without_kappa_max_refused(self):
         with pytest.raises(TypeError, match="kappa_max must be computed with 2 raters"):
             CongerKappaResult(
-                0.7, None, None, _bp(), ci_method="bca",
-                **dict(_cohen(0.7), kappa_max=NotComputed("no reason")),
+                point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
+                **dict(_cohen(0.7), kappa_max=NotComputed(reason="no reason")),
             )
 
     def test_fleiss_pe_refused(self):
@@ -3713,14 +3968,14 @@ class TestCongerKappaResultParts:
         pooled = float((m.mean(axis=0) ** 2).sum())
         with pytest.raises(ValueError, match="Conger's chance term"):
             CongerKappaResult(
-                0.6, None, None, _bp(), ci_method="bca",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
                 **dict(_conger(0.6), parts=_fields(0.6, pooled)["parts"]),
             )
 
     def test_weighted_parts_refused(self):
         with pytest.raises(ValueError, match="weighted Conger's kappa is not implemented"):
             CongerKappaResult(
-                0.6, None, None, _bp(), ci_method="bca",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
                 **dict(_conger(0.6), parts=_fields(0.6, 0.3, weighted=True)["parts"]),
             )
 
@@ -3737,26 +3992,18 @@ class TestLightKappaResult:
         bp = _bp()
         expected_pairs = 3 * (3 - 1) // 2  # three raters
         r = LightKappaResult(
-            0.55, None, None, bp,
+            point_estimate=0.55, confidence_interval=_ci_around(0.55), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None,
             n_pairs=expected_pairs, ci_method="percentile",
             **_light(0.55),
         )
-        assert r.point == 0.55
+        assert r.point_estimate == 0.55
         assert r.n_pairs == expected_pairs
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
             LightKappaResult(
-                0.55, None, None, None, n_pairs=3, ci_method="bca",
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca",
                 **_light(0.55),
-            )
-
-    def test_counts_without_raters_rejected(self):
-        """Light's kappa requires a RaterProfile (rater identity needed)."""
-        with pytest.raises(ValueError, match="rater_profile must be a RaterProfile"):
-            LightKappaResult(
-                0.55, None, None, _bp(), n_pairs=3, ci_method="bca",
-                **dict(_light(0.55), rater_profile=NotComputed("built from counts: no rater identity")),
             )
 
     def test_n_pairs_must_match(self):
@@ -3764,14 +4011,32 @@ class TestLightKappaResult:
         bp = _bp()
         with pytest.raises(ValueError, match="n_pairs must be"):
             LightKappaResult(
-                0.55, None, None, bp, n_pairs=999, ci_method="bca",
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, n_pairs=999, ci_method="bca",
+                **_light(0.55),
+            )
+
+    def test_parent_checked_before_n_pairs(self):
+        """Parents first: a bad seed is reported before a bad n_pairs."""
+        with pytest.raises(TypeError, match="random_state must be int or None"):
+            LightKappaResult(
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state="42", weight_matrix=None,
+                n_pairs=3.0, ci_method="bca",
+                **_light(0.55),
+            )
+
+    def test_n_pairs_bool_refused(self):
+        """bool is a subclass of int (PEP 285): True would otherwise pass as 1."""
+        with pytest.raises(TypeError, match="n_pairs must be int"):
+            LightKappaResult(
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None,
+                n_pairs=True, ci_method="bca",
                 **_light(0.55),
             )
 
     def test_n_pairs_not_int(self):
         with pytest.raises(TypeError, match="n_pairs must be int"):
             LightKappaResult(
-                0.55, None, None, _bp(),
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None,
                 n_pairs=3.0, ci_method="bca",
                 **_light(0.55),
             )
@@ -3779,7 +4044,7 @@ class TestLightKappaResult:
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
             LightKappaResult(
-                0.55, None, None, _bp(),
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None,
                 n_pairs=3, ci_method=42,
                 **_light(0.55),
             )
@@ -3789,7 +4054,7 @@ class TestLightKappaResult:
         n = 3 * (3 - 1) // 2  # three raters
         with pytest.raises(ValueError, match="ci_method must be"):
             LightKappaResult(
-                0.55, None, None, bp,
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "parametric_null"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None,
                 n_pairs=n, ci_method="parametric_null",
                 **_light(0.55),
             )
@@ -3798,7 +4063,7 @@ class TestLightKappaResult:
         bp = _bp()
         n = 3 * (3 - 1) // 2  # three raters
         s = str(LightKappaResult(
-            0.587, None, None, bp, n_pairs=n, ci_method="percentile",
+            point_estimate=0.587, confidence_interval=_ci_around(0.587), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, n_pairs=n, ci_method="percentile",
             **_light(0.587),
         ))
         assert "Light's κ" in s
@@ -3809,7 +4074,7 @@ class TestLightKappaResult:
         bp = _bp()
         n = 3 * (3 - 1) // 2  # three raters
         d = LightKappaResult(
-            0.55, None, None, bp, n_pairs=n, ci_method="bca",
+            point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=bp, weights_type="identity", random_state=42, weight_matrix=None, n_pairs=n, ci_method="bca",
             **_light(0.55),
         ).summary()
         assert d["n_pairs"] == n
@@ -3818,7 +4083,7 @@ class TestLightKappaResult:
     def test_error_prefix(self):
         with pytest.raises(ValueError, match=r"\[LightKappaResult\] Error"):
             LightKappaResult(
-                0.55, None, None, None, n_pairs=3, ci_method="bca",
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca",
                 **_light(0.55),
             )
 
@@ -3831,16 +4096,16 @@ class TestLightKappaResultPairs:
         incomplete = _raters(3, n_per_rater=[4, 4, 3])
         with pytest.raises(ValueError, match="Light's kappa is for complete data"):
             LightKappaResult(
-                0.55, None, None, _bp(), n_pairs=3, ci_method="bca",
+                point_estimate=0.55, confidence_interval=_ci_around(0.55, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca",
                 **dict(_light(0.55), rater_profile=incomplete),
             )
 
-    PAIRS = list(itertools.combinations(_PANEL.rater_marginals, 2))
+    PAIRS = list(itertools.combinations(range(3), 2))
 
     def _result(self, point=0.55, **fields):
         kwargs = dict(_light(point), **fields)
         return LightKappaResult(
-            point, None, None, _bp(), n_pairs=3, ci_method="bca", **kwargs,
+            point_estimate=point, confidence_interval=_ci_around(point, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca", **kwargs,
         )
 
     def _pairs_at(self, *kappas):
@@ -3852,7 +4117,7 @@ class TestLightKappaResultPairs:
 
     def test_mean_of_pairs_is_the_point(self):
         r = self._result(point=0.5, pair_parts=self._pairs_at(0.3, 0.5, 0.7))
-        assert r.point == 0.5
+        assert r.point_estimate == 0.5
 
     def test_mean_that_is_not_the_point_refused(self):
         with pytest.raises(ValueError, match="mean of the pair kappas is 0.500000, but the point estimate is 0.550000"):
@@ -3862,15 +4127,15 @@ class TestLightKappaResultPairs:
         """As light_kappa does: the mean is over the pairs that have a kappa."""
         nan = float("nan")
         pairs = self._pairs_at(0.5, 0.6, 0.0)
-        pairs[self.PAIRS[2]] = AgreementParts(nan, nan, "agreement", False)
+        pairs[self.PAIRS[2]] = AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False)
         r = self._result(point=0.55, pair_parts=pairs)
-        assert r.point == 0.55
+        assert r.point_estimate == 0.55
 
     def test_every_pair_undefined_means_nan(self):
         nan = float("nan")
-        pairs = {p: AgreementParts(nan, nan, "agreement", False) for p in self.PAIRS}
+        pairs = {p: AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False) for p in self.PAIRS}
         r = self._result(point=nan, pair_parts=pairs, pair_kappa_max={p: nan for p in self.PAIRS})
-        assert math.isnan(r.point)
+        assert math.isnan(r.point_estimate)
 
     def test_missing_pair_refused(self):
         pairs = dict(list(_light(0.55)["pair_parts"].items())[:2])
@@ -3898,9 +4163,22 @@ class TestLightKappaResultPairs:
         with pytest.raises(TypeError, match=f"{name} must be NotComputed for Light's kappa"):
             self._result(**{name: value})
 
+    def test_pairs_keyed_by_name_refused(self):
+        """A pair is keyed by its positions; the names are in rater_profile."""
+        by_name = {
+            (_PANEL_RATER_NAMES[i], _PANEL_RATER_NAMES[j]): parts
+            for (i, j), parts in _light(0.55)["pair_parts"].items()
+        }
+        with pytest.raises(ValueError, match="pair of rater positions"):
+            self._result(pair_parts=by_name)
+
     def test_summary_lists_the_pairs(self):
+        """Each pair as a permutation result gives it: names and positions."""
         d = self._result().summary()
-        assert [(e["rater_a"], e["rater_b"]) for e in d["pairs"]] == self.PAIRS
+        assert [e["positions"] for e in d["pairs"]] == [list(p) for p in self.PAIRS]
+        assert [e["raters"] for e in d["pairs"]] == [
+            [_PANEL_RATER_NAMES[i], _PANEL_RATER_NAMES[j]] for i, j in self.PAIRS
+        ]
         assert d["pairs"][0]["kappa_max"] == 1.0
         assert d["parts"]["not_computed"] == "a mean of pairs"
 
@@ -3911,69 +4189,61 @@ class TestPrintedForm:
     def test_fleiss_three_lines(self):
         ci = _ci(0.5, 0.7)
         r = FleissKappaResult(
-            0.6, ci, _draws_for(ci), _bp(), ci_method="percentile",
-            weights_type="identity", **_pooled(0.6),
+            point_estimate=0.6, confidence_interval=ci, balance_profile=_bp(), ci_method="percentile",
+            weights_type="identity", random_state=42, weight_matrix=None, **_pooled(0.6),
         )
         lines = str(r).splitlines()
-        assert lines[0] == "Fleiss' κ = 0.600 [0.500, 0.700] (95% CI, percentile, n=1000)"
+        assert lines[0] == "Fleiss' κ = 0.600 [0.500, 0.700] (95% CI, method: percentile, n=1000)"
         assert lines[1] == f"  {r.parts}; κ_max not computed (pooled shares)"
-        assert lines[2] == "  4 subjects; at least 3 raters; unweighted; exact formula"
-
-    def test_counts_only_say_at_least(self):
-        """Built from counts, the rater count is a lower bound."""
-        r = FleissKappaResult(
-            0.6, None, None, _bp(), ci_method="bca", weights_type="identity", **_pooled(0.6),
-        )
-        assert isinstance(r.rater_profile, NotComputed)
-        assert "at least 3 raters" in str(r)
+        assert lines[2] == "  4 subjects; 3 raters; unweighted; exact formula; seed 42"
 
     def test_cohen_ceiling_and_both_raters(self):
         r = CohenKappaResult(
-            0.7, None, None, _bp(), ci_method="bca",
-            weights_type="identity", **_cohen(0.7),
+            point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca",
+            weights_type="identity", random_state=42, weight_matrix=None, **_cohen(0.7),
         )
         assert "κ_max = 1.000 (these raters' marginals)" in str(r)
         assert "4 subjects; unweighted" in str(r)
 
     def test_every_subject_is_used(self):
         """A subject the coefficient left out is an error, not a printed count."""
-        fewer = AgreementProfile.build_from_nij_matrix(NijMatrix(BALANCED_NIJ[:3].copy()))
+        fewer = AgreementProfile.build_from_ratings(ratings_from_counts(BALANCED_NIJ[:3]))
         with pytest.raises(
             ValueError, match="the data has 4 subjects, but the agreement profile uses 3",
         ):
             FleissKappaResult(
-                0.6, None, None, _bp(), ci_method="bca", weights_type="identity",
+                point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None,
                 **dict(_pooled(0.6), agreement_profile=fewer),
             )
 
     def test_conger_panel_has_no_ceiling(self):
-        r = CongerKappaResult(0.6, None, None, _bp(), ci_method="bca", **_conger(0.6))
+        r = CongerKappaResult(point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_conger(0.6))
         assert "κ_max not computed (3 or more raters)" in str(r)
 
     def test_light_spread_and_undefined_pairs(self):
         nan = float("nan")
-        pairs = list(itertools.combinations(_PANEL.rater_marginals, 2))
+        pairs = list(itertools.combinations(range(3), 2))
         parts = {
             pairs[0]: _fields(0.4, 0.5)["parts"],
             pairs[1]: _fields(0.6, 0.5)["parts"],
-            pairs[2]: AgreementParts(nan, nan, "agreement", False),
+            pairs[2]: AgreementParts(observed=nan, chance=nan, kind="agreement", weighted=False),
         }
         r = LightKappaResult(
-            0.5, None, None, _bp(), n_pairs=3, ci_method="bca",
+            point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca",
             **dict(_light(0.5), pair_parts=parts),
         )
         assert "mean of 2 of 3 pair kappas (the rest undefined), 0.40 to 0.60" in str(r)
 
     def test_light_equal_pairs_print_one_value(self):
         r = LightKappaResult(
-            0.5, None, None, _bp(), n_pairs=3, ci_method="bca", **_light(0.5),
+            point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, n_pairs=3, ci_method="bca", **_light(0.5),
         )
         assert "mean of 3 pair kappas, all 0.50" in str(r)
 
     def test_profile_not_printed_with_the_result(self):
         """The tables print on their own: print(result.agreement_profile)."""
         r = FleissKappaResult(
-            0.6, None, None, _bp(), ci_method="bca", weights_type="identity", **_pooled(0.6),
+            point_estimate=0.6, confidence_interval=_ci_around(0.6, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="identity", random_state=42, weight_matrix=None, **_pooled(0.6),
         )
         assert len(str(r).splitlines()) == 3
         assert "How often" not in str(r)
@@ -4023,7 +4293,7 @@ class TestPermutationRaterNames:
 
     def test_not_computed_row_named_too(self):
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters bob, cat share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters bob, cat share 0 subjects")
         r = PairwisePermutationResult(**_pairwise_kwargs(pair_results=units, mean_over_pairs=0.5))
         row = next(line for line in str(r).splitlines() if line.startswith("    bob, cat"))
         assert "not computed" in row
@@ -4037,13 +4307,13 @@ class TestPermutationPrintedForm:
         frame = r.to_frame()
         assert list(frame["raters"]) == ["ann, bob", "ann, cat", "bob, cat"]
         assert list(frame["positions"]) == ["0, 1", "0, 2", "1, 2"]
-        assert list(frame["estimate"]) == [0.6, 0.4, 0.5]
+        assert list(frame["point_estimate"]) == [0.6, 0.4, 0.5]
         # Each pair's subjects come from its own result
         assert list(frame["subjects"]) == [4, 4, 4]
         assert frame["not_computed"].isna().all()
         rows = [line for line in str(r).splitlines() if line.startswith("    ")][1:]
         for line, (_, row) in zip(rows, frame.iterrows()):
-            assert line.split()[:3] == [*row["raters"].split(), f"{row['estimate']:.3f}"]
+            assert line.split()[:3] == [*row["raters"].split(), f"{row['point_estimate']:.3f}"]
             assert f"[{row['ci_lower']:.3f}, {row['ci_upper']:.3f}]" in line
 
     def test_frame_round_trips_through_csv(self, tmp_path):
@@ -4065,7 +4335,7 @@ class TestPermutationPrintedForm:
             float("nan"), "fleiss_kappa",
             ci=_undefined_ci(method_intended="percentile"),
         )
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         frame = SubsetPermutationResult(**_subset_kwargs(
             subset_results=units, mean_over_subsets=0.6,
         )).to_frame()
@@ -4113,7 +4383,7 @@ class TestPermutationPrintedForm:
             method_intended="bca", method_used="bca",
             acceleration=0.0, bias_correction=0.0,
         )
-        units = {p: _unit(v, ci=_ci(0.3, 0.6, **bca)) for p, v in PAIRS.items()}
+        units = {p: _unit(v, ci=_ci(0.3, 0.6, point=v, **bca)) for p, v in PAIRS.items()}
         units[(0, 2)] = _unit(0.4, ci=_ci(
             0.3, 0.5, method_intended="bca", method_used="percentile",
             n_failed=12, n_resamples=1012,
@@ -4142,7 +4412,7 @@ class TestPermutationPrintedForm:
         ))
         row = next(line for line in str(r).splitlines() if line.startswith("    bob, cat"))
         assert row.split()[2:4] == ["undefined", "[undefined]"]
-        assert row.endswith("no method ran [percentile requested]; all 200 failed")
+        assert row.endswith("method: none [percentile requested]; all 200 failed")
 
     def test_point_outside_interval_on_the_row_and_in_the_frame(self):
         """A pair's own flag, said where the pair is listed: no warning
@@ -4159,7 +4429,7 @@ class TestPermutationPrintedForm:
     def test_not_computed_pair_says_why(self):
         """Not computed is not undefined: there was no result to compute."""
         units = _units(PAIRS)
-        units[(1, 2)] = NotComputed("raters 1, 2 share 0 subjects")
+        units[(1, 2)] = NotComputed(reason="raters 1, 2 share 0 subjects")
         r = PairwisePermutationResult(**_pairwise_kwargs(
             pair_results=units, mean_over_pairs=0.5,
         ))
@@ -4168,5 +4438,111 @@ class TestPermutationPrintedForm:
         assert row.endswith("raters 1, 2 share 0 subjects")
         frame = r.to_frame()
         last = frame.iloc[2]
-        assert np.isnan(last["estimate"]) and np.isnan(last["ci_lower"])
+        assert np.isnan(last["point_estimate"]) and np.isnan(last["ci_lower"])
         assert last["not_computed"] == "raters 1, 2 share 0 subjects"
+
+
+# ============================================================================
+# Numbers from numpy
+# ============================================================================
+
+class TestNumpyNumbers:
+    """
+    A number from numpy is accepted wherever a Python number is, and
+    summary() gives it back as a plain float.
+
+    Every float field takes int, float, np.integer or np.floating (not
+    bool). np.float32 is not a subclass of float and np.int64 not of int,
+    so a check on (int, float) alone refused them.
+    """
+
+    def test_point_from_numpy(self):
+        r = _pe(np.float32(0.5), _ci(0.3, 0.7))
+        assert type(r.summary()["point_estimate"]) is float
+
+    def test_point_numpy_float64_summarized_as_float(self):
+        # np.float64 passes isinstance(float), but is not a plain float
+        r = _pe(np.float64(0.5), _ci(0.3, 0.7))
+        assert type(r.summary()["point_estimate"]) is float
+
+    def test_kappa_max_from_numpy(self):
+        kwargs = dict(_NOT_UNDER_TEST, kappa_max=np.float32(0.9))
+        r = PointEstimateResult(
+            point_estimate=0.5, confidence_interval=_ci(0.3, 0.7), balance_profile=_bp(),
+            weights_type="identity", random_state=42, weight_matrix=None,
+            ci_method="percentile", **kwargs,
+        )
+        assert r.summary()["kappa_max"] == pytest.approx(0.9)
+
+    def test_agreement_parts_from_numpy(self):
+        parts = AgreementParts(
+            observed=np.float32(0.75), chance=np.float32(0.5),
+            kind="agreement", weighted=False,
+        )
+        assert parts.compute_coefficient() == pytest.approx(0.5)
+
+    def test_light_pair_ceiling_from_numpy(self):
+        fields = _light(0.55)
+        fields["pair_kappa_max"] = {p: np.float32(1.0) for p in fields["pair_kappa_max"]}
+        r = LightKappaResult(
+            point_estimate=0.55, confidence_interval=_ci_around(0.55), balance_profile=_bp(),
+            weights_type="identity", random_state=42, weight_matrix=None,
+            n_pairs=3, ci_method="percentile", **fields,
+        )
+        assert r.point_estimate == 0.55
+
+    def test_interval_bounds_from_numpy_ints(self):
+        ci = _parametric_ci(np.int64(0), np.int64(1))
+        assert (type(ci.lower), type(ci.upper)) == (float, float)
+
+    def test_pairwise_mean_summarized_as_float(self):
+        r = PairwisePermutationResult(**_pairwise_kwargs(mean_over_pairs=np.float64(PAIRWISE_MEAN)))
+        assert type(r.summary()["mean_over_pairs"]) is float
+
+    def test_subset_mean_summarized_as_float(self):
+        kwargs = _subset_kwargs()
+        kwargs["mean_over_subsets"] = np.float64(kwargs["mean_over_subsets"])
+        r = SubsetPermutationResult(**kwargs)
+        assert type(r.summary()["mean_over_subsets"]) is float
+
+    def test_hypothesis_test_refuses_numpy_nan_point(self):
+        # The NaN check ran only on (int, float), so a float32 NaN got past it
+        with pytest.raises(ValueError, match="undefined"):
+            _permutation_test(point_estimate=np.float32("nan"))
+
+    def test_bool_still_refused(self):
+        with pytest.raises(TypeError, match="point_estimate must be float"):
+            _pe(True, _ci(0.3, 0.7))
+
+
+# ============================================================================
+# BootstrapCIResult.notes(): what a table row says beside the bounds
+# ============================================================================
+
+class TestBootstrapNotes:
+    """
+    notes() names a fallback, a method that never ran, and failed draws, and
+    nothing else; the interval's own printed form uses the same phrases.
+    """
+
+    def test_clean_interval_has_no_notes(self):
+        assert _ci(0.3, 0.7).notes() == []
+
+    def test_fallback_named(self):
+        ci = _ci(0.3, 0.7, method_intended="bca", method_used="percentile")
+        assert ci.notes() == ["method: percentile [bca requested]"]
+
+    def test_failed_draws_counted(self):
+        ci = _ci(0.3, 0.7, n_resamples=1200, n_failed=12)
+        assert ci.notes() == ["12 failed"]
+
+    def test_nothing_ran(self):
+        ci = _ci(float("nan"), float("nan"), method_intended="bca",
+                 method_used=None, n_resamples=200, n_failed=200)
+        assert ci.notes() == ["method: none [bca requested]", "all 200 failed"]
+
+    def test_printed_form_uses_the_same_phrases(self):
+        ci = _ci(0.3, 0.7, method_intended="bca", method_used="percentile",
+                 n_resamples=1200, n_failed=12)
+        for note in ci.notes():
+            assert note in str(ci)

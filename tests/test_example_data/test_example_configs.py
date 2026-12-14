@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from interrater import CleanerConfig, RatingsSemantics
+from interrater import CleanerConfig, ExtremalInjectorConfig, RatingsSemantics
 from interrater.analyzers.configs import (
     FleissKappaConfig,
     PairwisePermutationConfig,
@@ -22,7 +22,7 @@ from interrater.analyzers.configs import (
 )
 
 EXAMPLE_DATA_DIR = Path(__file__).resolve().parents[2] / "example_data"
-EXAMPLE_YAMLS = sorted(EXAMPLE_DATA_DIR.glob("*/*.yaml"))
+EXAMPLE_YAMLS = sorted(EXAMPLE_DATA_DIR.rglob("*.yaml"))
 
 
 def _load_weights(path):
@@ -40,6 +40,7 @@ LOADERS = {
     "_analyzer_config.yaml": FleissKappaConfig.build_from_yaml,
     "_pairwise_permutation_config.yaml": PairwisePermutationConfig.build_from_yaml,
     "_subset_permutation_config.yaml": SubsetPermutationConfig.build_from_yaml,
+    "_extremal_injector_config.yaml": ExtremalInjectorConfig.build_from_yaml,
     "_weights.yaml": _load_weights,
 }
 

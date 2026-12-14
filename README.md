@@ -1,6 +1,8 @@
 # interrater
 
-Agreement between raters, for any rating task where there is no ground truth to check against. For example: systematic review screening, content coding, annotation quality, evaluation panels.
+Agreement between raters, for any rating task where there is no ground
+truth to check against. For example: systematic review screening, content
+coding, annotation quality, evaluation panels.
 
 - **Install:** `pip install interrater` · [PyPI: interrater](https://pypi.org/project/interrater/)
 - **Source:** [GitHub: interrater](https://github.com/djarenas/Inter-Rater)
@@ -16,33 +18,36 @@ pipeline you can re-run from config files, result files that carry the details
 behind it, and plots you can produce directly from those results, this package
 is for you.
 
-Why? Because although there is no shortage of ways to compute a kappa, and
-several good libraries do it well in a handful of lines of R or Python, what is
-harder to come by is reproducible pipelines, result/run details, and knowing
-whether the number means what you think it means.
+Several good libraries compute a kappa in a few lines of R or Python. What
+is harder to find is a reproducible pipeline, a record of each run, and a
+check that the number means what you think it means.
 
-For example, the original Fleiss' kappa assumes every subject was rated the same
-number of times. If yours were not, the formula does not apply. A package function
-may still run, and nothing afterwards would tell you. Other silent issues may be
-that not all your subjects were rated by all raters (hereafter referred to as
-unbalanced). A category nobody chose changes coefficients whose chance term counts categories, and leaves the others untouched. This may not matter for Fleiss' kappa, but it matters for Brennan-Prediger, Gwet's AC1, and Bennett's S, where the number of categories goes into the kappa. Not knowing how your package function handled unchosen categories would be bad.
+Exact Fleiss' kappa, for example, assumes every subject was rated the same
+number of times; if yours were not, the formula does not apply, but a
+function may still run without saying so. When not every rater rated every
+subject, a pairwise coefficient rests only on the subjects both raters
+rated, and a pair sharing eight subjects gives a valid but imprecise
+number. Whether a category nobody chose is counted changes Brennan-Prediger
+(the same as Bennett's S) and Gwet's AC1, whose chance terms count
+categories, and leaves kappa untouched.
 
-Also what happens when a rating was not something you expected (e.g. '0' instead of
-'o' or 'O'). Even these data cleaning or management issues are hard to handle with
-scripts in a way that is easily reproducible and archivable. Furthermore, a bootstrap interval may rest on fewer draws than were asked for, because some failed, and an interval should at least say how many it rests on. The list goes on.
+Cleaning raises its own questions. A rating you did not expect ('0' instead
+of 'o') has to be handled somehow, and a script's handling is hard to
+reproduce and archive. A bootstrap interval may rest on fewer draws than
+were asked for, because some failed, and it should say how many. With more
+than two raters you may want to know whether one rater or pair disagrees
+with the rest, and dropping a rater who quit halfway changes what your data
+describes.
 
-Also missing in existing packages is detail beyond two raters, such as
-whether one rater disagreed with the others more than usual, along with
-extendability. Dropping a rater who quit halfway changes what your data
-describes. A pair of raters who share eight subjects produces a coefficient
-that is perfectly valid and perfectly useless.
+`interrater` checks these rather than assuming them. Every analysis runs
+through one pipeline: a cleaner that declares its decisions in a config
+file and reports what it did, a validated data object that cannot exist
+in an invalid state, and analyzers that refuse data their coefficient
+does not apply to.
 
-The `interrater` package is built for the case where you want those things checked rather than assumed. Every analysis runs through one pipeline: a cleaner that declares its decisions in a config file and reports what it did, a validated data object that cannot exist in an invalid state, and analysers that refuse data their coefficient does not apply to. The intent is that a wrong number is hard to produce, and that a right one arrives with an account of how it was reached.
-
-The trade is deliberate. There is no shortcut that takes a bare array and
-returns a coefficient, because a shortcut is exactly where the guarantees are
-lost. If you want the two-line version, other packages do it well and this one
-is not trying to compete with them.
+There is no shortcut that takes a bare array and returns a coefficient,
+because a shortcut is where those checks are lost. If you want the
+two-line version, other packages do it well.
 
 ## Install
 
@@ -61,7 +66,8 @@ than arguments, so that a reviewer can be shown them.
 This example runs on data that ships with the repository: the preliminary
 screening round of a real systematic review, 199 abstracts rated by four
 reviewers. Clone the repository, or copy
-[`example_data/SR1_OSF2018/`](https://github.com/djarenas/Inter-Rater/tree/master/example_data/SR1_OSF2018/), and run it as it stands.
+[`example_data/SR1_OSF2018/`](https://github.com/djarenas/Inter-Rater/tree/master/example_data/SR1_OSF2018/),
+and run it as it stands.
 
 `SR1_prelim_semantics.yaml` declares who rated and what the categories mean:
 
@@ -115,9 +121,9 @@ ratings = cleaner.ratings          # validated; cannot exist in an invalid state
 
 print(cleaner.report.render())     # what cleaning did, before any statistics
 
-config = FleissKappaConfig(n_resamples=4000, random_state=42, ci_method="bca")
+config = FleissKappaConfig.build_from_yaml(data / "SR1_prelim_analyzer_config.yaml")
 result = FleissKappaAnalyzer(ratings, config).estimate()
-print(f"Fleiss' kappa = {result.point:.3f}  95% CI "
+print(f"Fleiss' kappa = {result.point_estimate:.3f}  95% CI "
       f"[{result.confidence_interval.lower:.3f}, {result.confidence_interval.upper:.3f}]")
 ```
 
@@ -140,36 +146,31 @@ Categories (cleaned data: 796 ratings)
 Fleiss' kappa = 0.493  95% CI [0.383, 0.606]
 ```
 
-The report is the part worth noticing. Before any coefficient appears you are
-told that all 199 rows survived, that 796 cells were read and none were
-missing, and that 83% of ratings were "exclude". That last line is not
-decoration: under skew that heavy, Fleiss' kappa is held down by its own chance
-term, which is why the same data gives 0.828 under Gwet's AC1. You would want
-to know that before quoting 0.493, and it arrives without being asked for.
+Before any coefficient appears, the report says that all 199 rows
+survived, no cell was missing, and 83% of ratings were "exclude". Under
+skew that heavy, Fleiss' kappa is held down by its own chance term, which
+is why the same data gives 0.828 under Gwet's AC1.
 
 It is more ceremony than a one-line kappa, and that is the trade this package
 makes deliberately. [Why objects?](https://djarenas.github.io/packages/interrater/why_objects/)
 
 ### Then
 
-Every pair of reviewers, with the mean bootstrapped across them correctly:
+Every pair of reviewers, with a correlated bootstrap of their mean:
 
 ```python
-from interrater import (PairwisePermutationAnalysis, PairwisePermutationConfig,
-                        CohenKappaConfig, PermutationBootstrapMeanConfig)
+from interrater import PairwisePermutationAnalysis, PairwisePermutationConfig
 
-pairwise = PairwisePermutationAnalysis(ratings, PairwisePermutationConfig(
-    coefficient_to_compute="cohen_kappa",
-    config_of_coefficient=CohenKappaConfig(n_resamples=4000, random_state=42, ci_method="bca"),
-    bootstrap_mean_config=PermutationBootstrapMeanConfig(method="correlated"),
-)).run()
+pairwise_config = PairwisePermutationConfig.build_from_yaml(
+    data / "SR1_prelim_cohen_pairwise_permutation_config.yaml")
+pairwise = PairwisePermutationAnalysis(ratings, pairwise_config).run()
 
 print(pairwise)
 ```
 
 ```
-Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.387, 0.608] (95% CI, bca, n=4000), correlated bootstrap
-  199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated
+Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.387, 0.608] (95% CI, method: bca, n=4000), correlated bootstrap
+  199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated; seed 42
     raters              κ  95% CI          subjects
     rater0, rater1  0.539  [0.376, 0.681]       199
     rater0, rater2  0.453  [0.296, 0.613]       199
@@ -187,22 +188,23 @@ And what a fifth reviewer would have done to the number:
 ```python
 from interrater import ExtremalInjector, ExtremalInjectorConfig
 
-augmented = ExtremalInjector(
-    ratings,
-    ExtremalInjectorConfig(n_new_raters=1, strategy="majority", random_state=42),
-).inject()
+injector_config = ExtremalInjectorConfig.build_from_yaml(
+    data / "SR1_prelim_extremal_injector_config.yaml")
+augmented = ExtremalInjector(ratings, injector_config).inject()
 
-FleissKappaAnalyzer(augmented, config).estimate().point   # 0.563, up from 0.493
+FleissKappaAnalyzer(augmented, config).estimate().point_estimate   # 0.563, up from 0.493
 ```
 
-A reviewer who contributes no independent judgment, who simply agrees with
-whatever the other four decided, raises this panel's reported reliability by
-0.07. (The seed matters: with four reviewers and three categories a majority
-can tie, and ties are broken at random.) See
+An added rater with no independent judgment, who only follows the majority
+of the other four, raises this panel's reported reliability by 0.07. No
+blind reviewer can do that, but raters who discussed cases or saw each
+other's answers move in that direction. (The seed matters: with four
+reviewers and three categories a majority can tie, and ties are broken at
+random.) See
 [What if one of your raters were someone else?](https://djarenas.github.io/packages/interrater/rater_substitution/)
 
-Worked configurations for eleven datasets, five of them real systematic
-reviews, are in [`example_data/`](https://github.com/djarenas/Inter-Rater/tree/master/example_data/),
+Worked configurations for eleven datasets, six of them from real systematic
+review screenings, are in [`example_data/`](https://github.com/djarenas/Inter-Rater/tree/master/example_data/),
 each with the reference values it should reproduce; one folder holds every
 table from the statistical background page as ratings.
 
@@ -217,6 +219,10 @@ is a complete rewrite in object-oriented Python, undertaken to fix maintenance
 issues and limitations that emerged from real-world use. Version 1 remains
 available at git tag `v1.5`.
 
+In this package a **panel** is a set of raters and the ratings they gave a set
+of subjects. A pair or subset of raters, with their ratings, is a smaller panel
+drawn from it.
+
 Further reading:
 - [Statistical background](https://djarenas.github.io/packages/interrater/statistical_background/): chance terms, rare conditions, more than two raters, incomplete data, with every number reproducible.
 - [Why objects?](https://djarenas.github.io/packages/interrater/why_objects/): the design choices behind the objects.
@@ -224,16 +230,20 @@ Further reading:
 - [What if one of your raters were someone else?](https://djarenas.github.io/packages/interrater/rater_substitution/): rater injection.
 - [Roadmap](https://djarenas.github.io/packages/interrater/roadmap/): what version 2 added and what is coming.
 
-
 ## How to cite
 
 If you use this software, please cite both the software and the paper
-describing the method it implements. Citation details are in [`CITATION.cff`](https://github.com/djarenas/Inter-Rater/blob/master/CITATION.cff) (on GitHub, the "Cite this repository" button in the sidebar formats it for you).
+describing the method it implements. Citation details are in
+[`CITATION.cff`](https://github.com/djarenas/Inter-Rater/blob/master/CITATION.cff)
+(on GitHub, the "Cite this repository" button in the sidebar formats it for
+you).
 
-Arenas, D. J. (2018). Software for analysis of inter-rater reliability by
-permutating pairs of multiple raters.
+Arenas, D. J. (2018). Inter-Rater: Software for analysis of inter-rater
+reliability by permutating pairs of multiple users.
 [arXiv:1809.05731](https://arxiv.org/abs/1809.05731).
-Version 1 archived at [Zenodo](https://doi.org/10.5281/zenodo.1227660).
+All versions are archived at
+[Zenodo](https://doi.org/10.5281/zenodo.3630831); the DOI resolves to the
+latest release.
 
 ## License
 

@@ -5,29 +5,29 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .weightable_individual_config import WeightableIndividualConfig
+from .individual_marginal_config import IndividualMarginalConfig
 
 if TYPE_CHECKING:
     from .hypothesis_test_config import HypothesisTestConfig
-    from ..convergence_test import ConvergenceTest
-    from ...injectors import InjectorConfig
+    from .convergence_test_config import ConvergenceTestConfig
+    from ...injectors.configs import InjectorConfig
 
 _ERROR_PREFIX = "[CohenKappaConfig] Error"
 
-@dataclass(frozen=True)
-class CohenKappaConfig(WeightableIndividualConfig):
+
+@dataclass(frozen=True, kw_only=True)
+class CohenKappaConfig(IndividualMarginalConfig):
     """
     I am the configuration for Cohen's kappa analysis.
 
     Cohen's kappa (Cohen 1960) measures agreement between exactly two raters
     on categorical data, correcting for chance using each rater's individual
     marginal distribution. Unlike Scott's pi or Fleiss' kappa, which pool
-    marginals across raters, Cohen's kappa preserves rater identity -- it
-    compares what rater A actually said with what rater B actually said.
+    marginals across raters, Cohen's kappa preserves rater identity.
 
     I support weighting for ordinal data (Cohen 1968). When the semantics of
     the ratings declares ordered categories ("linear" or "quadratic") or a
-    weight matrix, disagreements between adjacent categories are penalised
+    weight matrix, disagreements between adjacent categories are penalized
     less than disagreements between distant ones. Unordered categories give
     the unweighted form, which treats all disagreements equally.
 
@@ -37,13 +37,13 @@ class CohenKappaConfig(WeightableIndividualConfig):
     References
     ----------
     Cohen, J. (1960). A coefficient of agreement for nominal scales.
-        Educational and Psychological Measurement, 20(1), 37--46.
-    Cohen, J. (1968). Weighted kappa: Nominal scale agreement provision
+        Educational and Psychological Measurement, 20(1), 37-46.
+    Cohen, J. (1968). Weighted kappa: Nominal scale agreement with provision
         for scaled disagreement or partial credit. Psychological Bulletin,
-        70(4), 213--220.
+        70(4), 213-220.
     Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample
         standard errors of kappa and weighted kappa. Psychological
-        Bulletin, 72(5), 323--327.
+        Bulletin, 72(5), 323-327.
 
     Attributes
     ----------
@@ -53,23 +53,22 @@ class CohenKappaConfig(WeightableIndividualConfig):
         is told why False does not apply instead of failing on an unknown
         key. Cohen's kappa is always computed on the subjects both raters
         rated, which is exact, so there is no approximation to allow.
-    (all other fields inherited from WeightableIndividualConfig and parents)
+    (all other fields inherited from IndividualMarginalConfig and parents)
     """
 
-    # Attribute declaration
+    # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
     n_resamples: int
     alpha: float
-    random_state: int | None
+    random_state: int
     ci_method: str
-    convergence_test: ConvergenceTest | None
+    convergence_test_config: ConvergenceTestConfig | None
     hypothesis_test_config: HypothesisTestConfig | None
-    injection: tuple[InjectorConfig] | None
+    injection: tuple[InjectorConfig, ...] | None
     # Inherited from parent class IndividualMarginalConfig
     rater_jackknife: bool
-    # Inherited from parent class WeightableIndividualConfig
-    # Populated at this level: Changing default 
+    # Populated at this level, with a different default
     balanced_data_only: bool = True
 
     # Constructor ------------------------------------------------------------ #
@@ -83,8 +82,11 @@ class CohenKappaConfig(WeightableIndividualConfig):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        if not isinstance (self.balanced_data_only, bool):
-            raise TypeError(f"{_ERROR_PREFIX}: balanced_data_only must be bool")
+        if not isinstance(self.balanced_data_only, bool):
+            raise TypeError(
+                f"{_ERROR_PREFIX}: balanced_data_only must be bool, "
+                f"got {type(self.balanced_data_only).__name__}"
+            )
 
         if not self.balanced_data_only:
             raise ValueError(
@@ -95,17 +97,20 @@ class CohenKappaConfig(WeightableIndividualConfig):
             )
 
         # Cohen has a published closed-form null variance (Fleiss, Cohen &
-        # Everitt 1969), so parametric_null is permitted here -- and warned
+        # Everitt 1969), so parametric_null is permitted here, and warned
         # about, since that variance is the right one for a test and the
         # wrong one for an interval. Called last, and from here rather than
-        # from the base class -- see AnalyzerConfig._warn_parametric_null.
+        # from the base class; see AnalyzerConfig._warn_parametric_null.
         if self.ci_method == "parametric_null":
             self._warn_parametric_null()
 
     # Public API ------------------------------------------------------------- #
 
     def summary(self) -> dict:
-        """Return configuration, with balanced_data_only as the group configs report it."""
+        """
+        Return configuration, with balanced_data_only as the group configs
+        report it.
+        """
         result = super().summary()
         result["balanced_data_only"] = self.balanced_data_only
         return result

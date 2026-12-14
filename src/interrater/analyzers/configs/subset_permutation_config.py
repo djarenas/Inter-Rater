@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .permutation_config import PermutationConfig
 from ...contracts import SUBSET_PERMUTATION_COEFFICIENTS
+
+if TYPE_CHECKING:
+    from .analyzer_config import AnalyzerConfig
+    from .permutation_bootstrap_mean_config import (
+        PermutationBootstrapMeanConfig,
+    )
 
 _ERROR_PREFIX = "[SubsetPermutationConfig] Error"
 
@@ -18,28 +25,32 @@ _SCOTTS_PI_NOT_FOR_SUBSETS = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SubsetPermutationConfig(PermutationConfig):
     """
     I am the configuration for subset permutation analysis.
 
-    I compute a coefficient for all C(n_raters, k) combinations of k raters.
-    This is useful for understanding how agreement scales with panel size or
-    for analyzing specific subgroups of raters.
+    I configure a coefficient computed for all C(n_raters, k) combinations of
+    k raters. This is useful for understanding how agreement scales with panel
+    size or for analyzing specific subgroups of raters.
 
     subset_k controls which subset sizes to evaluate:
-    - A single int (e.g. 3) runs one subset size.
-    - A list of ints (e.g. [2, 3]) runs multiple subset sizes.
-    - The string "all" runs every k from 2 through n_raters (expanded
-      at analysis time when the data is available).
+    - Providing a single integer (e.g. 3) tells the analyzer to run every
+      subset of that size.
+    - Providing a list of integers (e.g. [2, 3]) signals to run multiple
+      subset permutations.
+    - Providing the string "all" tells the analyzer to run every k from 2
+      through n_raters (which exact subsets are run is decided by the
+      analyzer at run time, when it has the data in front of it).
 
     I enforce that:
-    - coefficient_to_compute is in SUBSET_PERMUTATION_COEFFICIENTS
+    - coefficient_to_compute is in ``contracts.SUBSET_PERMUTATION_COEFFICIENTS``
     - config_of_coefficient is the correct config type for that coefficient
     - subset_k is provided and structurally valid (>= 2 for every k)
 
     The analysis class is responsible for:
-    - Normalizing int to [int]
+    - Normalizing k: checking whether it is an int or [int], with [int] as
+      the final form
     - Expanding "all" to list(range(2, n_raters + 1))
     - Validating each k <= n_raters
 
@@ -55,17 +66,31 @@ class SubsetPermutationConfig(PermutationConfig):
         Must be provided (not None). A single int, a list of ints
         (each >= 2), or "all". The analysis class expands "all" and
         validates each k against n_raters.
+    (bootstrap_mean_config, balanced_data_only, keep_draws and
+    max_evaluations as in PermutationConfig)
     """
+
+    # Attribute declarations
+
+    # Inherited from parent class PermutationConfig
+    coefficient_to_compute: str
+    config_of_coefficient: AnalyzerConfig
+    subset_k: int | list | str | None
+    bootstrap_mean_config: PermutationBootstrapMeanConfig | None
+    balanced_data_only: bool
+    keep_draws: bool
+    max_evaluations: int
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate subset permutation configuration."""
 
-        # Call parent validation first
+        # Scott's pi is refused by name, before the parent's generic message
         if self.coefficient_to_compute == "scotts_pi":
             raise ValueError(f"{_ERROR_PREFIX}: {_SCOTTS_PI_NOT_FOR_SUBSETS}")
 
+        # Parent validation
         try:
             super().__post_init__()
         except (TypeError, ValueError) as e:
@@ -76,9 +101,9 @@ class SubsetPermutationConfig(PermutationConfig):
         # Require subset_k for subset permutation
         if self.subset_k is None:
             raise ValueError(
-                f"{_ERROR_PREFIX}: subset_k is required for subset permutation. "
-                f"Specify the number of raters per subset (e.g., subset_k=3, "
-                f"subset_k=[2, 3], or subset_k='all')"
+                f"{_ERROR_PREFIX}: subset_k is required for subset "
+                f"permutation. Specify the number of raters per subset "
+                f"(e.g., subset_k=3, subset_k=[2, 3], or subset_k='all')"
             )
 
         # Validate subset_k by type
@@ -87,36 +112,19 @@ class SubsetPermutationConfig(PermutationConfig):
         # Validate that coefficient is subset-capable
         if self.coefficient_to_compute not in SUBSET_PERMUTATION_COEFFICIENTS:
             raise ValueError(
-                f"{_ERROR_PREFIX}: '{self.coefficient_to_compute}' does not support "
-                f"subset permutation. Allowed coefficients: "
+                f"{_ERROR_PREFIX}: '{self.coefficient_to_compute}' does not "
+                f"support subset permutation. Allowed coefficients: "
                 f"{sorted(SUBSET_PERMUTATION_COEFFICIENTS)}"
             )
 
         # Validate that config_of_coefficient matches the coefficient
-        # Map coefficient names to expected config class names
-        expected_config_map = {
-            "fleiss_kappa": "FleissKappaConfig",
-            "gwet_ac1": "GwetAC1Config",
-            "brennan_prediger": "BrennanPredigerConfig",
-            "krippendorff_alpha": "KrippendorffAlphaConfig",
-        }
-
-        expected_config_class = expected_config_map.get(
-            self.coefficient_to_compute
-        )
-        if expected_config_class is None:
-            # This shouldn't happen if contracts are correct, but guard it
-            raise ValueError(
-                f"{_ERROR_PREFIX}: Unknown coefficient '{self.coefficient_to_compute}'"
-            )
-
-        actual_config_class = type(self.config_of_coefficient).__name__
-
-        if actual_config_class != expected_config_class:
+        expected = self._resolve_config_class(self.coefficient_to_compute)
+        if not isinstance(self.config_of_coefficient, expected):
             raise TypeError(
-                f"{_ERROR_PREFIX}: coefficient_to_compute='{self.coefficient_to_compute}' "
-                f"requires config_of_coefficient to be {expected_config_class}, "
-                f"got {actual_config_class}"
+                f"{_ERROR_PREFIX}: coefficient_to_compute="
+                f"'{self.coefficient_to_compute}' requires "
+                f"config_of_coefficient to be {expected.__name__}, "
+                f"got {type(self.config_of_coefficient).__name__}"
             )
 
     # Public API ------------------------------------------------------------- #
@@ -126,14 +134,13 @@ class SubsetPermutationConfig(PermutationConfig):
         """
         Build a subset permutation config from a plain dictionary.
 
-        I do everything the parent's ``_prepare_dict`` does (validate
+        Does everything the parent's ``_prepare_dict`` does (validate
         inputs, normalize YAML aliases, hydrate bootstrap_mean_config),
-        then I hydrate ``config_of_coefficient`` into the correct
+        then hydrates ``config_of_coefficient`` into the correct
         AnalyzerConfig subclass based on ``coefficient_to_compute``.
 
-        If ``coefficient_to_compute`` is not in the subset map, I skip
-        hydration and let ``__post_init__`` reject it with its own clear
-        error message.
+        If ``coefficient_to_compute`` is unknown, hydration is skipped and
+        ``__post_init__`` rejects it with its own clear error message.
 
         Parameters
         ----------
@@ -155,24 +162,9 @@ class SubsetPermutationConfig(PermutationConfig):
         """
         cls._prepare_dict(data_dict)
 
-        # Map subset coefficients to their config classes
-        from .fleiss_kappa_config import FleissKappaConfig
-        from .gwet_ac1_config import GwetAC1Config
-        from .brennan_prediger_config import BrennanPredigerConfig
-        from .krippendorff_alpha_config import KrippendorffAlphaConfig
-
-        config_class_map = {
-            "fleiss_kappa": FleissKappaConfig,
-            "gwet_ac1": GwetAC1Config,
-            "brennan_prediger": BrennanPredigerConfig,
-            "krippendorff_alpha": KrippendorffAlphaConfig,
-        }
-
         # Hydrate config_of_coefficient if it is still a raw dict
         coefficient = data_dict.get("coefficient_to_compute")
-        if coefficient == "scotts_pi":
-            raise ValueError(f"{_ERROR_PREFIX}: {_SCOTTS_PI_NOT_FOR_SUBSETS}")
-        config_class = config_class_map.get(coefficient)
+        config_class = cls._resolve_config_class(coefficient)
 
         if config_class is not None:
             coc = data_dict.get("config_of_coefficient")
@@ -182,10 +174,6 @@ class SubsetPermutationConfig(PermutationConfig):
                 )
 
         return cls(**data_dict)
-
-    def summary(self) -> dict:
-        """Return configuration (version and nested config from parent)."""
-        return super().summary()
 
     # Private helpers -------------------------------------------------------- #
 
@@ -219,12 +207,7 @@ class SubsetPermutationConfig(PermutationConfig):
                     f"{_ERROR_PREFIX}: subset_k list must not be empty"
                 )
             for i, val in enumerate(k):
-                if isinstance(val, bool):
-                    raise TypeError(
-                        f"{_ERROR_PREFIX}: subset_k list elements must be "
-                        f"int, got {type(val).__name__} at index {i}"
-                    )
-                if not isinstance(val, int):
+                if isinstance(val, bool) or not isinstance(val, int):
                     raise TypeError(
                         f"{_ERROR_PREFIX}: subset_k list elements must be "
                         f"int, got {type(val).__name__} at index {i}"

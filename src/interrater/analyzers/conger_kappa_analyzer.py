@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import numpy as np
-
-from .individual_marginal_analyzer import IndividualMarginalAnalyzer, check_complete
+from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
 from ..intermediates.results import CongerKappaResult, HypothesisTestResult
@@ -19,7 +17,6 @@ from .agreement_functions.individual_marginals import (
     conger_parts,
     rater_marginals,
 )
-from ..intermediates.data_profiles import AgreementProfile
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
 from ..intermediates.results.analyzer_results.conger_kappa_result import (
@@ -29,70 +26,71 @@ from ..intermediates.results.analyzer_results.conger_kappa_result import (
 _ERROR_PREFIX = "[CongerKappaAnalyzer] Error"
 
 
-
 class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
     """
     I am the analyzer for Conger's kappa, the multi-rater agreement coefficient
     with individual marginals.
 
-    Conger's kappa (Conger 1980) generalises Cohen's kappa to any number of
-    raters (n >= 2) while preserving each rater's own category distribution in
-    the chance term. Where Fleiss' kappa pools marginal distributions across
-    raters, Conger's kappa subtracts the variance of those distributions from
-    the pooled chance term -- the same principle as Cohen's, extended beyond a
-    single pair.
+    Conger's kappa (Conger 1980) generalizes Cohen's kappa to two or more
+    raters while preserving each rater's own category distribution in
+    the chance term.
 
     At exactly two raters, Conger's kappa reduces to Cohen's unweighted kappa.
 
-    I validate that:
-    - Config is CongerKappaConfig
+    I check that the config is a CongerKappaConfig and that every rater
+    rated every subject, after any injection; my parent refuses ordered or
+    weighted semantics. I supply the coefficient (``_estimate_from_input``)
+    and my result (``_result``); Analyzer does the bootstrap and the
+    permutation test.
 
-    I compute:
-    - Point estimate of Conger's kappa (always unweighted)
-    - Bootstrap confidence interval (percentile or BCa -- no parametric null)
-    - Return CongerKappaResult with all metadata
-
-    There is no NijMatrix path. Conger's kappa reads rater identity -- who said
-    what -- and counts discard that. If you have only counts, you want Fleiss'
+    Conger's kappa reads rater identity (who said what), and counts discard
+    that. If you have only counts, you want Fleiss'
     kappa, not Conger's.
 
-    There is no weighted form. Conger (1980) defined the coefficient for nominal
-    data only; the unweighted constraint is enforced by my config
-    (NoWeightIndividualConfig) and by the agreement function (chance_conger
-    rejects non-identity weights).
+    The package does not implement a weighted form for Conger's kappa. Conger
+    (1980) defined the coefficient for nominal data only. I refuse ordered
+    or weighted semantics (``_refuse_weights_if_unsupported``), and
+    ``conger_kappa`` raises NotImplementedError on non-identity weights.
 
-    There is no parametric null variance. Confidence intervals and hypothesis
-    tests use bootstrap and permutation methods respectively.
+    The package does not implement a parametric null for Conger's kappa, so
+    confidence intervals use bootstrap (percentile or BCa) and hypothesis
+    tests use permutation only.
 
     Attributes
     ----------
     ratings : Ratings
-        The ratings data (from Analyzer, always required).
+        The validated ratings data (from Analyzer).
     balance_profile : BalanceProfile
-        Describes the data structure (from Analyzer).
+        Describes the balance structure of the data (from Analyzer).
     rater_profile : RaterProfile
         Computed from ratings: who the raters are, how much each
         rated, how much each pair overlapped. Always present here:
         this coefficient needs rater identity.
+    weights : None
+        Always None: Conger's kappa has no weighted form here (from
+        Analyzer).
+    estimator_input : EstimatorInput
+        What my coefficient is computed from: category_index and
+        n_categories, with weights=None (from Analyzer).
     config : CongerKappaConfig
         The analysis configuration for Conger's kappa.
-    estimator_input : EstimatorInput
-        Built from ratings, carrying category_index, n_categories, and
-        weights=None (from IndividualMarginalAnalyzer).
 
     References
     ----------
     Conger, A. J. (1980). Integration and generalization of kappas for
-        multiple raters. Psychological Bulletin, 88(2), 322--328.
+        multiple raters. Psychological Bulletin, 88(2), 322-328.
     """
 
-    # Attribute declaration
+    # Label in hypothesis test results
+    _COEFFICIENT_KEY = "conger_kappa"
 
-    # Populated at parent class Analyzer
+    # Attribute declarations
+
+    # Inherited from parent class Analyzer
     ratings: Ratings
     balance_profile: BalanceProfile
     rater_profile: RaterProfile
-    # Populated at parent class IndividualMarginalAnalyzer
+    weights: None
     estimator_input: EstimatorInput
     # Checked at this level
     config: CongerKappaConfig
@@ -101,7 +99,8 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def __init__(self, ratings: Ratings, config: CongerKappaConfig) -> None:
         """
-        Initialize Conger's kappa analyzer: validate config and data.
+        Run the parent's checks, then check the config type and that the
+        data are complete.
 
         Parameters
         ----------
@@ -114,11 +113,13 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
         Raises
         ------
         TypeError
-            If config is not CongerKappaConfig.
+            If ratings is not a Ratings object, or config is not
+            CongerKappaConfig.
         ValueError
-            If ratings is None, or any rating is missing (after injection).
+            If the semantics are ordered or weighted, or any rating is
+            missing (after injection).
         """
-        # Call parent __init__ (validates ratings not None, validates config is
+        # Call parent __init__ (validates ratings and checks that config is
         # IndividualMarginalConfig, computes BalanceProfile, builds
         # EstimatorInput with weights=None)
         try:
@@ -131,7 +132,7 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
         # Complete data only, checked after any injection
         try:
-            check_complete(self.ratings.category_index, "Conger's kappa")
+            self.check_complete(self.ratings.category_index, "Conger's kappa")
         except ValueError as exc:
             raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
 
@@ -139,95 +140,11 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H_0: kappa = 0 using permutation.
+        Test H₀: kappa = 0 by permutation (``_permutation_test``).
 
-        Only "permutation" is supported -- there is no closed-form null
-        variance for Conger's kappa.
-
-        Returns
-        -------
-        HypothesisTestResult
-            Test statistic, p-value, and metadata.
-
-        Raises
-        ------
-        ValueError
-            If config.hypothesis_test_config is None.
-            If method is not "permutation".
+        The package does not implement a parametric null for Conger's kappa.
         """
-        # Guard: hypothesis_test_config must be set
-        if self.config.hypothesis_test_config is None:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis_test_config is None. "
-                f"Set hypothesis_test_config in your config to use "
-                f"hypothesis testing."
-            )
-
-        ht_config = self.config.hypothesis_test_config
-        n_categories = self.ratings.semantics.n_categories
-
-        # Compute point estimate
-        point = conger_kappa(self.estimator_input)
-
-        if ht_config.method == "permutation":
-            # Permutation test: shuffle ratings to build null distribution
-            from .resampling_functions.permutation_resampling import (
-                within_rater_shuffle,
-                pool_and_redistribute,
-            )
-
-            scheme_map = {
-                "within_rater_shuffle": within_rater_shuffle,
-                "pool_and_redistribute": pool_and_redistribute,
-            }
-
-            scheme_fn = scheme_map.get(ht_config.scheme)
-            if scheme_fn is None:
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: unknown permutation scheme "
-                    f"'{ht_config.scheme}'. Expected one of: "
-                    f"{set(scheme_map.keys())}."
-                )
-
-            # Build null distribution
-            null_values = []
-
-            for permuted_array in scheme_fn(
-                self.ratings.category_index,
-                n_permutations=ht_config.n_permutations,
-                random_state=ht_config.random_state,
-            ):
-                ei = EstimatorInput(
-                    category_index=permuted_array,
-                    n_categories=n_categories,
-                )
-                kappa_perm = conger_kappa(ei)
-                null_values.append(kappa_perm)
-
-            null_distribution = np.array(null_values)
-
-            counts = self._permutation_p_value(
-                null_distribution, point, ht_config.alternative
-            )
-
-            return HypothesisTestResult(
-                alpha=ht_config.alpha,
-                reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-                method="permutation",
-                coefficient="conger_kappa",
-                point=point,
-                null_distribution=null_distribution,
-                n_permutations=ht_config.n_permutations,
-                **counts,
-            )
-
-        else:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: unknown hypothesis test method "
-                f"'{ht_config.method}'. Conger's kappa has no closed-form null "
-                f"variance, so only 'permutation' is available. "
-                f"Got '{ht_config.method}'."
-            )
+        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 
@@ -248,11 +165,14 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
 
     def _agreement_parts(self) -> AgreementParts:
         """
-        Po and Pe from the same function conger_kappa is built from, so the
-        result can check that they rebuild the point estimate.
+        Return an object holding Po and Pe, on the same data
+        the point estimate was computed from. This object allows the
+        result object to check it can rebuild its point estimate.
         """
         po, pe = conger_parts(self.estimator_input)
-        return AgreementParts(observed=po, chance=pe, kind="agreement", weighted=False)
+        return AgreementParts(
+            observed=po, chance=pe, kind="agreement", weighted=False
+        )
 
     def _kappa_max(self) -> float | NotComputed:
         """
@@ -260,45 +180,39 @@ class CongerKappaAnalyzer(IndividualMarginalAnalyzer):
         NotComputed with more.
         """
         if self.estimator_input.category_index.shape[1] != 2:
-            return NotComputed(KAPPA_MAX_NOT_COMPUTED)
+            return NotComputed(reason=KAPPA_MAX_NOT_COMPUTED)
         marginals = rater_marginals(self.estimator_input)
         return cohen_kappa_max(marginals[0], marginals[1])
 
-    def _estimate_from_array(self, category_index: np.ndarray) -> float:
+    def _estimate_from_input(self, data: EstimatorInput) -> float:
         """
-        Conger's kappa from a ratings array.
+        Conger's kappa from an EstimatorInput.
 
-        The only coefficient-specific step in my resampling. Everything that
-        draws samples is written once on Analyzer in terms of this.
-
-        I build my own EstimatorInput because the array I am handed is a
-        resample, not the original data: Conger's chance term is computed
-        from each rater's own marginals, so the column positions matter.
+        The only coefficient-specific step in my resampling. Conger's
+        chance term is computed from each rater's own marginals, so the
+        column positions of data matter.
         """
-        ei = EstimatorInput(
-            category_index=category_index,
-            n_categories=self.ratings.semantics.n_categories,
-        )
-        return conger_kappa(ei)
+        return conger_kappa(data)
 
-    def _result(
-        self, point: float, ci, bootstrap_distribution: np.ndarray | None
-    ) -> CongerKappaResult:
+    def _result(self, point: float, ci) -> CongerKappaResult:
         """
-        My result: the point, interval and draws ``estimate()`` (or a
+        My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
 
-        Only percentile and bca intervals: there is no closed-form null
-        variance for Conger's kappa.
+        Only percentile and bca intervals: the package does not implement a
+        parametric null for Conger's kappa.
         """
         return CongerKappaResult(
-            point=point,
+            point_estimate=point,
             confidence_interval=ci,
-            bootstrap_distribution=bootstrap_distribution,
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             parts=self._agreement_parts(),
             kappa_max=self._kappa_max(),
-            agreement_profile=AgreementProfile.build_from_ratings(self.ratings),
+            agreement_profile=self._agreement_profile(),
             ci_method=self.config.ci_method,
+            # No weighted form, so always unweighted
+            weights_type="identity",
+            weight_matrix=None,
+            random_state=self.config.random_state,
         )

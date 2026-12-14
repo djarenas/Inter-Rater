@@ -1,57 +1,41 @@
 """
-Krippendorff's alpha, which is built the other way up.
-
-Every coefficient in the neighbouring modules measures agreement and corrects
-it for chance:
-
-    coefficient = (Po - Pe) / (1 - Pe)
+Krippendorff's alpha, which is built differently than the coefficients
+in group_agreement and individual_marginals.
 
 Alpha measures *disagreement* and compares it with the disagreement chance
 would produce:
 
     alpha = 1 - Do / De
 
-Those are not the same expression rearranged. Two differences make them
-genuinely separate, which is why alpha lives in its own module rather than
-being a fifth entry in ``group_agreement``.
+- Do, observed disagreement: the disagreeing pairs of ratings within each
+  subject rated at least twice, each subject divided by n_i - 1, summed and
+  divided by n:
 
-**The unit is a pair of ratings, not a subject.** Alpha pools every pairable
-pair of ratings across the whole dataset and asks how often those pairs
-disagree. Fleiss computes agreement within each subject and then averages over
-subjects, weighting every subject equally. On balanced data the two routes
-almost coincide; on unbalanced data they separate, because a subject rated by
-six raters offers fifteen pairs and one rated by two offers a single pair.
+      Do = (1/n) Sum_i Sum_{a,b} d_ab c_ia c_ib / (n_i - 1)
 
-**Missing data is handled rather than excluded.** There is no assumption that
-every subject was rated the same number of times, and none that raters were
-assigned by any particular design. A subject rated once contributes no pairs
-and so contributes nothing, but it is not dropped by a rule -- it simply has
-nothing to offer. That is why alpha is the coefficient usually reached for when
-the data is ragged.
+- De, expected disagreement: how often two ratings drawn without
+  replacement from all the pairable ratings would differ:
 
-**The chance term is a sampling correction, not a model of rater behaviour.**
-Fleiss asks what agreement would look like if raters assigned at the observed
-rates and ignored the subject. Alpha asks what disagreement would look like if
-the same multiset of ratings were shuffled across subjects at random, which
-gives a finite-sample correction with an ``n - 1`` in it. On small datasets
-that correction is visible; on large ones it vanishes.
+      De = Sum_{a,b} d_ab n_a n_b / [ n (n - 1) ]
 
-Expect alpha and Fleiss' kappa to be close but not equal, and to separate as
-the data gets thinner or more unbalanced. Neither is approximating the other.
+  c_ia: ratings of subject i in category a. n_a: pairable ratings in
+  category a. n: pairable ratings (``pairable_ratings``). d_ab: the cost of
+  confusing a with b, 1 - W_ab, zero on the diagonal.
+
+Two differences from the kappa family. Pairs are pooled across subjects, so
+a subject with more ratings weighs more (see README). And De draws without
+replacement, which is where the n - 1 comes from.
 
 References
-- Krippendorff2004: Krippendorff, Klaus. *Content Analysis: An Introduction to
-  Its Methodology.* 2nd ed., Sage, 2004, chapter 11.
-- Krippendorff2011: Krippendorff, Klaus. "Computing Krippendorff's
-  alpha-reliability." Departmental Papers, Annenberg School for Communication,
-  University of Pennsylvania, 2011.
+- Krippendorff, K. (2004). Content Analysis: An Introduction to Its
+  Methodology (2nd ed.), chapter 11. Sage.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from ...intermediates.estimator_parts import NijMatrix, Weights
+from ...intermediates.estimator_parts import EstimatorInput, NijMatrix, Weights
 
 # Shared parts -----------------------------------------------------------  #
 
@@ -92,7 +76,7 @@ def observed_disagreement(nij: NijMatrix, weights: Weights | None = None) -> flo
     pairable ratings, which is what weights subjects by how many pairs they
     offered instead of equally. That is the pooling described in the module
     docstring, and it is the first of the two places alpha parts company with
-    Fleiss.
+    the kappa family.
 
     Identity weights make d_ab one for every disagreement and zero on the
     diagonal, which is the unweighted case.
@@ -163,35 +147,27 @@ def expected_disagreement(nij: NijMatrix, weights: Weights | None = None) -> flo
 # Coefficient ------------------------------------------------------------  #
 
 
-def krippendorff_alpha(
-    nij: NijMatrix, weights: Weights | None = None
-) -> float:
+def krippendorff_alpha(data: EstimatorInput) -> float:
     """
     Krippendorff's alpha: one minus observed disagreement over expected.
 
     Krippendorff (2004), chapter 11. Reaches 1 when every pair of ratings of a
     subject agrees, 0 when disagreement is what shuffling would have produced,
-    and goes negative when raters disagree more than chance -- which for alpha
-    means systematically, not merely badly.
+    and goes negative when raters disagree more than chance.
 
-    Takes weights, and unlike the AC1 family it has a published weighted form:
-    the cost of confusing two categories is one minus their weight, entering
-    both terms identically. Identity weights give the nominal case.
+    Counts ``data`` once (``data.nij``, K wide) and reads ``data.weights``.
+    It has a published weighted form: the cost of confusing two categories is
+    one minus their weight, entering both terms identically. Identity weights
+    give the nominal case.
 
     Returns NaN when expected disagreement is zero, which happens when every
-    pairable rating went to one category. That is not a failure to handle: if
-    shuffling the data could not have produced any disagreement, there is
-    nothing for the observed disagreement to be compared against. Bootstrap
+    pairable rating went to one category. Bootstrap
     draws reach this state on heavily skewed data, which is why the resampler
     counts NaNs rather than treating them as zeros.
-
-    **Expect a number close to Fleiss' kappa but not equal to it**, and expect
-    the gap to widen as the data thins or its rater counts vary. The two use
-    different units and different chance models; neither approximates the
-    other.
     """
-    do = observed_disagreement(nij, weights)
-    de = expected_disagreement(nij, weights)
+    nij = data.nij
+    do = observed_disagreement(nij, data.weights)
+    de = expected_disagreement(nij, data.weights)
 
     if np.isnan(do) or np.isnan(de) or np.isclose(de, 0.0):
         return float("nan")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from typing import ClassVar
 
 from .ci_result import CIResult
 
@@ -11,21 +12,21 @@ _ERROR_PREFIX = "[ParametricCIResult] Error"
 _WARNING_PREFIX = "[ParametricCIResult] Warning"
 
 # What the half-width was built from. Only 'null' exists today: the variance of
-# the coefficient under H0, which is what the published formulas give. An
-# unconstrained variance -- estimated at the observed value rather than at zero
-# -- is the natural next entry, and is not implemented.
+# the coefficient under H0. Fleiss, Cohen & Everitt (1969) also give a non-null
+# variance for Cohen's kappa (Eqs. 8 and 13), which is not implemented; Fleiss,
+# Nee & Landis (1979) give none for Fleiss' kappa.
 _VALID_VARIANCE_SOURCES = ("null",)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ParametricCIResult(CIResult):
     """
     I am an interval from a closed-form variance rather than a resampling.
 
     I have no resamples, so nothing about me can fail partway: either the
-    formula applied or it did not. That is why I carry no counts, no method
-    pair and no fallback -- there is no second method for me to fall back to,
-    and nothing for me to disclose about a choice I never made.
+    formula applied or it did not. I carry no counts and cannot fall back:
+    my method is always parametric_null, and when the formula gives no
+    bounds, no method ran.
 
     **Read my width carefully, and I will say so every time I print.** The
     variance I am built from is the *null* variance: the variance of the
@@ -33,37 +34,29 @@ class ParametricCIResult(CIResult):
     That is the right quantity for a hypothesis test, which asks how far from
     zero an estimate is in units of its spread under zero. It is a mismatched
     quantity for a confidence interval, which should use the spread of the
-    estimator at the value actually observed. An estimate far from zero has a
-    different variance than it would have at zero, and I do not know by how
-    much.
+    estimator at the value actually observed. An estimate far from zero can
+    have a different variance than it would have at zero, and I do not know
+    by how much. Fleiss, Cohen & Everitt (1969, p. 324) give the null variance
+    for testing and a separate variance for confidence limits; Fleiss, Nee &
+    Landis (1979, p. 974) give theirs as valid when the null hypothesis is
+    true.
 
-    So I am centred on the point estimate but scaled as though the point
-    estimate were zero. I am kept because that is exactly what several
-    published formulas and several other packages report, which makes me the
-    right object for reproducing a published number or comparing against
-    another implementation. I am the wrong object for reporting the precision
-    of an estimate, and a bootstrap interval is what that calls for.
+    I exist so that an interval built from a published null variance can be
+    reproduced or compared against. I am the wrong object for reporting the
+    precision of an estimate, and a bootstrap interval is what that calls for.
 
-    **How far off is it?** Measured against percentile bootstrap intervals on
-    this package's own datasets, my width runs from about 56% too narrow
-    (Fleiss' kappa on Fleiss 1971 and on SR1 prelim) to 29% too wide (Cohen's
-    kappa on Gwet cont3x3). The direction depends on the coefficient, so
-    there is no correction factor to apply and no safe direction to assume.
-
-    **I warn on construction, and again every time I print.** Unlike
-    BootstrapCIResult, which stays quiet about its resample count because one
-    pairwise analysis builds C(n,2) of me and fifteen identical warnings
-    teach people to filter warnings, there is exactly one of me per analysis,
-    and I only exist because somebody asked for a non-default method. The
-    config warns too, earlier, about the parameter -- that one says where the
-    knob is, this one says how wrong the number is. Different facts are
-    useful at the two moments.
+    I warn once when I am built, and my printout carries the caveat. The
+    config warns earlier, when parametric_null is chosen. There is one of me
+    per analysis, so the warning does not repeat.
 
     Attributes
     ----------
     variance_source : str
         Which variance produced my half-width. 'null' is the variance under
         H0: coefficient = 0.
+    variance_reference : str
+        Where the variance formula comes from, e.g. "Fleiss, Nee & Landis
+        (1979), Eq. 12". I print it.
 
     See Also
     --------
@@ -72,35 +65,52 @@ class ParametricCIResult(CIResult):
         spread at the observed value rather than at zero.
     """
 
+    # The method I can report
+    _METHODS: ClassVar[frozenset[str]] = frozenset({"parametric_null"})
+
+    # Attribute declarations
+
+    # Inherited from parent class CIResult
+    lower: float
+    upper: float
+    alpha: float
+    method_intended: str
+    method_used: str | None
+
+    # Populated at this level
     variance_source: str
+    variance_reference: str
 
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
         """Validate my attributes after construction, before I freeze."""
 
-        if self.variance_source not in _VALID_VARIANCE_SOURCES:
-            raise ValueError(
-                f"{_ERROR_PREFIX}: variance_source must be one of "
-                f"{list(_VALID_VARIANCE_SOURCES)}, got {self.variance_source!r}"
-            )
-
-        # Parent validates the bounds and the level, and coerces them
+        # Parent validates the bounds, alpha and both methods
         try:
             super().__post_init__()
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
+        if self.variance_source not in _VALID_VARIANCE_SOURCES:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: variance_source must be one of "
+                f"{list(_VALID_VARIANCE_SOURCES)}, got {self.variance_source!r}"
+            )
+        if not isinstance(self.variance_reference, str) or not self.variance_reference.strip():
+            raise ValueError(
+                f"{_ERROR_PREFIX}: variance_reference must name the formula's "
+                f"source, e.g. 'Fleiss, Nee & Landis (1979), Eq. 12'; got "
+                f"{self.variance_reference!r}"
+            )
+
         # Last, so that an invalid interval raises rather than warning first.
         if self.variance_source == "null":
             warnings.warn(
                 f"{_WARNING_PREFIX}: this interval is centred on your "
-                f"estimate but scaled as though that estimate were zero -- "
-                f"its width comes from the variance under H0: kappa = 0. "
-                f"Measured against percentile bootstrap intervals on this "
-                f"package's datasets, that width runs from about 56% too "
-                f"narrow (Fleiss) to 29% too wide (Cohen), and the direction "
-                f"depends on the coefficient. Treat it as a reproduction of "
+                f"estimate but scaled as though that estimate were zero; "
+                f"its width comes from the variance under H0: coefficient "
+                f"= 0. Treat it as a reproduction of "
                 f"the published formula, not as this estimate's uncertainty.",
                 UserWarning,
                 stacklevel=5,
@@ -115,8 +125,9 @@ class ParametricCIResult(CIResult):
         The caveat travels with the number rather than living only in the
         documentation, because the number is what gets copied into a table:
 
-            [0.401, 0.639] (95% CI, null variance -- width assumes kappa = 0,
-                            reproduction only)
+            [0.401, 0.639] (95% CI, method: parametric null, null variance
+                            of Fleiss, Nee & Landis (1979), Eq. 12; width
+                            assumes coefficient = 0, reproduction only)
 
         I stay on one line. Whoever holds me prints me inside their own
         single-line description, so the full account belongs in the warning
@@ -128,10 +139,16 @@ class ParametricCIResult(CIResult):
             if self.is_defined else "[undefined]"
         )
         caveat = (
-            "null variance -- width assumes kappa = 0, reproduction only"
-            if self.variance_source == "null" else self.variance_source
+            f"null variance of {self.variance_reference}; width assumes "
+            f"coefficient = 0, reproduction only"
+            if self.variance_source == "null"
+            else f"{self.variance_source} variance of {self.variance_reference}"
         )
-        return f"{bounds} ({self.confidence_level:.0%} CI, {caveat})"
+        method = (
+            "method: parametric null" if self.method_used is not None
+            else "method: none [parametric null requested]"
+        )
+        return f"{bounds} ({self.confidence_level:.0%} CI, {method}, {caveat})"
 
     def summary(self) -> dict:
         """
@@ -141,7 +158,9 @@ class ParametricCIResult(CIResult):
         -------
         dict
             Keys: 'lower', 'upper' (float), 'alpha', 'confidence_level'
-            (float), 'is_defined' (bool), 'variance_source' (str).
+            (float), 'is_defined' (bool), 'method_intended' (str),
+            'method_used' (str or None), 'variance_source',
+            'variance_reference' (str).
         """
         return {
             "lower":            self.lower,
@@ -149,5 +168,8 @@ class ParametricCIResult(CIResult):
             "alpha":            self.alpha,
             "confidence_level": self.confidence_level,
             "is_defined":       self.is_defined,
+            "method_intended":  self.method_intended,
+            "method_used":      self.method_used,
             "variance_source":  self.variance_source,
+            "variance_reference": self.variance_reference,
         }

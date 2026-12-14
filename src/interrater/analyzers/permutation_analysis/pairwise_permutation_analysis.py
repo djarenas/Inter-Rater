@@ -1,12 +1,12 @@
-"""Pairwise permutation analysis -- runs a coefficient across every
+"""Pairwise permutation analysis. Runs a coefficient across every
 C(n_raters, 2) rater pair.
 
-I execute the three computations described in README.md:
+Runs the three computations described in README.md:
 
 - A (observed): coefficient for each pair, subjects per pair, mean.
 - B (per-pair bootstrap): resample subjects within each pair, produce
   per-pair distributions and CIs.
-- C (mean bootstrap): correlated (global resample, all pairs on the
+- C (mean bootstrap, optional): correlated (global resample, all pairs on the
   same draw) or independent (sample from B's per-pair distributions,
   picked while B runs; see IndependentMeanDraws).
 
@@ -22,15 +22,23 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ...contracts import EMPTY
-from ...intermediates.results.ci_results import BootstrapCIResult
-from .permutation_analysis import IndependentMeanDraws, PermutationAnalysis
+from ...intermediates.results.ci_results import (
+    BootstrapCIResult,
+    EmptyBootstrapCIResult,
+)
+from .independent_mean_draws import IndependentMeanDraws
+from .permutation_analysis import PermutationAnalysis
 
 if TYPE_CHECKING:
     from ...data_objects.ratings import Ratings
+    from ...intermediates.data_profiles.balance_profile import BalanceProfile
+    from ...intermediates.data_profiles.rater_profile import RaterProfile
+    from ...intermediates.estimator_parts.estimator_input import EstimatorInput
     from ...intermediates.results.permutation_results.pairwise_permutation_result import (
         PairwisePermutationResult,
     )
     from ..configs.pairwise_permutation_config import PairwisePermutationConfig
+    from .rater_combinations import Estimator
 
 _ERROR_PREFIX = "[PairwisePermutationAnalysis] Error"
 
@@ -39,14 +47,25 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
     """
     I run a pairwise coefficient across every C(n_raters, 2) rater pair.
 
-    I inherit from PermutationAnalysis -- validation, EstimatorInput,
-    estimator resolution, and ``_compute_ci`` are already done. I own
-    ``run()``, which executes Computations A, B, and C and returns a
+    The parent already validated the ratings and config, applied the
+    injection, built the profiles and the EstimatorInput (the ratings with
+    K and weights), and resolved the estimator. I own ``run()``, which
+    executes Computations A, B, and C and returns a
     ``PairwisePermutationResult``.
 
     A and B run always (the analyzer config requires n_resamples >= 1).
     C runs if ``bootstrap_mean_config`` is not None.
     """
+
+    # Attribute declarations
+
+    # Inherited from parent class PermutationAnalysis
+    ratings: Ratings
+    config: PairwisePermutationConfig
+    balance_profile: BalanceProfile
+    rater_profile: RaterProfile
+    estimator_input: EstimatorInput
+    estimator: Estimator
 
     # Constructor -------------------------------------------------------- #
 
@@ -66,10 +85,14 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         Raises
         ------
         TypeError
-            If config is not PairwisePermutationConfig.
+            If config is not PairwisePermutationConfig, or ratings is not
+            Ratings.
         ValueError
             If the run would compute the coefficient more than
-            config.max_evaluations times.
+            config.max_evaluations times, or the parent refuses the data
+            (Conger's kappa on incomplete data, balanced_data_only on an
+            unbalanced panel, or weights on a coefficient without a
+            weighted form).
         """
         from ..configs.pairwise_permutation_config import (
             PairwisePermutationConfig as _PPC,
@@ -102,14 +125,13 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         """
         Execute pairwise permutation analysis.
 
-        Runs Computation A (always), B (if per-pair bootstrap requested),
-        and C (if mean bootstrap requested). Assembles all results into
-        a ``PairwisePermutationResult``.
+        Runs Computations A and B (always) and C (if bootstrap_mean_config
+        is set). Assembles all results into a ``PairwisePermutationResult``.
 
         Returns
         -------
         PairwisePermutationResult
-            Observed values, optional per-pair bootstrap, optional mean
+            Observed values, per-pair bootstrap, and the optional mean
             bootstrap.
         """
         from ...intermediates.results.permutation_results.pairwise_permutation_result import (
@@ -138,24 +160,22 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         )
 
         # Computation B -- always
-        pairwise_distributions, pairwise_cis = (
+        pairwise_cis = (
             self._compute_per_pair_bootstrap(pairwise_values, independent)
         )
 
         # Computation C -- if mean bootstrap requested
-        mean_distribution = None
         mean_ci = None
         mean_method = None
         if bmc is not None:
             mean_method = bmc.method
-            mean_distribution, mean_ci = self._compute_mean_bootstrap(
+            mean_ci = self._compute_mean_bootstrap(
                 independent, mean_over_pairs, defined_pairs
             )
 
         n_pairs = len(pairwise_values)
         pair_results = self._unit_results(
             pairwise_values, subjects_per_pair, pairwise_cis,
-            pairwise_distributions,
         )
 
         return PairwisePermutationResult(
@@ -164,12 +184,12 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             balance_profile=self.balance_profile,
             rater_profile=self.rater_profile,
             **self._weights_record(),
+            random_state=coc.random_state,
             pair_results=pair_results,
             n_pairs=n_pairs,
             mean_over_pairs=mean_over_pairs,
             bootstrap_mean_method=mean_method,
             bootstrap_ci_of_mean=mean_ci,
-            bootstrap_distribution_of_mean=mean_distribution,
         )
 
     # Private helpers ---------------------------------------------------- #
@@ -180,7 +200,7 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         """
         Computation A: observed values on actual data.
 
-        Calls ``over_pairs`` for per-pair coefficients,
+        Calls ``estimate_pairs`` for per-pair coefficients,
         ``subjects_per_subset`` for per-pair subject counts, and
         ``mean_over_subsets`` for the NaN-skipping mean across pairs.
 
@@ -189,13 +209,13 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         tuple[dict, dict, float]
             (pairwise_values, subjects_per_pair, mean_over_pairs)
         """
-        from ..agreement_functions.rater_combinations import (
+        from .rater_combinations import (
             mean_over_subsets,
-            over_pairs,
+            estimate_pairs,
             subjects_per_subset,
         )
 
-        pairwise_values = over_pairs(
+        pairwise_values = estimate_pairs(
             self.estimator_input, self.estimator
         )
         subjects_per_pair = subjects_per_subset(
@@ -209,7 +229,7 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         self,
         pairwise_values: dict,
         independent: IndependentMeanDraws | None,
-    ) -> tuple[dict | None, dict]:
+    ) -> dict:
         """
         Computation B: per-pair bootstrap.
 
@@ -222,8 +242,10 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         pair from ``config_of_coefficient.random_state``, so each pair
         gets a reproducible but independent RNG stream.
 
-        Pairs with fewer than 2 shared subjects cannot be bootstrapped
-        and receive NaN distributions and CIs.
+        Pairs with fewer than 2 shared subjects have nothing to resample.
+        They receive a NaN distribution and an interval whose
+        ``method_used`` is None: no method ran, which is a different
+        statement from an interval that could not be computed.
 
         Each pair's draws are used for its interval and, for the
         independent mean, picked from; then they are kept only if
@@ -240,11 +262,9 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
 
         Returns
         -------
-        tuple[dict | None, dict]
-            (pairwise_distributions, pairwise_cis)
-            distributions: dict[pair -> np.ndarray of shape (n_resamples,)],
-            or None when keep_draws is false
-            cis: dict[pair -> BootstrapCIResult]
+        dict[pair -> BootstrapCIResult]
+            Each pair's interval, holding its draws, or NotComputed in their
+            place when keep_draws is false.
         """
         coc = self.config.config_of_coefficient
         n_resamples = coc.n_resamples
@@ -253,16 +273,15 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         keep_draws = self.config.keep_draws
 
         # Every draw and jackknife value obeys the one rule for whether a
-        # pair has a coefficient (unit_problem)
-        from ..agreement_functions.rater_combinations import estimate_unit
+        # pair has a coefficient (subset_problem)
+        from .rater_combinations import estimate_subset
 
         # Spawn one child seed per pair for reproducibility
         ss = np.random.SeedSequence(coc.random_state)
         pairs = sorted(pairwise_values.keys())
         child_seeds = ss.spawn(len(pairs))
 
-        distributions: dict[tuple, np.ndarray] = {}
-        cis: dict[tuple, tuple[float, float]] = {}
+        cis: dict[tuple, BootstrapCIResult] = {}
 
         for pair, seed in zip(pairs, child_seeds):
             rng = np.random.default_rng(seed)
@@ -277,21 +296,21 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             shared = np.flatnonzero(present[:, 0] & present[:, 1])
 
             if shared.size < 2:
-                # Two raters with fewer than two subjects in common have no
-                # coefficient to resample. Every draw fails, so no method
-                # runs -- which the result states rather than implying with
-                # a pair of NaNs.
-                if keep_draws:
-                    distributions[pair] = np.full(n_resamples, np.nan)
-                cis[pair] = BootstrapCIResult(
+                # Fewer than two shared subjects: no coefficient, so every
+                # draw fails and no method runs. The result says so instead
+                # of carrying bare NaNs.
+                cis[pair] = EmptyBootstrapCIResult(
                     lower=float("nan"),
                     upper=float("nan"),
                     alpha=alpha,
-                    n_resamples=n_resamples,
-                    n_failed=n_resamples,
                     method_intended=ci_method,
                     method_used=None,
+                    n_resamples=n_resamples,
+                    n_failed=n_resamples,
+                    draws=np.full(n_resamples, np.nan),
                 )
+                if not keep_draws:
+                    cis[pair] = self._without_draws(cis[pair])
                 continue
 
             # Bootstrap loop: resample shared subjects with replacement
@@ -300,23 +319,20 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
                 resampled = rng.choice(
                     shared, size=shared.size, replace=True
                 )
-                draws[b] = estimate_unit(
+                draws[b] = estimate_subset(
                     pair_data.take_subjects(resampled), self.estimator
                 )
 
             if independent is not None:
                 independent.add(pair, draws)
-            if keep_draws:
-                distributions[pair] = draws
             point = pairwise_values[pair]
 
-            # The jackknife leaves out the subjects this pair was computed
-            # from -- `shared`, not every subject. A subject the pair never
-            # rated cannot influence the pair's coefficient, so including it
-            # would contribute a deviation representing no influence at all.
+            # BCa's jackknife uses only the pair's shared subjects (see
+            # README.md, "BCa for a pair: Use only the subjects shared by
+            # the pair").
             def _jackknife(pd=pair_data, sh=shared) -> np.ndarray:
                 return np.array([
-                    estimate_unit(
+                    estimate_subset(
                         pd.take_subjects(np.delete(sh, i)),
                         self.estimator,
                     )
@@ -326,29 +342,34 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             cis[pair] = self._compute_ci(
                 draws, point, ci_method, alpha, jackknife_fn=_jackknife
             )
+            # The interval checked its bounds against the draws when it was
+            # built; with keep_draws false they go now, one pair at a time
+            if not keep_draws:
+                cis[pair] = self._without_draws(cis[pair])
 
-        return (distributions if keep_draws else None), cis
+        return cis
 
     def _compute_mean_bootstrap(
         self,
         independent: IndependentMeanDraws | None,
         mean_over_pairs: float,
         defined_pairs: list,
-    ) -> tuple[np.ndarray, tuple[float, float]]:
+    ) -> BootstrapCIResult:
         """
         Computation C: mean bootstrap.
 
         Two paths based on ``bootstrap_mean_config.method``:
 
         **Correlated:** Resample subjects globally. For each draw,
-        recompute all C(n,2) pair coefficients on the same resampled
+        recompute all C(n_raters, 2) pair coefficients on the same resampled
         subjects, then average. Preserves the correlation between pairs
-        sharing a rater. Cost: n_resamples x C(n,2).
+        sharing a rater. Cost: n_resamples x C(n_raters, 2).
 
         **Independent:** Sample from B's per-pair distributions. For
         each draw, pick one value from each pair's bootstrap
-        distribution, average. Treats pairs as independent -- the CI
-        will be narrower than correlated and may underestimate variance.
+        distribution, average. Ignores the covariance between pairs
+        sharing a rater, so when that covariance is positive the interval
+        is too narrow.
         Cost: 0 estimator calls; the picks were made while B ran (see
         IndependentMeanDraws), so here they are only read off.
 
@@ -366,10 +387,8 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
 
         Returns
         -------
-        tuple[np.ndarray, tuple[float, float]]
-            (mean_distribution, mean_ci)
-            distribution: shape (n_resamples,)
-            ci: (lower, upper)
+        BootstrapCIResult
+            The mean's interval, holding its draws.
         """
         # The mean uses the coefficient's draw count, interval method, level
         # and seed. The per-combination draws use child streams spawned from
@@ -392,10 +411,10 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
                 f"'independent'."
             )
 
-        # Only the correlated mean has a jackknife. It resamples subjects, so
-        # leaving one subject out is meaningful. The independent mean
-        # resamples from the per-pair distributions and never touches a
-        # subject, so there is nothing to leave out.
+        # BCa needs a jackknife. The correlated mean resamples subjects, so
+        # leaving out one subject at a time matches it. The independent mean
+        # resamples per-pair draws, not subjects, so it has no jackknife and
+        # _compute_ci refuses BCa for it.
         jackknife_fn = (
             (lambda: self._mean_jackknife_correlated(defined_pairs))
             if bmc.method == "correlated" else None
@@ -409,17 +428,16 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             jackknife_fn=jackknife_fn,
         )
 
-        return mean_distribution, mean_ci
+        return mean_ci
 
     def _mean_jackknife_correlated(self, defined_pairs: list) -> np.ndarray:
         """
-        Leave-one-subject-out means, for the correlated mean's acceleration.
+        Calculate leave-one-subject-out means, for the correlated mean's
+        acceleration.
 
-        The counterpart of ``_mean_bootstrap_correlated``: that one resamples
-        all subjects with replacement and averages every pair's coefficient
-        on each draw, so this one drops a single subject and does the same.
-        The unit left out matches the unit resampled, which is what makes the
-        acceleration describe the right quantity.
+        For each subject in turn: remove it from the whole panel, compute every
+        pair's coefficient, and average over defined_pairs. This matches
+        ``_mean_bootstrap_correlated``, which resamples the whole panel.
 
         Parameters
         ----------
@@ -433,9 +451,9 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             Shape (n_subjects,). NaN entries mark leave-one-out data on which
             a defined pair became undefined.
         """
-        from ..agreement_functions.rater_combinations import (
+        from .rater_combinations import (
             mean_over_same_subsets,
-            over_pairs,
+            estimate_pairs,
         )
 
         n_subjects = self.estimator_input.n_subjects
@@ -443,7 +461,7 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
 
         return np.array([
             mean_over_same_subsets(
-                over_pairs(
+                estimate_pairs(
                     self.estimator_input.take_subjects(
                         np.delete(all_rows, i)
                     ),
@@ -483,9 +501,9 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
         np.ndarray
             Mean coefficient per draw, shape (n_resamples,).
         """
-        from ..agreement_functions.rater_combinations import (
+        from .rater_combinations import (
             mean_over_same_subsets,
-            over_pairs,
+            estimate_pairs,
         )
 
         n_subjects = self.estimator_input.n_subjects
@@ -498,7 +516,7 @@ class PairwisePermutationAnalysis(PermutationAnalysis):
             resampled_data = self.estimator_input.take_subjects(
                 resampled_rows
             )
-            pair_values = over_pairs(resampled_data, self.estimator)
+            pair_values = estimate_pairs(resampled_data, self.estimator)
             mean_draws[b] = mean_over_same_subsets(pair_values, defined_pairs)
 
         return mean_draws
