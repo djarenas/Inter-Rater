@@ -14,7 +14,8 @@ _VALID_ALTERNATIVES = {"two-sided", "greater", "less"}
 @dataclass(frozen=True, kw_only=True)
 class HypothesisTestConfig:
     """
-    I am the configuration for hypothesis testing against H₀: coefficient = 0.
+    I am the configuration for hypothesis testing against H₀: raters rate
+    independently. For the kappa family and alpha that is coefficient = 0.
 
     I define the method, permutation scheme, and parameters for hypothesis
     testing. I am stored as an optional attribute on AnalyzerConfig and read

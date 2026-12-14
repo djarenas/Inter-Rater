@@ -106,7 +106,7 @@ These generate null distributions by shuffling without replacement. Conceptually
 
 All three keep the missing-data structure exactly: they move only answers that were given, and put them back only into cells that were rated. No answer lands on a subject its rater was not shown, every rater keeps their workload, and every subject keeps its number of ratings. Which cells are empty is the design of the study; a generic routine that fills the gaps, or drops incomplete rows, tests a different study from yours, and nothing in its output says so.
 
-`within_rater_shuffle` and `pool_and_redistribute` are the schemes for testing H₀: coefficient = 0 (`HypothesisTestConfig.scheme`). `within_subject_shuffle` is not: it keeps the agreement, so it cannot test that.
+`within_rater_shuffle` and `pool_and_redistribute` are the schemes for testing H₀: raters rate independently (`HypothesisTestConfig.scheme`). For the kappa family and alpha that is coefficient = 0; AC1 and Brennan-Prediger are not 0 under it. `within_subject_shuffle` is not a scheme for this test: it keeps the agreement, so it cannot test independence.
 
 #### `within_rater_shuffle(category_index, n_resamples=5000, random_state=42)`
 

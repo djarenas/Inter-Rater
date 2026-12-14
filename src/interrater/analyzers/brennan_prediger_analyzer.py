@@ -123,9 +123,12 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H₀: Brennan-Prediger = 0 by permutation (``_permutation_test``).
+        Test H₀: raters rate independently, by permutation
+        (``_permutation_test``).
 
-        The package does not implement a parametric null for Brennan-Prediger.
+        Brennan-Prediger is not 0 under that null, so the printed result
+        states the null in words and gives the mean of the shuffles. The
+        package does not implement a parametric null for Brennan-Prediger.
         """
         return self._permutation_test()
 

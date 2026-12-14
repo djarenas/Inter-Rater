@@ -50,7 +50,8 @@ class AnalyzerConfig:
         (``convergence_test`` is accepted in YAML as an alias).
     hypothesis_test_config : HypothesisTestConfig | None, default None
         Optional configuration for hypothesis testing against
-        H₀: coefficient = 0. When set, defines the method (permutation or
+        H₀: raters rate independently (coefficient = 0 for the kappa family
+        and alpha). When set, defines the method (permutation or
         parametric_null), permutation scheme, and number of permutations.
         None means no hypothesis test.
     injection : tuple[InjectorConfig, ...] | None, default None

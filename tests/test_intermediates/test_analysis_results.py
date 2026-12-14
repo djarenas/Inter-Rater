@@ -1352,6 +1352,46 @@ class TestHypothesisTestResultCoefficientAndWeights:
 class TestHypothesisTestResultStr:
     """The two printouts, parametric and permutation."""
 
+    # The shuffles' mean in _permutation_test, NaN left out: 0.25 / 9
+    _NULL_MEAN = "0.028"
+
+    @pytest.mark.parametrize("name, printed", [
+        ("gwet_ac1", "Gwet's AC1"),
+        ("brennan_prediger", "Brennan-Prediger"),
+    ])
+    def test_not_zero_under_independence_states_the_null(self, name, printed):
+        """AC1 and Brennan-Prediger are not 0 for independent raters: the
+        line names the null in words and gives the mean of the shuffles."""
+        assert str(_permutation_test(coefficient_name=name)).startswith(
+            f"H₀: raters rate independently ({printed} null mean "
+            f"{self._NULL_MEAN}), two-sided p = 0.600000"
+        )
+
+    def test_ac2_keeps_its_weighting(self):
+        r = _permutation_test(
+            coefficient_name="gwet_ac1", weights_type="quadratic",
+            weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
+        )
+        assert str(r).startswith(
+            f"H₀: raters rate independently (Gwet's AC1 (quadratic weights) "
+            f"null mean {self._NULL_MEAN}),"
+        )
+
+    @pytest.mark.parametrize("name, printed", [
+        ("fleiss_kappa", "Fleiss' κ"),
+        ("scotts_pi", "Scott's π"),
+        ("cohen_kappa", "Cohen's κ"),
+        ("conger_kappa", "Conger's κ"),
+        ("light_kappa", "Light's κ"),
+        ("krippendorff_alpha", "Krippendorff's α"),
+    ])
+    def test_zero_under_independence_says_equals_zero(self, name, printed):
+        """The kappa family and alpha are 0 for independent raters, so the
+        line keeps "= 0" and gives no null mean."""
+        line = str(_permutation_test(coefficient_name=name))
+        assert line.startswith(f"H₀: {printed} = 0, ")
+        assert "null mean" not in line
+
     def test_parametric_format(self):
         assert str(_parametric_test()) == (
             "H₀: Fleiss' κ = 0, z = 3.42, two-sided p = 0.000600 (method: "

@@ -77,7 +77,9 @@ Fields every analyzer shares:
   `null` is refused. `ConvergenceTestConfig` (in
   `convergence_test_config.py`) is a stub with no fields
 - `hypothesis_test_config` (HypothesisTestConfig | None, default None): test
-  against H₀: coefficient = 0
+  against H₀: raters rate independently. For the kappa family and alpha that
+  is coefficient = 0; AC1 and Brennan-Prediger are not 0 under it, and their
+  printed result gives the mean of the shuffles
 - `injection` (tuple[InjectorConfig, ...] | None, default None): injection
   steps applied to the ratings before analysis; a single config or a list is
   normalized to a tuple

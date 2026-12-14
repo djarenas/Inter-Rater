@@ -277,6 +277,14 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- A permutation test on Gwet's AC1 or Brennan-Prediger printed
+  "H₀: Gwet's AC1 = 0", but a shuffle tests whether raters rate
+  independently, and these two are not 0 under that null (with 90%
+  prevalence, independent raters give AC1 near 0.78). The p-value was
+  right; the label was not. Their printed result now reads "H₀: raters
+  rate independently (Gwet's AC1 null mean 0.788)". The kappa family and
+  alpha are 0 under independence and still print "= 0".
+
 - Ordered or weighted semantics with two categories crashed every
   weightable coefficient (Fleiss, AC1, Brennan-Prediger, alpha, Cohen) and
   the pairwise and subset analyses, after the bootstrap had run. With two

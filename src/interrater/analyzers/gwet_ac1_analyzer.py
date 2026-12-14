@@ -123,9 +123,12 @@ class GwetAC1Analyzer(GroupAnalyzer):
 
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test H₀: AC1 = 0 by permutation (``_permutation_test``).
+        Test H₀: raters rate independently, by permutation
+        (``_permutation_test``).
 
-        The package does not implement a parametric null for AC1.
+        AC1 is not 0 under that null, so the printed result states the null
+        in words and gives the mean of the shuffles. The package does not
+        implement a parametric null for AC1.
         """
         return self._permutation_test()
 

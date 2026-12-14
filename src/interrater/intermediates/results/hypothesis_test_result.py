@@ -17,6 +17,11 @@ _PERMUTATION_FIELDS = (
     "n_usable", "n_at_or_above", "n_at_or_below",
 )
 
+# A permutation test's null is "raters rate independently". For these chance
+# models the coefficient is not 0 under that null, so the printout states the
+# null in words and gives the mean of the shuffles instead of "= 0".
+_NOT_ZERO_UNDER_INDEPENDENCE = ("gwet", "uniform")
+
 
 @dataclass(frozen=True, kw_only=True)
 class HypothesisTestResult:
@@ -467,12 +472,23 @@ class HypothesisTestResult:
             (method: permutation, 5000 permutations, within_rater_shuffle,
             seed 42), reject at α = 0.05. Two-sided p is twice the smaller
             one-sided p (Fisher's rule; Kulinskaya 2008)
+        Permutation, a coefficient that is not 0 under independence:
+            H₀: raters rate independently (Gwet's AC1 null mean 0.788),
+            greater p = 0.304848 (method: permutation, 5000 permutations,
+            within_rater_shuffle, seed 42), fail to reject at α = 0.05
+
+        A permutation test's null is that raters rate independently. For
+        the kappa family and alpha that means the coefficient is 0, so the
+        line says "= 0". Gwet's AC1 and Brennan-Prediger are not 0 under
+        independence, so for them the line states the null in words and
+        gives the mean of the shuffles.
         """
         from .analyzer_results import result_class_for
 
         # The coefficient as every other result prints it, e.g. "Fleiss' κ",
         # with its weighting when it has one
-        tested = result_class_for(self.coefficient_name).PRINTED_NAME
+        result_class = result_class_for(self.coefficient_name)
+        tested = result_class.PRINTED_NAME
         if self.weights_type != "identity":
             tested += f" ({self.weights_type} weights)"
 
@@ -502,8 +518,16 @@ class HypothesisTestResult:
             "rule; Kulinskaya 2008)"
             if self.alternative == "two-sided" else ""
         )
+        if result_class.CHANCE_MODEL in _NOT_ZERO_UNDER_INDEPENDENCE:
+            null_mean = float(np.nanmean(self.null_distribution))
+            hypothesis = (
+                f"H₀: raters rate independently ({tested} null mean "
+                f"{null_mean:.3f})"
+            )
+        else:
+            hypothesis = f"H₀: {tested} = 0"
         return (
-            f"H₀: {tested} = 0, {p_str} (method: permutation, {draws}, "
+            f"{hypothesis}, {p_str} (method: permutation, {draws}, "
             f"{self.scheme}, seed {self.random_state}), "
             f"{decision} at α = {self.alpha}{note}"
         )

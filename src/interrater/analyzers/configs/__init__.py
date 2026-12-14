@@ -24,7 +24,8 @@ Hierarchy:
     └── SubsetPermutationConfig
 
 Supporting types:
-  HypothesisTestConfig (hypothesis testing against H₀: coefficient = 0)
+  HypothesisTestConfig (hypothesis testing against H₀: raters rate
+  independently)
   PermutationBootstrapMeanConfig (mean-level bootstrap for permutation)
 """
 
