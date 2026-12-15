@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "interrater"
-version = "2.2.0"
-description = "Inter-rater agreement for systematic reviews: auditable cleaning, bootstrap intervals, and synthetic raters for sensitivity analysis"
+version = "2.2.1.dev0"
+description = "Inter-rater agreement for rating tasks without ground truth, such as systematic reviews, diagnosis, content coding and education: auditable cleaning, bootstrap intervals, every pair of raters, and synthetic raters for sensitivity analysis"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
@@ -17,6 +17,8 @@ keywords = [
     "inter-rater-reliability",
     "interrater-agreement",
     "systematic-review",
+    "content-analysis",
+    "annotation",
     "cohens-kappa",
     "fleiss-kappa",
     "krippendorff-alpha",

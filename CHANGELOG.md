@@ -6,6 +6,18 @@ The package is in beta (see the PyPI classifier). Versions are numbered
 major.minor.patch, but until a stable release any version may contain
 breaking changes; they are listed under "Breaking".
 
+## [Unreleased]
+
+### Changed
+
+- The PyPI description no longer says the package is for systematic
+  reviews only: it names rating tasks without ground truth, with
+  systematic reviews as one example. Keywords add `content-analysis` and
+  `annotation`.
+- Example data: a leftover `# weighting: quadratic` comment is removed
+  from `SR1_OSF2018/SR1_main_semantics.yaml` and
+  `Gwet_example/gwet_cont3x3_semantics.yaml`.
+
 ## [2.2.0] - 2026-12-13
 
 ### Breaking
