@@ -213,6 +213,8 @@ def cohen_null_variance(
         If n_subjects is not positive.
         If weight_matrix has wrong shape.
         If denominator is zero (perfect marginal concentration).
+        If the variance is zero: one rater used a single category, so kappa
+        is 0 by construction and there is no null spread to test against.
 
     References
     ----------
@@ -301,6 +303,16 @@ def cohen_null_variance(
             f"{_ERROR_PREFIX}: denominator is zero. This happens when "
             f"Pe_w = 1, i.e. chance agreement is perfect because all "
             f"probability mass concentrates on one category."
+        )
+    # One rater on a single category makes the numerator exactly zero; in
+    # floating point it comes out as rounding noise of either sign, and a
+    # z built on it would be infinite or NaN.
+    if numerator <= 1e-12:
+        raise ValueError(
+            f"{_ERROR_PREFIX}: the null variance is zero. This happens when "
+            f"one rater used a single category: kappa is then 0 by "
+            f"construction and has no null spread to test against. Use the "
+            f"permutation test, or a bootstrap interval."
         )
 
     return numerator / denominator

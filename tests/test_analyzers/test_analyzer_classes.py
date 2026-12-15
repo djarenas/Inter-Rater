@@ -1842,3 +1842,51 @@ class TestTwoOrderedCategories:
         assert result.weights_type == "custom"
         expected = CohenKappaAnalyzer(plain, config).estimate().point_estimate
         assert result.point_estimate == pytest.approx(expected, abs=1e-12)
+
+
+class TestCohenConstantRater:
+    """
+    One rater uses a single category: Cohen's kappa is 0 and its null
+    variance is 0. The parametric test and interval are refused instead of
+    printing an infinite z; the permutation test still answers.
+    """
+
+    @staticmethod
+    def _ratings():
+        index = np.array(
+            [[0, 0], [0, 1], [0, 2], [0, 1], [0, 1], [0, 0]], dtype=np.int8
+        )
+        return clean_ratings(
+            category_index=index,
+            semantics=RatingsSemantics(
+                raters=["a", "b"], categories=UnorderedCategories(("x", "y", "z")),
+            ),
+        )
+
+    def test_parametric_test_refused(self):
+        from interrater import HypothesisTestConfig
+        config = CohenKappaConfig(
+            n_resamples=50,
+            hypothesis_test_config=HypothesisTestConfig(method="parametric_null"),
+        )
+        with pytest.raises(ValueError, match="null variance is zero"):
+            CohenKappaAnalyzer(self._ratings(), config).hypothesis_test()
+
+    def test_parametric_interval_refused(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            config = CohenKappaConfig(ci_method="parametric_null")
+        with pytest.raises(ValueError, match="null variance is zero"):
+            CohenKappaAnalyzer(self._ratings(), config).estimate()
+
+    def test_permutation_test_still_answers(self):
+        from interrater import HypothesisTestConfig
+        config = CohenKappaConfig(
+            n_resamples=50,
+            hypothesis_test_config=HypothesisTestConfig(
+                method="permutation", n_resamples=200, alternative="greater",
+            ),
+        )
+        result = CohenKappaAnalyzer(self._ratings(), config).hypothesis_test()
+        assert result.p_value == 1.0
+        assert result.reject_null is False

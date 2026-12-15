@@ -159,6 +159,22 @@ class TestFleissNullVariance:
 class TestCohenNullVariance:
     """Tests for cohen_null_variance() -- Fleiss, Cohen & Everitt (1969)."""
 
+    @pytest.mark.parametrize("weight_matrix", [
+        None,
+        np.array([[1.0, 0.75, 0.0], [0.75, 1.0, 0.75], [0.0, 0.75, 1.0]]),
+    ])
+    def test_one_rater_single_category_refused(self, weight_matrix):
+        """
+        Rater A always says the first category. Kappa is 0 by construction
+        and the variance is exactly 0, which floating point turns into
+        rounding noise; a z built on it would be infinite or NaN.
+        """
+        with pytest.raises(ValueError, match="null variance is zero"):
+            cohen_null_variance(
+                np.array([1.0, 0.0, 0.0]), np.array([0.5, 0.3, 0.2]), 6,
+                weight_matrix,
+            )
+
     def test_unweighted_equal_marginals_hand_computed(self):
         """
         p_a = p_b = [0.5, 0.5], N=20, unweighted.

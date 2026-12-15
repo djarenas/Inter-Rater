@@ -27,6 +27,14 @@ breaking changes; they are listed under "Breaking".
   from `SR1_OSF2018/SR1_main_semantics.yaml` and
   `Gwet_example/gwet_cont3x3_semantics.yaml`.
 
+### Fixed
+
+- Cohen's `parametric_null` test and interval, with one rater on a
+  single category, printed z = inf and "reject". Kappa is 0 by
+  construction there and its null variance is 0, so both are now
+  refused, with a message pointing to the permutation test or a
+  bootstrap interval.
+
 ## [2.2.0] - 2026-12-13
 
 ### Breaking
