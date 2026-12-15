@@ -20,6 +20,9 @@ breaking changes; they are listed under "Breaking".
   reviews only: it names rating tasks without ground truth, with
   systematic reviews as one example. Keywords add `content-analysis` and
   `annotation`.
+- `guide/statistical_background.md` writes its equations in LaTeX and
+  uses one notation throughout: N subjects, n raters, K categories,
+  P_o and P_e.
 - Example data: a leftover `# weighting: quadratic` comment is removed
   from `SR1_OSF2018/SR1_main_semantics.yaml` and
   `Gwet_example/gwet_cont3x3_semantics.yaml`.
