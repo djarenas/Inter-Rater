@@ -8,6 +8,12 @@ breaking changes; they are listed under "Breaking".
 
 ## [Unreleased]
 
+### Added
+
+- `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa
+  intervals compared with `scipy.stats.bootstrap` on five datasets.
+- `analyses/paper_figures/`: one script per figure of the paper.
+
 ### Changed
 
 - The PyPI description no longer says the package is for systematic
