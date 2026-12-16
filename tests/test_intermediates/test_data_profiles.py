@@ -215,6 +215,28 @@ class TestBalanceProfileSummary:
         assert set(s) == {"is_balanced", "n_subjects", "max_raters_per_subject", "raters_per_subject"}
 
 
+class TestBalanceProfileEquality:
+    """== compares the counts; repr groups them instead of one per subject."""
+
+    def test_equal(self):
+        """Built apart, so equal by value, not identity."""
+        assert _balanced_profile() == _balanced_profile()
+
+    def test_not_equal(self):
+        assert _balanced_profile() != _unbalanced_profile()
+
+    def test_not_equal_to_other_type(self):
+        assert _balanced_profile() != "not a profile"
+
+    def test_not_hashable(self):
+        with pytest.raises(TypeError):
+            hash(_balanced_profile())
+
+    def test_repr_groups_the_counts(self):
+        bp = BalanceProfile(n_per_subject=np.full(1000, 2))
+        assert repr(bp) == "BalanceProfile(n_subjects=1000, subject_counts={2: 1000})"
+
+
 # ============================================================================ #
 #                           RaterSharedMatrix                                  #
 # ============================================================================ #
@@ -509,3 +531,14 @@ class TestRaterProfile:
             "fill_rate": round(11 / 12, 4),
             "rater_overlap": [[4, 4, 3], [4, 4, 3], [3, 3, 3]],
         }
+
+    def test_equal(self):
+        """Built apart, so equal by value, not identity."""
+        assert _rater_profile() == _rater_profile()
+
+    def test_not_equal(self):
+        assert _rater_profile() != _rater_profile(rater_names=("a", "b", "d"))
+
+    def test_not_hashable(self):
+        with pytest.raises(TypeError):
+            hash(_rater_profile())

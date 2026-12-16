@@ -854,6 +854,23 @@ class TestPointEstimateResultRaterProfile:
             PointEstimateResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=reordered))
 
 
+
+class TestPointEstimateResultEquality:
+    """
+    Two results built apart compare equal. Their balance and rater profiles
+    hold arrays, which used to make == raise or compare by identity.
+    """
+
+    @staticmethod
+    def _result(point=0.5):
+        raters = _raters(3, names=tuple(_PROFILE.rater_marginals))
+        return PointEstimateResult(point_estimate=point, confidence_interval=_ci_around(point), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **dict(_NOT_UNDER_TEST, rater_profile=raters))
+
+    def test_equal_results_compare_equal(self):
+        assert self._result() == self._result()
+
+    def test_different_results_compare_unequal(self):
+        assert self._result(0.5) != self._result(0.6)
 class TestPointEstimateResultSummary:
     """The plain-types dict under different field combinations."""
 

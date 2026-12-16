@@ -34,6 +34,14 @@ breaking changes; they are listed under "Breaking".
   construction there and its null variance is 0, so both are now
   refused, with a message pointing to the permutation test or a
   bootstrap interval.
+- Comparing two results with `==` raised a ValueError: `BalanceProfile`
+  holds an array, and `==` on two arrays gives an array of True/False
+  values, not one. `BalanceProfile` and `RaterProfile` now compare by
+  value; `RaterProfile` used to compare by identity, so two equal
+  profiles were not equal.
+- `repr` of a result printed `n_per_subject`, one number per subject.
+  `BalanceProfile` now shows the number of subjects and how many had
+  each number of raters.
 
 ## [2.2.0] - 2026-12-13
 
