@@ -30,7 +30,7 @@ COEFFICIENT_CONFIG = dict(n_resamples=4000, alpha=0.05, random_state=42,
                           ci_method="percentile")
 TITLES = {
     "cohen_kappa": "(a) Cohen's κ",
-    "scotts_pi": "(b) Scott's π",
+    "scott_pi": "(b) Scott's π",
     "gwet_ac1": "(c) Gwet's AC1",
     "brennan_prediger": "(d) Brennan–Prediger",
 }

@@ -66,7 +66,7 @@ the README's CI bounds.
 | BrennanPredigerAnalyzer | Fleiss 1971, SR3, SR5 | Synthetic 2-rater (linear) | 4 |
 | KrippendorffAlphaAnalyzer | Gwet cont3x3, SR1 main | SR1 prelim (linear) | 3 |
 | CohenKappaAnalyzer | Gwet cont3x3, Synthetic 2-rater | Gwet cont3x3 (quadratic) | 3 |
-| ScottsAnalyzer | Synthetic 2-rater | — (not weightable) | 1 |
+| ScottPiAnalyzer | Synthetic 2-rater | — (not weightable) | 1 |
 | CongerKappaAnalyzer | SR1 prelim | — (not weightable) | 1 |
 | LightKappaAnalyzer | SR1 prelim | — (not weightable) | 1 |
 | PairwisePermutationAnalysis | SR1 prelim (corr. + indep.) | SR1 prelim (semantics weights) | 3 |
@@ -127,7 +127,7 @@ Tests against datasets with externally published reference values.
 | Test | Analyzer | Expected | Source |
 |------|----------|----------|--------|
 | test_cohen_kappa | CohenKappaAnalyzer | 0.641 | V2 validated |
-| test_scotts_pi | ScottsAnalyzer | 0.641 | V2 validated, = Fleiss at n=2 |
+| test_scott_pi | ScottPiAnalyzer | 0.641 | V2 validated, = Fleiss at n=2 |
 
 ### BCa end to end (Fleiss 1971, B = 1000)
 
@@ -413,7 +413,7 @@ single number they share.
 | fast_bp_config | BrennanPredigerConfig | |
 | fast_krippendorff_config | KrippendorffAlphaConfig | |
 | fast_cohen_config | CohenKappaConfig | |
-| fast_scotts_config | ScottsConfig | |
+| fast_scott_pi_config | ScottPiConfig | |
 | fast_conger_config | CongerKappaConfig | |
 | fast_light_config | LightKappaConfig | |
 | bca_fleiss_config | FleissKappaConfig | **bca at B=1000**; the only BCa path here |

@@ -44,11 +44,11 @@ from interrater.intermediates.results.analyzer_results import (
     CohenKappaResult,
     CongerKappaResult,
     FleissKappaResult,
-    GwetsAC1Result,
+    GwetAC1Result,
     KrippendorffAlphaResult,
     LightKappaResult,
     PointEstimateResult,
-    ScottsPiResult,
+    ScottPiResult,
 )
 from interrater.intermediates.results.permutation_results.pairwise_permutation_result import (
     PairwisePermutationResult,
@@ -60,9 +60,9 @@ from interrater.intermediates.results.permutation_results.multi_k_subset_result 
     MultiKSubsetResult,
 )
 
-from interrater.analyzers import FleissKappaAnalyzer, ScottsAnalyzer, GwetAC1Analyzer, BrennanPredigerAnalyzer, KrippendorffAlphaAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer, LightKappaAnalyzer
+from interrater.analyzers import FleissKappaAnalyzer, ScottPiAnalyzer, GwetAC1Analyzer, BrennanPredigerAnalyzer, KrippendorffAlphaAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer, LightKappaAnalyzer
 from interrater.analyzers.permutation_analysis import PairwisePermutationAnalysis, SubsetPermutationAnalysis
-from interrater.analyzers.configs import FleissKappaConfig, ScottsConfig, GwetAC1Config, BrennanPredigerConfig, KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig, PairwisePermutationConfig, SubsetPermutationConfig, PermutationBootstrapMeanConfig, HypothesisTestConfig
+from interrater.analyzers.configs import FleissKappaConfig, ScottPiConfig, GwetAC1Config, BrennanPredigerConfig, KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig, PairwisePermutationConfig, SubsetPermutationConfig, PermutationBootstrapMeanConfig, HypothesisTestConfig
 
 from interrater.injectors import RaterInjector, WithinSubjectInjector, RaterBootstrapInjector, PooledInjector, DistributionInjector, ExtremalInjector
 from interrater.injectors.configs import InjectorConfig, WithinSubjectInjectorConfig, RaterBootstrapInjectorConfig, PooledInjectorConfig, DistributionInjectorConfig, ExtremalInjectorConfig
@@ -141,7 +141,7 @@ __all__ = [
     "CategoryReport",
     # Analyzer objects
     "FleissKappaAnalyzer",
-    "ScottsAnalyzer",
+    "ScottPiAnalyzer",
     "GwetAC1Analyzer",
     "BrennanPredigerAnalyzer",
     "KrippendorffAlphaAnalyzer",
@@ -153,7 +153,7 @@ __all__ = [
     "SubsetPermutationAnalysis",
     # Configs for Analyzers
     "FleissKappaConfig",
-    "ScottsConfig",
+    "ScottPiConfig",
     "GwetAC1Config",
     "BrennanPredigerConfig",
     "KrippendorffAlphaConfig",
@@ -169,8 +169,8 @@ __all__ = [
     # an isinstance check or a type hint.
     "PointEstimateResult",
     "FleissKappaResult",
-    "ScottsPiResult",
-    "GwetsAC1Result",
+    "ScottPiResult",
+    "GwetAC1Result",
     "BrennanPredigerResult",
     "KrippendorffAlphaResult",
     "CohenKappaResult",

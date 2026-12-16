@@ -12,11 +12,11 @@ if TYPE_CHECKING:
     from .convergence_test_config import ConvergenceTestConfig
     from .hypothesis_test_config import HypothesisTestConfig
 
-_ERROR_PREFIX = "[ScottsConfig] Error"
+_ERROR_PREFIX = "[ScottPiConfig] Error"
 
 
 @dataclass(frozen=True, kw_only=True)
-class ScottsConfig(GroupCoefficientConfig):
+class ScottPiConfig(GroupCoefficientConfig):
     """
     I am the configuration for Scott's pi analysis.
 

@@ -31,7 +31,7 @@ from interrater.analyzers.configs.cohen_kappa_config import CohenKappaConfig
 from interrater.analyzers.configs.conger_kappa_config import CongerKappaConfig
 from interrater.analyzers.configs.fleiss_kappa_config import FleissKappaConfig
 from interrater.analyzers.configs.gwet_ac1_config import GwetAC1Config
-from interrater.analyzers.configs.scotts_config import ScottsConfig
+from interrater.analyzers.configs.scott_pi_config import ScottPiConfig
 from interrater.analyzers.configs.pairwise_permutation_config import (
     PairwisePermutationConfig,
 )
@@ -112,7 +112,7 @@ def _pairwise_config(
     """Build a PairwisePermutationConfig for testing."""
     config_map = {
         "cohen_kappa": CohenKappaConfig,
-        "scotts_pi": ScottsConfig,
+        "scott_pi": ScottPiConfig,
         "conger_kappa": CongerKappaConfig,
     }
     coc = config_map[coefficient](
@@ -221,7 +221,7 @@ class TestEstimatorResolution:
         """Every key in _ESTIMATOR_MAP should resolve without error."""
         expected = {
             "cohen_kappa",
-            "scotts_pi",
+            "scott_pi",
             "conger_kappa",
             "gwet_ac1",
             "fleiss_kappa",
@@ -334,17 +334,17 @@ class TestPermutationWeightsFromSemantics:
 
     def test_no_weighted_form_prints_no_weighting(self):
         """Scott's pi has no weighted form, so its table says nothing about weights."""
-        config = _pairwise_config(coefficient="scotts_pi")
+        config = _pairwise_config(coefficient="scott_pi")
         result = PairwisePermutationAnalysis(_make_ratings(20, 3, n_categories=3), config).run()
         assert result.weights_type == "identity"
         assert "weight" not in str(result).split("\n")[1]
 
     def test_pairwise_scott_refuses_ordered(self):
         config = PairwisePermutationConfig(
-            coefficient_to_compute="scotts_pi",
-            config_of_coefficient=ScottsConfig(n_resamples=20),
+            coefficient_to_compute="scott_pi",
+            config_of_coefficient=ScottPiConfig(n_resamples=20),
         )
-        with pytest.raises(ValueError, match="scotts_pi has no weighted form.*kind 'ordered'"):
+        with pytest.raises(ValueError, match="scott_pi has no weighted form.*kind 'ordered'"):
             PairwisePermutationAnalysis(self._ordered(3), config)
 
     def test_subset_gwet_uses_the_weights(self):
@@ -972,7 +972,7 @@ class TestMeanUsesTheSamePairs:
 class TestPairwiseDifferentCoefficients:
     """Pairwise analysis with different coefficient types."""
 
-    @pytest.mark.parametrize("coefficient", ["cohen_kappa", "scotts_pi", "conger_kappa"])
+    @pytest.mark.parametrize("coefficient", ["cohen_kappa", "scott_pi", "conger_kappa"])
     def test_coefficient_runs(self, coefficient):
         """Each pairwise-capable coefficient should run without error."""
         ratings = _make_ratings(20, 3)
@@ -982,7 +982,7 @@ class TestPairwiseDifferentCoefficients:
         assert result.n_pairs == 3
         assert isinstance(result.mean_over_pairs, float)
 
-    def test_cohen_and_scotts_differ_on_unequal_marginals(self):
+    def test_cohen_and_scott_pi_differ_on_unequal_marginals(self):
         """Cohen's and Scott's should give different results when marginals differ.
 
         Cohen uses individual marginals, Scott pools them. With raters who
@@ -1003,13 +1003,13 @@ class TestPairwiseDifferentCoefficients:
         r_cohen = PairwisePermutationAnalysis(
             ratings, _pairwise_config(coefficient="cohen_kappa", n_resamples=50)
         ).run()
-        r_scotts = PairwisePermutationAnalysis(
-            ratings, _pairwise_config(coefficient="scotts_pi", n_resamples=50)
+        r_scott_pi = PairwisePermutationAnalysis(
+            ratings, _pairwise_config(coefficient="scott_pi", n_resamples=50)
         ).run()
 
         # For the pair (0,1) with very different marginals, values should differ
         assert abs(
-            r_cohen.pair_results[(0, 1)].point_estimate - r_scotts.pair_results[(0, 1)].point_estimate
+            r_cohen.pair_results[(0, 1)].point_estimate - r_scott_pi.pair_results[(0, 1)].point_estimate
         ) > 0.01
 
 

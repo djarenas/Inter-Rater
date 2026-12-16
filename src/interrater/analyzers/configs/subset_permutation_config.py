@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[SubsetPermutationConfig] Error"
 
 # Refused by name: listed among the subset coefficients until 2.1.0
-_SCOTTS_PI_NOT_FOR_SUBSETS = (
+_SCOTT_PI_NOT_FOR_SUBSETS = (
     "Scott's pi is defined for exactly two raters, so it has no subsets: "
     "with more raters it is Fleiss' kappa under another name. Use "
     "coefficient_to_compute: fleiss_kappa for subsets, or pairwise "
@@ -58,7 +58,7 @@ class SubsetPermutationConfig(PermutationConfig):
     ----------
     coefficient_to_compute : str
         Must be one of: "fleiss_kappa", "gwet_ac1", "brennan_prediger",
-        "krippendorff_alpha". Not "scotts_pi": it is two-rater only.
+        "krippendorff_alpha". Not "scott_pi": it is two-rater only.
     config_of_coefficient : AnalyzerConfig
         The nested config matching the coefficient
         (FleissKappaConfig, GwetAC1Config, etc.)
@@ -87,8 +87,8 @@ class SubsetPermutationConfig(PermutationConfig):
         """Validate subset permutation configuration."""
 
         # Scott's pi is refused by name, before the parent's generic message
-        if self.coefficient_to_compute == "scotts_pi":
-            raise ValueError(f"{_ERROR_PREFIX}: {_SCOTTS_PI_NOT_FOR_SUBSETS}")
+        if self.coefficient_to_compute == "scott_pi":
+            raise ValueError(f"{_ERROR_PREFIX}: {_SCOTT_PI_NOT_FOR_SUBSETS}")
 
         # Parent validation
         try:

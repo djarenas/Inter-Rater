@@ -34,8 +34,8 @@ from interrater.intermediates.results import (
     PointEstimateResult,
     HypothesisTestResult,
     FleissKappaResult,
-    ScottsPiResult,
-    GwetsAC1Result,
+    ScottPiResult,
+    GwetAC1Result,
     BrennanPredigerResult,
     KrippendorffAlphaResult,
     CohenKappaResult,
@@ -419,7 +419,7 @@ def _unit(
             **shared, **_pooled(point),
         )
     if coefficient == "gwet_ac1":
-        return GwetsAC1Result(point_estimate=point, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, **shared, **_gwet(point))
+        return GwetAC1Result(point_estimate=point, confidence_interval=ci, balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, **shared, **_gwet(point))
     raise ValueError(f"no unit builder for {coefficient}")
 
 
@@ -1357,7 +1357,7 @@ class TestHypothesisTestResultCoefficientAndWeights:
     def test_weights_on_coefficient_without_weighted_form_refused(self):
         with pytest.raises(ValueError, match="no weighted form"):
             _permutation_test(
-                coefficient_name="scotts_pi", weights_type="quadratic",
+                coefficient_name="scott_pi", weights_type="quadratic",
                 weight_matrix=[[1.0, 0.75], [0.75, 1.0]],
             )
 
@@ -1396,7 +1396,7 @@ class TestHypothesisTestResultStr:
 
     @pytest.mark.parametrize("name, printed", [
         ("fleiss_kappa", "Fleiss' κ"),
-        ("scotts_pi", "Scott's π"),
+        ("scott_pi", "Scott's π"),
         ("cohen_kappa", "Cohen's κ"),
         ("conger_kappa", "Conger's κ"),
         ("light_kappa", "Light's κ"),
@@ -1570,7 +1570,7 @@ class TestCoefficientNames:
     """
 
     LEAVES = [
-        FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult,
+        FleissKappaResult, ScottPiResult, GwetAC1Result, BrennanPredigerResult,
         KrippendorffAlphaResult, CohenKappaResult, CongerKappaResult, LightKappaResult,
     ]
 
@@ -1597,7 +1597,7 @@ class TestCoefficientNames:
         from interrater.intermediates.results.analyzer_results import result_class_for
 
         expected = {
-            "fleiss_kappa": "pooled", "scotts_pi": "pooled",
+            "fleiss_kappa": "pooled", "scott_pi": "pooled",
             "cohen_kappa": "per_rater", "conger_kappa": "per_rater", "light_kappa": "per_rater",
             "brennan_prediger": "uniform", "gwet_ac1": "gwet",
             "krippendorff_alpha": "krippendorff",
@@ -1641,7 +1641,7 @@ class TestCoefficientNames:
         from interrater.intermediates.results.analyzer_results import result_class_for
 
         assert result_class_for("fleiss_kappa").PRINTED_NAME == "Fleiss' κ"
-        assert result_class_for("scotts_pi").SYMBOL == "π"
+        assert result_class_for("scott_pi").SYMBOL == "π"
         assert result_class_for("krippendorff_alpha").PRINTED_NAME == "Krippendorff's α"
 
     def test_unknown_name_raises(self):
@@ -1666,7 +1666,7 @@ class TestPanelResultChecksOnPointResults:
 
     # A coefficient with no weighted form, and the fields that build it
     NO_WEIGHTED_FORM = [
-        (ScottsPiResult, lambda: _pooled(0.5)),
+        (ScottPiResult, lambda: _pooled(0.5)),
         (CongerKappaResult, lambda: _conger(0.5)),
         (LightKappaResult, lambda: dict(_light(0.5), n_pairs=3)),
         (PointEstimateResult, lambda: _NOT_UNDER_TEST),
@@ -1701,7 +1701,7 @@ class TestPanelResultChecksOnPointResults:
 
     @pytest.mark.parametrize("cls, fields", [
         (FleissKappaResult, lambda: _pooled(0.6)),
-        (ScottsPiResult, lambda: _pooled(0.6)),
+        (ScottPiResult, lambda: _pooled(0.6)),
         (CohenKappaResult, lambda: _cohen(0.6)),
     ])
     def test_parametric_null_allowed_where_implemented(self, cls, fields):
@@ -1791,7 +1791,7 @@ class TestPermutationResult:
         with pytest.raises(ValueError, match=r"weight_matrix must be square, got shape \(2, 3\)"):
             PermutationResult(coefficient_name="fleiss_kappa", ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="custom", random_state=42, weight_matrix=self.LINEAR[:2])
 
-    @pytest.mark.parametrize("coefficient", ["scotts_pi", "conger_kappa"])
+    @pytest.mark.parametrize("coefficient", ["scott_pi", "conger_kappa"])
     def test_no_weighted_form_must_be_unweighted(self, coefficient):
         with pytest.raises(ValueError, match="this coefficient has no weighted form"):
             PermutationResult(coefficient_name=coefficient, ci_method="percentile", balance_profile=_bp(), rater_profile=_RATERS, weights_type="linear", random_state=42, weight_matrix=self.LINEAR)
@@ -2299,7 +2299,7 @@ class TestSubsetPermutationResultValidation:
         units[(0, 2)] = _unit(0.4, "gwet_ac1")
         with pytest.raises(
             TypeError,
-            match=r"subset \(0, 2\) is a GwetsAC1Result, but fleiss_kappa subsets are FleissKappaResult",
+            match=r"subset \(0, 2\) is a GwetAC1Result, but fleiss_kappa subsets are FleissKappaResult",
         ):
             SubsetPermutationResult(**_subset_kwargs(subset_results=units))
 
@@ -3091,59 +3091,59 @@ class TestFleissKappaResultParts:
 
 
 # ============================================================================ #
-#                            ScottsPiResult                                    #
+#                            ScottPiResult                                    #
 # ============================================================================ #
 
 
-class TestScottsPiResult:
+class TestScottPiResult:
     """Scott's pi: like Fleiss but no weights_type."""
 
     def test_valid_construction(self):
-        r = ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_pooled(0.5))
+        r = ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="percentile", **_pooled(0.5))
         assert r.point_estimate == 0.5
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5))
+            ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5))
 
     def test_ci_method_parametric_null_allowed(self):
-        r = ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=None, weight_matrix=None, ci_method="parametric_null", **_pooled(0.5))
+        r = ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=None, weight_matrix=None, ci_method="parametric_null", **_pooled(0.5))
         assert r.ci_method == "parametric_null"
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
-            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42, **_pooled(0.5))
+            ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42, **_pooled(0.5))
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
-            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "wrong"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="wrong", **_pooled(0.5))
+            ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "wrong"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="wrong", **_pooled(0.5))
 
     def test_is_exact_balanced(self):
-        assert ScottsPiResult(
+        assert ScottPiResult(
             point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_pooled(0.5),
         ).is_exact is True
 
     def test_is_exact_unbalanced(self):
-        assert ScottsPiResult(
+        assert ScottPiResult(
             point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_pooled(0.5),
         ).is_exact is False
 
     def test_str_balanced(self):
-        s = str(ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5)))
+        s = str(ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5)))
         assert "Scott's π" in s
         assert "exact formula" in s
 
     def test_str_unbalanced(self):
-        s = str(ScottsPiResult(
+        s = str(ScottPiResult(
             point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_pooled(0.5),
         ))
         assert "approximation (unbalanced data)" in s
 
     def test_summary_keys(self):
-        d = ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5)).summary()
+        d = ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5)).summary()
         assert d["is_exact"] is True
         assert d["ci_method"] == "bca"
         # No weighted form, so always recorded as unweighted
@@ -3151,16 +3151,16 @@ class TestScottsPiResult:
         assert d["weight_matrix"] is None
 
     def test_error_prefix(self):
-        with pytest.raises(ValueError, match=r"\[ScottsPiResult\] Error"):
-            ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5))
+        with pytest.raises(ValueError, match=r"\[ScottPiResult\] Error"):
+            ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_pooled(0.5))
 
 
-class TestScottsPiResultParts:
+class TestScottPiResultParts:
     """Po and Pe always there, unweighted, Pe from the profile."""
 
     def _result(self, **fields):
         kwargs = dict(_pooled(0.5), **fields)
-        return ScottsPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **kwargs)
+        return ScottPiResult(point_estimate=0.5, confidence_interval=_ci_around(0.5, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **kwargs)
 
     def test_valid(self):
         assert self._result().parts.kind == "agreement"
@@ -3184,61 +3184,61 @@ class TestScottsPiResultParts:
 
 
 # ============================================================================ #
-#                            GwetsAC1Result                                    #
+#                            GwetAC1Result                                    #
 # ============================================================================ #
 
 
-class TestGwetsAC1Result:
+class TestGwetAC1Result:
     """Gwet's AC1: no parametric_null (explicit 'not implemented' rejection)."""
 
     def test_valid_construction(self):
-        r = GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
+        r = GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
         assert r.point_estimate == 0.7
 
     def test_balance_profile_required(self):
         with pytest.raises(ValueError, match="balance_profile must not be None"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
 
     def test_parametric_null_rejected(self):
         """Gwet's AC1 rejects parametric_null, saying the package does not implement one."""
         with pytest.raises(ValueError, match="does not implement a parametric null"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="parametric_null", **_gwet(0.7))
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "parametric_null"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="parametric_null", **_gwet(0.7))
 
     def test_ci_method_not_str(self):
         with pytest.raises(TypeError, match="ci_method must be str"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42, **_gwet(0.7))
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, 42), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method=42, **_gwet(0.7))
 
     def test_ci_method_invalid(self):
         with pytest.raises(ValueError, match="ci_method must be"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "invalid"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="invalid", **_gwet(0.7))
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "invalid"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="invalid", **_gwet(0.7))
 
     def test_is_exact_balanced(self):
-        assert GwetsAC1Result(
+        assert GwetAC1Result(
             point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_gwet(0.7),
         ).is_exact is True
 
     def test_is_exact_unbalanced(self):
-        assert GwetsAC1Result(
+        assert GwetAC1Result(
             point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca",
             **_gwet(0.7),
         ).is_exact is False
 
     def test_str_balanced(self):
-        s = str(GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7)))
+        s = str(GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7)))
         assert "Gwet's AC1" in s
         assert "exact formula" in s
 
-    def test_str_unbalanced_names_gwets_formula(self):
+    def test_str_unbalanced_names_gwet_formula(self):
         """Unbalanced AC1 is Gwet's own formula for missing ratings, not an approximation."""
-        s = str(GwetsAC1Result(
+        s = str(GwetAC1Result(
             point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_unbalanced_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7),
         ))
         assert "unbalanced data: Gwet (2016) formula for missing ratings" in s
         assert "approximation" not in s
 
     def test_summary_keys(self):
-        d = GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7)).summary()
+        d = GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7)).summary()
         assert d["is_exact"] is True
         assert d["ci_method"] == "bca"
         assert d["weights_type"] == "identity"
@@ -3249,7 +3249,7 @@ class TestGwetsAC1Result:
         w = [[1.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 1.0]]
         shares = list(_PROFILE.prevalence.values())
         pe = sum(p * (1 - p) for p in shares) / (len(shares) - 1) * 5 / 3   # T_w = 5
-        s = str(GwetsAC1Result(
+        s = str(GwetAC1Result(
             point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca", weights_type="linear",
             random_state=42, weight_matrix=w, **_fields(0.7, pe, weighted=True),
         ))
@@ -3258,25 +3258,25 @@ class TestGwetsAC1Result:
 
     def test_weights_type_invalid(self):
         with pytest.raises(ValueError, match="weights_type must be one of"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="cubic", random_state=42, weight_matrix=None, ci_method="bca",
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), weights_type="cubic", random_state=42, weight_matrix=None, ci_method="bca",
                            **_gwet(0.7))
 
     def test_weight_matrix_with_identity_refused(self):
         with pytest.raises(ValueError, match="weight_matrix must be None"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca",
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca",
                            weights_type="identity", random_state=42, weight_matrix=[[1.0, 0.0], [0.0, 1.0]], **_gwet(0.7))
 
     def test_error_prefix(self):
-        with pytest.raises(ValueError, match=r"\[GwetsAC1Result\] Error"):
-            GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
+        with pytest.raises(ValueError, match=r"\[GwetAC1Result\] Error"):
+            GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=None, weights_type="identity", random_state=42, weight_matrix=None, ci_method="bca", **_gwet(0.7))
 
 
-class TestGwetsAC1ResultParts:
+class TestGwetAC1ResultParts:
     """Po and Pe always there, unweighted, Pe from the profile's shares."""
 
     def _result(self, **fields):
         kwargs = {**_gwet(0.7), "weights_type": "identity", "weight_matrix": None, "random_state": 42, **fields}
-        return GwetsAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca", **kwargs)
+        return GwetAC1Result(point_estimate=0.7, confidence_interval=_ci_around(0.7, "bca"), balance_profile=_bp(), ci_method="bca", **kwargs)
 
     def test_valid(self):
         assert self._result().parts.reproduces(0.7)
@@ -3399,7 +3399,7 @@ class TestBrennanPredigerResult:
         assert "unweighted" in s
         assert "exact formula" in s
 
-    def test_str_unbalanced_names_gwets_formula(self):
+    def test_str_unbalanced_names_gwet_formula(self):
         """Unbalanced Brennan-Prediger is Gwet's formula for missing ratings."""
         s = str(BrennanPredigerResult(
             point_estimate=0.835, confidence_interval=_ci_around(0.835, "bca"), balance_profile=_unbalanced_bp(),

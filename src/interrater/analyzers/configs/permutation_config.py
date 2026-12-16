@@ -44,7 +44,7 @@ class PermutationConfig(ABC):
     ----------
     coefficient_to_compute : str
         The name of the coefficient: "fleiss_kappa", "cohen_kappa",
-        "scotts_pi", "conger_kappa", etc. Must be one of the known
+        "scott_pi", "conger_kappa", etc. Must be one of the known
         coefficients in contracts.
     config_of_coefficient : AnalyzerConfig
         The nested config (FleissKappaConfig, CohenKappaConfig, etc.) that
@@ -299,11 +299,11 @@ class PermutationConfig(ABC):
         from .fleiss_kappa_config import FleissKappaConfig
         from .gwet_ac1_config import GwetAC1Config
         from .krippendorff_alpha_config import KrippendorffAlphaConfig
-        from .scotts_config import ScottsConfig
+        from .scott_pi_config import ScottPiConfig
 
         return {
             "cohen_kappa": CohenKappaConfig,
-            "scotts_pi": ScottsConfig,
+            "scott_pi": ScottPiConfig,
             "conger_kappa": CongerKappaConfig,
             "gwet_ac1": GwetAC1Config,
             "fleiss_kappa": FleissKappaConfig,

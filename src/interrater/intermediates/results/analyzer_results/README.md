@@ -19,8 +19,8 @@ analyzer returns when it has estimated a single coefficient. It holds:
 ```
 PointEstimateResult
 ├── FleissKappaResult          is_exact
-├── ScottsPiResult             is_exact
-├── GwetsAC1Result             is_exact
+├── ScottPiResult             is_exact
+├── GwetAC1Result             is_exact
 ├── BrennanPredigerResult      is_exact
 ├── KrippendorffAlphaResult    is_exact (always True)
 └── IndividualMarginalResult   (internal: coefficients built from each rater's own marginals)
@@ -42,8 +42,8 @@ bootstrap one.
 | `PointEstimateResult`      | point_estimate, CI, parts, kappa_max, balance, rater and agreement profiles | Shared base for all single-coefficient results.                              |
 | `IndividualMarginalResult` | (inherits `PointEstimateResult`)                  | Internal base for coefficients built from each rater's own marginals. Not exported. |
 | `FleissKappaResult`        | is_exact                                         | Fleiss' kappa for multiple raters. Exact when balanced.                       |
-| `ScottsPiResult`           | is_exact                                         | Scott's pi. No weights. Always balanced, so always exact.                     |
-| `GwetsAC1Result`           | is_exact                                         | Gwet's AC1 (AC2 when weighted). Rejects `parametric_null` (not implemented).  |
+| `ScottPiResult`           | is_exact                                         | Scott's pi. No weights. Always balanced, so always exact.                     |
+| `GwetAC1Result`           | is_exact                                         | Gwet's AC1 (AC2 when weighted). Rejects `parametric_null` (not implemented).  |
 | `BrennanPredigerResult`    | is_exact                                         | Brennan-Prediger coefficient. Exact when balanced.                            |
 | `KrippendorffAlphaResult`  | is_exact (always True)                           | Krippendorff's alpha. Handles unbalanced data natively, so always exact.       |
 | `CohenKappaResult`         |                                                  | Cohen's kappa for two identified raters. Weighted or unweighted.              |

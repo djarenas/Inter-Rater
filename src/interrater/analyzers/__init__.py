@@ -2,7 +2,7 @@
 
 from .fleiss_kappa_analyzer import FleissKappaAnalyzer
 from .gwet_ac1_analyzer import GwetAC1Analyzer
-from .scotts_analyzer import ScottsAnalyzer
+from .scott_pi_analyzer import ScottPiAnalyzer
 from .brennan_prediger_analyzer import BrennanPredigerAnalyzer
 from .krippendorff_alpha_analyzer import KrippendorffAlphaAnalyzer
 from .cohen_kappa_analyzer import CohenKappaAnalyzer
@@ -14,7 +14,7 @@ from .permutation_analysis.subset_permutation_analysis import SubsetPermutationA
 __all__ = [
     "FleissKappaAnalyzer",
     "GwetAC1Analyzer",
-    "ScottsAnalyzer",
+    "ScottPiAnalyzer",
     "BrennanPredigerAnalyzer",
     "KrippendorffAlphaAnalyzer",
     "CohenKappaAnalyzer",

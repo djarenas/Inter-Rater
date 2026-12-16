@@ -28,7 +28,7 @@ from interrater import (
     BrennanPredigerAnalyzer,
     KrippendorffAlphaAnalyzer,
     CohenKappaAnalyzer,
-    ScottsAnalyzer,
+    ScottPiAnalyzer,
 )
 
 # Tolerance: 3 decimal places.  Looser than the unit test tolerance (1e-12)
@@ -173,9 +173,9 @@ class TestSynthetic2Rater:
         assert result.point_estimate == pytest.approx(0.641, abs=TOL)
         _assert_brackets_point(result)
 
-    def test_scotts_pi(self, synthetic_ratings, fast_scotts_config):
+    def test_scott_pi(self, synthetic_ratings, fast_scott_pi_config):
         """Scott's π = 0.641 (V2 validated, = Fleiss at n=2)."""
-        analyzer = ScottsAnalyzer(synthetic_ratings, fast_scotts_config)
+        analyzer = ScottPiAnalyzer(synthetic_ratings, fast_scott_pi_config)
         result = analyzer.estimate()
 
         assert result.point_estimate == pytest.approx(0.641, abs=TOL)

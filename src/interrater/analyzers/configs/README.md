@@ -38,7 +38,7 @@ every prefix above it:
 AnalyzerConfig (base)
   ├── GroupCoefficientConfig
   │   ├── FleissKappaConfig
-  │   ├── ScottsConfig
+  │   ├── ScottPiConfig
   │   ├── GwetAC1Config
   │   ├── BrennanPredigerConfig
   │   └── KrippendorffAlphaConfig
@@ -110,7 +110,7 @@ the config is built.
 | Config | Weights | parametric_null | balanced_data_only |
 |---|---|---|---|
 | FleissKappaConfig | yes | yes (Fleiss, Nee & Landis 1979, Eq. 12) | default **True** |
-| ScottsConfig | no | yes (= Fleiss at n = 2) | default False |
+| ScottPiConfig | no | yes (= Fleiss at n = 2) | default False |
 | GwetAC1Config | yes (AC2) | no | default False |
 | BrennanPredigerConfig | yes | no | default False |
 | KrippendorffAlphaConfig | yes | no | default False |

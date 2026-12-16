@@ -46,7 +46,7 @@ from fixtures.through_cleaner import clean_ratings
 
 CONFIGS = {
     "cohen_kappa": C.CohenKappaConfig,
-    "scotts_pi": C.ScottsConfig,
+    "scott_pi": C.ScottPiConfig,
     "conger_kappa": C.CongerKappaConfig,
     "gwet_ac1": C.GwetAC1Config,
     "fleiss_kappa": C.FleissKappaConfig,

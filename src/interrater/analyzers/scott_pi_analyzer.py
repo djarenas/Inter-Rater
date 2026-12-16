@@ -11,29 +11,29 @@ from .group_analyzer import GroupAnalyzer
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
     from ..intermediates.estimator_parts import Weights
-    from ..intermediates.results import ScottsPiResult, HypothesisTestResult
-    from .configs import ScottsConfig
+    from ..intermediates.results import ScottPiResult, HypothesisTestResult
+    from .configs import ScottPiConfig
     from ..intermediates.data_profiles.balance_profile import BalanceProfile
     from ..intermediates.data_profiles.rater_profile import RaterProfile
 
 from ..intermediates.estimator_parts import EstimatorInput, NijMatrix
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
-from ..intermediates.results.analyzer_results.scotts_pi_result import (
+from ..intermediates.results.analyzer_results.scott_pi_result import (
     KAPPA_MAX_NOT_COMPUTED,
 )
 from .agreement_functions.group_agreement import (
     category_proportions,
     chance_fleiss,
     observed_agreement,
-    scotts_pi,
+    scott_pi,
 )
 from ..intermediates.results.ci_results import ParametricCIResult
 
-_ERROR_PREFIX = "[ScottsAnalyzer] Error"
+_ERROR_PREFIX = "[ScottPiAnalyzer] Error"
 
 
-class ScottsAnalyzer(GroupAnalyzer):
+class ScottPiAnalyzer(GroupAnalyzer):
     """
     I am the analyzer for Scott's pi coefficient.
 
@@ -48,7 +48,7 @@ class ScottsAnalyzer(GroupAnalyzer):
 
     For more than two raters, use FleissKappaAnalyzer.
 
-    My constructor checks that the config is a ScottsConfig, that the ratings
+    My constructor checks that the config is a ScottPiConfig, that the ratings
     have exactly two raters after any injection, and that parametric_null is
     asked for only on balanced data. I supply the coefficient
     (``_estimate_from_input``), my result (``_result``), and the parametric
@@ -68,7 +68,7 @@ class ScottsAnalyzer(GroupAnalyzer):
         Always None: Scott's pi has no weighted form (from Analyzer).
     estimator_input : EstimatorInput
         What my coefficient is computed from (from Analyzer).
-    config : ScottsConfig
+    config : ScottPiConfig
         The analysis configuration for Scott's pi.
 
     References
@@ -81,7 +81,7 @@ class ScottsAnalyzer(GroupAnalyzer):
     """
 
     # Label in hypothesis test results
-    _COEFFICIENT_KEY = "scotts_pi"
+    _COEFFICIENT_KEY = "scott_pi"
 
     # Attribute declarations
 
@@ -92,11 +92,11 @@ class ScottsAnalyzer(GroupAnalyzer):
     weights: Weights | None
     estimator_input: EstimatorInput
     # Checked at this level
-    config: ScottsConfig
+    config: ScottPiConfig
 
     # Constructors ----------------------------------------------------------- #
 
-    def __init__(self, ratings: Ratings, config: ScottsConfig) -> None:
+    def __init__(self, ratings: Ratings, config: ScottPiConfig) -> None:
         """
         Run the parent's checks, then check the config type, the two raters
         and parametric_null.
@@ -105,27 +105,27 @@ class ScottsAnalyzer(GroupAnalyzer):
         ----------
         ratings : Ratings
             The ratings data to analyze. Must have exactly 2 raters.
-        config : ScottsConfig
+        config : ScottPiConfig
             The analysis configuration for Scott's pi.
 
         Raises
         ------
         TypeError
-            If ratings is not a Ratings object, or config is not ScottsConfig.
+            If ratings is not a Ratings object, or config is not ScottPiConfig.
         ValueError
             If the ratings, after any injection, do not have exactly 2 raters,
             or parametric_null is asked for on unbalanced data.
         """
         # Call parent __init__ (validates ratings and config, applies the
         # injection, checks the group config and balance constraint)
-        # Wrap to propagate errors with ScottsAnalyzer context
+        # Wrap to propagate errors with ScottPiAnalyzer context
         try:
             super().__init__(ratings, config)
         except (TypeError, ValueError) as e:
             raise type(e)(f"{_ERROR_PREFIX}: {str(e)}") from e
 
         # Validate config type
-        self._validate_scotts_config()
+        self._validate_scott_pi_config()
 
         # Exactly 2 raters, checked after the injection, which can add raters
         self._validate_two_raters_from_ratings(self.ratings)
@@ -163,7 +163,7 @@ class ScottsAnalyzer(GroupAnalyzer):
 
         ht_config = self._hypothesis_test_config()
         nij = self.estimator_input.nij
-        point = scotts_pi(self.estimator_input)
+        point = scott_pi(self.estimator_input)
         pj = category_proportions(nij)
 
         n_subjects = nij.n_subjects
@@ -204,13 +204,13 @@ class ScottsAnalyzer(GroupAnalyzer):
 
     # Private helpers -------------------------------------------------------- #
 
-    def _validate_scotts_config(self) -> None:
-        """Validate that self.config is a ScottsConfig."""
-        from .configs import ScottsConfig
+    def _validate_scott_pi_config(self) -> None:
+        """Validate that self.config is a ScottPiConfig."""
+        from .configs import ScottPiConfig
 
-        if not isinstance(self.config, ScottsConfig):
+        if not isinstance(self.config, ScottPiConfig):
             raise TypeError(
-                f"{_ERROR_PREFIX}: config must be ScottsConfig, "
+                f"{_ERROR_PREFIX}: config must be ScottPiConfig, "
                 f"got {type(self.config).__name__}"
             )
 
@@ -229,7 +229,7 @@ class ScottsAnalyzer(GroupAnalyzer):
 
         The only coefficient-specific step in my resampling.
         """
-        return scotts_pi(data)
+        return scott_pi(data)
 
     def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
@@ -288,14 +288,14 @@ class ScottsAnalyzer(GroupAnalyzer):
             variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
         )
 
-    def _result(self, point: float, ci) -> ScottsPiResult:
+    def _result(self, point: float, ci) -> ScottPiResult:
         """
         My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
-        from ..intermediates.results import ScottsPiResult
+        from ..intermediates.results import ScottPiResult
 
-        return ScottsPiResult(
+        return ScottPiResult(
             point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,

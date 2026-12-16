@@ -49,12 +49,12 @@ from interrater import (
     CleanerConfig, OrderedCategories, RatingsCleaner, RatingsSemantics,
     BrennanPredigerAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer,
     FleissKappaAnalyzer, GwetAC1Analyzer, KrippendorffAlphaAnalyzer,
-    LightKappaAnalyzer, ScottsAnalyzer,
+    LightKappaAnalyzer, ScottPiAnalyzer,
 )
 from interrater.analyzers.configs import (
     BrennanPredigerConfig, CohenKappaConfig, CongerKappaConfig,
     FleissKappaConfig, GwetAC1Config, KrippendorffAlphaConfig,
-    LightKappaConfig, ScottsConfig,
+    LightKappaConfig, ScottPiConfig,
 )
 
 
@@ -92,7 +92,7 @@ COEFFICIENTS = {
     "ac1":    (GwetAC1Analyzer, GwetAC1Config, {}),
     "bp":     (BrennanPredigerAnalyzer, BrennanPredigerConfig, {}),
     "kripp":  (KrippendorffAlphaAnalyzer, KrippendorffAlphaConfig, {}),
-    "scott":  (ScottsAnalyzer, ScottsConfig, {}),
+    "scott":  (ScottPiAnalyzer, ScottPiConfig, {}),
     "cohen":  (CohenKappaAnalyzer, CohenKappaConfig, {}),
     "conger": (CongerKappaAnalyzer, CongerKappaConfig, {}),
     "light":  (LightKappaAnalyzer, LightKappaConfig, {}),

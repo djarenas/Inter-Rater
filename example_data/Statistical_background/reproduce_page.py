@@ -36,7 +36,7 @@ from interrater import (
     GwetAC1Analyzer, GwetAC1Config,
     RaterProfile,
     RatingsCleaner, RatingsSemantics,
-    ScottsAnalyzer, ScottsConfig,
+    ScottPiAnalyzer, ScottPiConfig,
 )
 
 _ERROR_PREFIX = "[reproduce_page] Error"
@@ -187,7 +187,7 @@ def check_strict_grader(checks: PageChecks) -> None:
                               "strict_grader/strict_grader_cleaner_config.yaml")
     settings = "strict_grader/strict_grader_analyzer_config.yaml"
     cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
-    scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
+    scott = estimate(ScottPiAnalyzer, ScottPiConfig, ratings, settings)
     checks.check_rounded("strict grader: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("strict grader: p_e individual", cohen.parts.chance,
                          page["p_e_individual"])
@@ -263,7 +263,7 @@ def check_biopsies(checks: PageChecks) -> None:
                               "biopsies_2raters/biopsies_2raters_cleaner_config.yaml")
     settings = "biopsies_2raters/biopsies_2raters_analyzer_config.yaml"
     cohen = estimate(CohenKappaAnalyzer, CohenKappaConfig, ratings, settings)
-    scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
+    scott = estimate(ScottPiAnalyzer, ScottPiConfig, ratings, settings)
     checks.check_rounded("biopsies, 2 raters: p_o", cohen.parts.observed, page["p_o"])
     checks.check_rounded("biopsies, 2 raters: p_e", cohen.parts.chance, page["p_e"])
     checks.check_rounded("biopsies, 2 raters: Cohen's kappa", cohen.point_estimate, page["kappa"])
@@ -329,7 +329,7 @@ def check_panel(checks: PageChecks) -> None:
         observed["p_e"].append(fleiss.parts.chance)
         if k == 2:
             # The page: Fleiss' kappa is Scott's pi for two raters
-            scott = estimate(ScottsAnalyzer, ScottsConfig, ratings, settings)
+            scott = estimate(ScottPiAnalyzer, ScottPiConfig, ratings, settings)
             checks.check_equal("panel k=2: Fleiss equals Scott's pi",
                                bool(np.isclose(fleiss.point_estimate, scott.point_estimate,
                                                rtol=0, atol=1e-12)), True)

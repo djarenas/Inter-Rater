@@ -112,7 +112,7 @@ _ANALYZER_MODULES = [
         "interrater.analyzers.krippendorff_alpha_analyzer",
         "[KrippendorffAlphaAnalyzer] Error",
     ),
-    ("interrater.analyzers.scotts_analyzer", "[ScottsAnalyzer] Error"),
+    ("interrater.analyzers.scott_pi_analyzer", "[ScottPiAnalyzer] Error"),
     (
         "interrater.analyzers.cohen_kappa_analyzer",
         "[CohenKappaAnalyzer] Error",
@@ -160,7 +160,7 @@ class TestClassHierarchy:
         ("brennan_prediger_analyzer", "BrennanPredigerAnalyzer", _GROUP, True),
         ("krippendorff_alpha_analyzer", "KrippendorffAlphaAnalyzer", _GROUP, True),
         ("gwet_ac1_analyzer", "GwetAC1Analyzer", _GROUP, True),
-        ("scotts_analyzer", "ScottsAnalyzer", _GROUP, False),
+        ("scott_pi_analyzer", "ScottPiAnalyzer", _GROUP, False),
         ("cohen_kappa_analyzer", "CohenKappaAnalyzer", _INDIVIDUAL, True),
         ("conger_kappa_analyzer", "CongerKappaAnalyzer", _INDIVIDUAL, False),
         ("light_kappa_analyzer", "LightKappaAnalyzer", _INDIVIDUAL, False),
@@ -220,11 +220,11 @@ class TestConfigTypeValidation:
             KrippendorffAlphaAnalyzer(_make_ratings(3), FleissKappaConfig())
 
     def test_scott_rejects_gwet_config(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
+        from interrater.analyzers.scott_pi_analyzer import ScottPiAnalyzer
         from interrater.analyzers.configs import GwetAC1Config
 
-        with pytest.raises(TypeError, match=r"\[ScottsAnalyzer\] Error"):
-            ScottsAnalyzer(_make_ratings(2), GwetAC1Config())
+        with pytest.raises(TypeError, match=r"\[ScottPiAnalyzer\] Error"):
+            ScottPiAnalyzer(_make_ratings(2), GwetAC1Config())
 
     def test_cohen_rejects_conger_config(self):
         from interrater.analyzers.cohen_kappa_analyzer import CohenKappaAnalyzer
@@ -260,13 +260,13 @@ class TestNoCountsConstructor:
         from interrater import (
             BrennanPredigerAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer,
             FleissKappaAnalyzer, GwetAC1Analyzer, KrippendorffAlphaAnalyzer,
-            LightKappaAnalyzer, ScottsAnalyzer,
+            LightKappaAnalyzer, ScottPiAnalyzer,
         )
 
         for cls in (
             BrennanPredigerAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer,
             FleissKappaAnalyzer, GwetAC1Analyzer, KrippendorffAlphaAnalyzer,
-            LightKappaAnalyzer, ScottsAnalyzer,
+            LightKappaAnalyzer, ScottPiAnalyzer,
         ):
             assert not hasattr(cls, "build_from_nij_matrix"), cls.__name__
             assert not hasattr(cls, "estimate_from_nij_matrix"), cls.__name__
@@ -295,17 +295,17 @@ class TestRaterConstraints:
         assert a.ratings is not None
 
     def test_scott_rejects_three_raters_from_ratings(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers.scott_pi_analyzer import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
 
         with pytest.raises(ValueError):
-            ScottsAnalyzer(_make_ratings(3), ScottsConfig())
+            ScottPiAnalyzer(_make_ratings(3), ScottPiConfig())
 
     def test_scott_accepts_two_raters_from_ratings(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers.scott_pi_analyzer import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
 
-        a = ScottsAnalyzer(_make_ratings(2), ScottsConfig())
+        a = ScottPiAnalyzer(_make_ratings(2), ScottPiConfig())
         assert a.ratings is not None
 
 # ------------------------------------------------------------------ #
@@ -410,10 +410,10 @@ class TestHypothesisTestGuards:
 def _ht_analyzer(name: str, request):
     """An analyzer for one hypothesis-test case, on its usual fixture data."""
     from interrater.analyzers import (
-        CohenKappaAnalyzer, FleissKappaAnalyzer, ScottsAnalyzer,
+        CohenKappaAnalyzer, FleissKappaAnalyzer, ScottPiAnalyzer,
     )
     from interrater.analyzers.configs import (
-        CohenKappaConfig, FleissKappaConfig, ScottsConfig,
+        CohenKappaConfig, FleissKappaConfig, ScottPiConfig,
     )
     from interrater.analyzers.configs.hypothesis_test_config import (
         HypothesisTestConfig,
@@ -423,7 +423,7 @@ def _ht_analyzer(name: str, request):
     permutation = HypothesisTestConfig(method="permutation", n_resamples=200)
     cases = {
         "fleiss_parametric":    (FleissKappaAnalyzer, FleissKappaConfig, parametric, "fleiss_1971_ratings"),
-        "scott_parametric":     (ScottsAnalyzer, ScottsConfig, parametric, "two_rater_ratings"),
+        "scott_parametric":     (ScottPiAnalyzer, ScottPiConfig, parametric, "two_rater_ratings"),
         "cohen_parametric":     (CohenKappaAnalyzer, CohenKappaConfig, parametric, "two_rater_ratings"),
         "fleiss_permutation":   (FleissKappaAnalyzer, FleissKappaConfig, permutation, "fleiss_1971_ratings"),
     }
@@ -481,7 +481,7 @@ class TestHypothesisTestUndefinedCoefficient:
     """
 
     @pytest.mark.parametrize("name, n_raters", [
-        ("FleissKappa", 3), ("Scotts", 2), ("KrippendorffAlpha", 3),
+        ("FleissKappa", 3), ("ScottPi", 2), ("KrippendorffAlpha", 3),
         ("CohenKappa", 2), ("CongerKappa", 3), ("LightKappa", 3),
     ])
     # Light averages its pair values; all NaN here, so numpy says so.
@@ -622,7 +622,7 @@ class TestAnalyzersReadWeightsFromSemantics:
     """
 
     @pytest.mark.parametrize("name, n_raters", [
-        ("ScottsAnalyzer", 2), ("CongerKappa", 3), ("LightKappa", 3),
+        ("ScottPiAnalyzer", 2), ("CongerKappa", 3), ("LightKappa", 3),
     ])
     @pytest.mark.parametrize("kind", ["ordered", "weighted"])
     def test_no_weighted_form_refuses_distance_categories(self, name, n_raters, kind):
@@ -811,7 +811,7 @@ class TestPValueAgreesAcrossCoefficients:
         assert result.coefficient_name == key
 
     @pytest.mark.parametrize("name, key", [
-        ("Scotts", "scotts_pi"), ("CohenKappa", "cohen_kappa"),
+        ("ScottPi", "scott_pi"), ("CohenKappa", "cohen_kappa"),
     ])
     @pytest.mark.parametrize("method", ["permutation", "parametric_null"])
     def test_two_rater_result_names_its_coefficient(self, name, key, method):
@@ -896,11 +896,11 @@ class TestSmokeEstimates:
         assert result.confidence_interval.draws is not None
 
     def test_scott_estimate_from_ratings(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers.scott_pi_analyzer import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
 
-        config = ScottsConfig(n_resamples=10, random_state=42)
-        a = ScottsAnalyzer(_make_ratings(2), config)
+        config = ScottPiConfig(n_resamples=10, random_state=42)
+        a = ScottPiAnalyzer(_make_ratings(2), config)
         result = a.estimate()
 
         assert isinstance(result.point_estimate, float)
@@ -981,15 +981,15 @@ class TestSmokeEstimates:
 
     def test_scott_parametric_null_ci(self):
         """Scott supports ci_method='parametric_null' -- no bootstrap."""
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers.scott_pi_analyzer import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
 
         # Two warnings now travel with this path -- the config names the
         # parameter, the interval names how far off its width is. Both are
         # asserted properly in TestParametricNullDisclosure below.
         with pytest.warns(UserWarning):
-            config = ScottsConfig(ci_method="parametric_null", random_state=42)
-            a = ScottsAnalyzer(_make_ratings(2), config)
+            config = ScottPiConfig(ci_method="parametric_null", random_state=42)
+            a = ScottPiAnalyzer(_make_ratings(2), config)
             result = a.estimate()
 
         assert isinstance(result.point_estimate, float)
@@ -1046,11 +1046,11 @@ class TestBalanceProfilePropagation:
         assert result.balance_profile is a.balance_profile
 
     def test_scott_balance_profile_in_result(self):
-        from interrater.analyzers.scotts_analyzer import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers.scott_pi_analyzer import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
 
-        config = ScottsConfig(n_resamples=10, random_state=42)
-        a = ScottsAnalyzer(_make_ratings(2), config)
+        config = ScottPiConfig(n_resamples=10, random_state=42)
+        a = ScottPiAnalyzer(_make_ratings(2), config)
         result = a.estimate()
 
         assert result.balance_profile is a.balance_profile
@@ -1379,12 +1379,12 @@ class TestResultsCarryTheirParts:
 
     def test_scott_parts(self, two_rater_ratings):
         from interrater import NotComputed
-        from interrater.analyzers import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
         from interrater.intermediates.data_profiles import PrevalenceBiasIndex
 
-        config = ScottsConfig(n_resamples=10, random_state=42, ci_method="percentile")
-        a = ScottsAnalyzer(two_rater_ratings, config).estimate()
+        config = ScottPiConfig(n_resamples=10, random_state=42, ci_method="percentile")
+        a = ScottPiAnalyzer(two_rater_ratings, config).estimate()
         assert not a.parts.weighted
         assert isinstance(a.kappa_max, NotComputed)
         # Two raters, two categories: both indices
@@ -1606,7 +1606,7 @@ class TestLightNeedsCompleteData:
 
 
 _ALL_ANALYZERS = [
-    ("CohenKappa", 2), ("ScottsAnalyzer", 2), ("CongerKappa", 3),
+    ("CohenKappa", 2), ("ScottPiAnalyzer", 2), ("CongerKappa", 3),
     ("LightKappa", 3), ("FleissKappa", 3), ("GwetAC1", 3),
     ("BrennanPrediger", 3), ("KrippendorffAlpha", 3),
 ]
@@ -1616,8 +1616,8 @@ def _analyzer_and_config(name: str):
     import interrater.analyzers as analyzers
     import interrater.analyzers.configs as configs
 
-    if name == "ScottsAnalyzer":
-        return analyzers.ScottsAnalyzer, configs.ScottsConfig
+    if name == "ScottPiAnalyzer":
+        return analyzers.ScottPiAnalyzer, configs.ScottPiConfig
     return getattr(analyzers, f"{name}Analyzer"), getattr(configs, f"{name}Config")
 
 
@@ -1684,20 +1684,20 @@ class TestPermutationTestRecordsHowItRan:
         assert result.scheme is None and result.random_state is None
 
 
-class TestScottsAfterInjection:
+class TestScottPiAfterInjection:
     """Scott's pi checks for two raters after the injection, which can add raters."""
 
     def test_injected_third_rater_refused(self):
-        from interrater.analyzers import ScottsAnalyzer
-        from interrater.analyzers.configs import ScottsConfig
+        from interrater.analyzers import ScottPiAnalyzer
+        from interrater.analyzers.configs import ScottPiConfig
         from interrater.injectors.configs.pooled_injector_config import (
             PooledInjectorConfig,
         )
 
         with pytest.raises(ValueError, match="exactly 2 raters, got 3"):
-            ScottsAnalyzer(
+            ScottPiAnalyzer(
                 _three_cat_ratings(2),
-                ScottsConfig(injection=PooledInjectorConfig(), n_resamples=10),
+                ScottPiConfig(injection=PooledInjectorConfig(), n_resamples=10),
             )
 
 
@@ -1706,7 +1706,7 @@ class TestParametricResultsNameTheirVariance:
 
     @pytest.mark.parametrize("name, n_raters, source", [
         ("FleissKappa", 3, "Fleiss, Nee & Landis (1979), Eq. 12"),
-        ("ScottsAnalyzer", 2, "Fleiss, Nee & Landis (1979), Eq. 12"),
+        ("ScottPiAnalyzer", 2, "Fleiss, Nee & Landis (1979), Eq. 12"),
         ("CohenKappa", 2, "Fleiss, Cohen & Everitt (1969), Eq. 14"),
     ])
     def test_source_recorded(self, name, n_raters, source):

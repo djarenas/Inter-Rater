@@ -9,7 +9,7 @@ Hierarchy:
   AnalyzerConfig (base)
     ├── GroupCoefficientConfig
     │   ├── FleissKappaConfig
-    │   ├── ScottsConfig
+    │   ├── ScottPiConfig
     │   ├── GwetAC1Config
     │   ├── BrennanPredigerConfig
     │   └── KrippendorffAlphaConfig
@@ -32,7 +32,7 @@ Supporting types:
 from .analyzer_config import AnalyzerConfig
 from .group_coefficient_config import GroupCoefficientConfig
 from .fleiss_kappa_config import FleissKappaConfig
-from .scotts_config import ScottsConfig
+from .scott_pi_config import ScottPiConfig
 from .individual_marginal_config import IndividualMarginalConfig
 from .gwet_ac1_config import GwetAC1Config
 from .brennan_prediger_config import BrennanPredigerConfig
@@ -50,7 +50,7 @@ __all__ = [
     "AnalyzerConfig",
     "GroupCoefficientConfig",
     "FleissKappaConfig",
-    "ScottsConfig",
+    "ScottPiConfig",
     "GwetAC1Config",
     "BrennanPredigerConfig",
     "KrippendorffAlphaConfig",

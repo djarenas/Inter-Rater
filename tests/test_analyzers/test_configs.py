@@ -27,7 +27,7 @@ from interrater.analyzers.configs import (
     PairwisePermutationConfig,
     PermutationBootstrapMeanConfig,
     PermutationConfig,
-    ScottsConfig,
+    ScottPiConfig,
     SubsetPermutationConfig,
 )
 
@@ -340,12 +340,12 @@ class TestFleissKappaConfig:
         assert cfg.hypothesis_test_config.method == "parametric_null"
 
 
-class TestScottsConfig:
-    """Tests for ScottsConfig (Finding 1c: full dataclass pattern)."""
+class TestScottPiConfig:
+    """Tests for ScottPiConfig (Finding 1c: full dataclass pattern)."""
 
     def test_construction(self):
-        """ScottsConfig should construct properly (not just pass)."""
-        cfg = ScottsConfig()
+        """ScottPiConfig should construct properly (not just pass)."""
+        cfg = ScottPiConfig()
         assert isinstance(cfg, GroupCoefficientConfig)
 
     def test_allows_parametric_null_ci(self):
@@ -357,7 +357,7 @@ class TestScottsConfig:
         tells someone they have a problem without telling them the fix.
         """
         with pytest.warns(UserWarning, match="parametric_null") as caught:
-            cfg = ScottsConfig(ci_method="parametric_null")
+            cfg = ScottPiConfig(ci_method="parametric_null")
         assert cfg.ci_method == "parametric_null"
 
         message = str(caught[0].message)
@@ -365,7 +365,7 @@ class TestScottsConfig:
         assert "bca" in message
 
     def test_summary(self):
-        cfg = ScottsConfig()
+        cfg = ScottPiConfig()
         s = cfg.summary()
         assert "_package_version" in s
 
@@ -862,21 +862,21 @@ class TestSubsetPermutationConfig:
                 "subset_k": 3,
             })
 
-    def test_scotts_pi_refused(self):
+    def test_scott_pi_refused(self):
         """Scott's pi is two-rater only: on a subset of k >= 3 it was
         Fleiss' kappa printed under Scott's name."""
         with pytest.raises(ValueError, match="Scott's pi is defined for exactly two raters"):
             SubsetPermutationConfig(
-                coefficient_to_compute="scotts_pi",
-                config_of_coefficient=ScottsConfig(),
+                coefficient_to_compute="scott_pi",
+                config_of_coefficient=ScottPiConfig(),
                 subset_k=2,
             )
 
-    def test_scotts_pi_refused_from_yaml(self):
+    def test_scott_pi_refused_from_yaml(self):
         """The same message from a YAML dict, before its keys are read."""
         with pytest.raises(ValueError, match="Use coefficient_to_compute: fleiss_kappa for subsets"):
             SubsetPermutationConfig.build_from_dict({
-                "coefficient_to_compute": "scotts_pi",
+                "coefficient_to_compute": "scott_pi",
                 "config_of_coefficient": {},
                 "subset_k": 3,
             })
@@ -888,7 +888,7 @@ class TestSubsetPermutationConfig:
 
 
 # The three coefficients with a published closed-form null variance.
-_PARAMETRIC_OK = [FleissKappaConfig, CohenKappaConfig, ScottsConfig]
+_PARAMETRIC_OK = [FleissKappaConfig, CohenKappaConfig, ScottPiConfig]
 
 # The five without one. Each rejects parametric_null with its own message.
 _PARAMETRIC_REJECTED = [
@@ -992,7 +992,7 @@ class TestConfigsCarryNoWeights:
         assert [name for name in fields if "weight" in name] == []
 
     @pytest.mark.parametrize("config_cls", [
-        FleissKappaConfig, ScottsConfig, GwetAC1Config, BrennanPredigerConfig,
+        FleissKappaConfig, ScottPiConfig, GwetAC1Config, BrennanPredigerConfig,
         KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig,
     ], ids=lambda cls: cls.__name__)
     def test_coefficient_config_builds_without_weights(self, config_cls):
@@ -1017,7 +1017,7 @@ class TestSummaryReportsBalancedDataOnly:
     """Every coefficient config's summary carries the same balance key."""
 
     @pytest.mark.parametrize("config_cls", [
-        FleissKappaConfig, ScottsConfig, GwetAC1Config, BrennanPredigerConfig,
+        FleissKappaConfig, ScottPiConfig, GwetAC1Config, BrennanPredigerConfig,
         KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig,
     ])
     def test_key_present_and_equal_to_the_field(self, config_cls):
@@ -1038,7 +1038,7 @@ class TestConvergenceTestRefused:
     """
 
     @pytest.mark.parametrize("config_cls", [
-        FleissKappaConfig, ScottsConfig, GwetAC1Config, BrennanPredigerConfig,
+        FleissKappaConfig, ScottPiConfig, GwetAC1Config, BrennanPredigerConfig,
         KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig,
     ])
     def test_refused_by_every_coefficient_config(self, config_cls):

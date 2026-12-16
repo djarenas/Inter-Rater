@@ -104,7 +104,7 @@ Above it, ``print(result)`` keeps its header lines and points to
 
 PAIRWISE_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
     "cohen_kappa",
-    "scotts_pi",
+    "scott_pi",
     "conger_kappa",
     "gwet_ac1",
     "fleiss_kappa",

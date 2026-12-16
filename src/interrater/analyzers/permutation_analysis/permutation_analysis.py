@@ -27,7 +27,7 @@ from ...intermediates.estimator_parts.estimator_input import EstimatorInput
 from ...intermediates.results.ci_results import BootstrapCIResult
 from .rater_combinations import Estimator
 from ..agreement_functions.group_agreement import (
-    brennan_prediger, fleiss_kappa, gwet_ac1, scotts_pi,
+    brennan_prediger, fleiss_kappa, gwet_ac1, scott_pi,
 )
 from ..agreement_functions.individual_marginals import cohen_kappa, conger_kappa
 from ..agreement_functions.krippendorff import krippendorff_alpha
@@ -42,7 +42,7 @@ _ERROR_PREFIX = "[PermutationAnalysis] Error"
 # Every coefficient function takes an EstimatorInput, K and weights included
 _ESTIMATOR_MAP: dict[str, Estimator] = {
     "cohen_kappa": cohen_kappa,
-    "scotts_pi": scotts_pi,
+    "scott_pi": scott_pi,
     "conger_kappa": conger_kappa,
     "gwet_ac1": gwet_ac1,
     "fleiss_kappa": fleiss_kappa,
@@ -60,12 +60,12 @@ def _analyzer_class(coefficient: str) -> type:
         FleissKappaAnalyzer,
         GwetAC1Analyzer,
         KrippendorffAlphaAnalyzer,
-        ScottsAnalyzer,
+        ScottPiAnalyzer,
     )
 
     return {
         "cohen_kappa": CohenKappaAnalyzer,
-        "scotts_pi": ScottsAnalyzer,
+        "scott_pi": ScottPiAnalyzer,
         "conger_kappa": CongerKappaAnalyzer,
         "gwet_ac1": GwetAC1Analyzer,
         "fleiss_kappa": FleissKappaAnalyzer,

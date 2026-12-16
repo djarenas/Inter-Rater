@@ -26,7 +26,7 @@ Analyzer (ABC)
   │   ├── BrennanPredigerAnalyzer    (weighted form)
   │   ├── KrippendorffAlphaAnalyzer  (weighted form)
   │   ├── GwetAC1Analyzer            (weighted form, AC2)
-  │   └── ScottsAnalyzer
+  │   └── ScottPiAnalyzer
   │
   └── IndividualMarginalAnalyzer (ABC)
       │   Coefficients that keep rater identity.

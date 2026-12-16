@@ -43,7 +43,7 @@ import numpy as np
 
 from ...intermediates.estimator_parts import EstimatorInput, NijMatrix, Weights
 
-_ERROR_PREFIX = "[scotts_pi] Error"
+_ERROR_PREFIX = "[scott_pi] Error"
 
 # Shared parts -----------------------------------------------------------  #
 # These are functions shared by different kappa statistics. 
@@ -322,7 +322,7 @@ def brennan_prediger(data: EstimatorInput) -> float:
     )
 
 
-def scotts_pi(data: EstimatorInput) -> float:
+def scott_pi(data: EstimatorInput) -> float:
     """
     Scott's pi: agreement between raters using pooled category rates.
 
