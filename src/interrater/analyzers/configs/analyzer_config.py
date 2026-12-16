@@ -270,6 +270,7 @@ class AnalyzerConfig:
 
         Examples
         --------
+        >>> from interrater import CohenKappaConfig
         >>> config = CohenKappaConfig.build_from_dict(
         ...     {"n_resamples": 2000, "alpha": 0.05}
         ... )
@@ -372,13 +373,14 @@ class AnalyzerConfig:
 
         Examples
         --------
+        >>> from interrater import FleissKappaConfig
         >>> config = FleissKappaConfig.build_from_yaml(
         ...     "example_data/SR1_OSF2018/SR1_prelim_analyzer_config.yaml"
         ... )
         """
         import yaml
 
-        with open(path) as f:
+        with open(path, "r", encoding="utf-8") as f:
             data_dict = yaml.safe_load(f)
 
         return cls.build_from_dict(data_dict)

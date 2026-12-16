@@ -101,6 +101,7 @@ class InjectorConfig:
 
         Examples
         --------
+        >>> from interrater import DistributionInjectorConfig
         >>> config = DistributionInjectorConfig.build_from_dict(
         ...     {"prevalences": [0.5, 0.3, 0.2], "n_new_raters": 2}
         ... )
@@ -150,13 +151,14 @@ class InjectorConfig:
 
         Examples
         --------
+        >>> from interrater import ExtremalInjectorConfig
         >>> config = ExtremalInjectorConfig.build_from_yaml(
         ...     "example_data/SR1_OSF2018/SR1_prelim_extremal_injector_config.yaml"
         ... )
         """
         import yaml
 
-        with open(path) as f:
+        with open(path, "r", encoding="utf-8") as f:
             data_dict = yaml.safe_load(f)
 
         return cls.build_from_dict(data_dict)

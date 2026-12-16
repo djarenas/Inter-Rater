@@ -375,7 +375,7 @@ class PermutationConfig(ABC):
         """
         import yaml
 
-        with open(path) as f:
+        with open(path, "r", encoding="utf-8") as f:
             data_dict = yaml.safe_load(f)
 
         # Uses the build_from_dict defined by the child classes

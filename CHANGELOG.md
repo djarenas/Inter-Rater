@@ -26,6 +26,8 @@ breaking changes; they are listed under "Breaking".
 - Example data: a leftover `# weighting: quadratic` comment is removed
   from `SR1_OSF2018/SR1_main_semantics.yaml` and
   `Gwet_example/gwet_cont3x3_semantics.yaml`.
+- The README says how to fix printing on Windows when κ fails with
+  `UnicodeEncodeError`.
 
 ### Fixed
 
@@ -42,6 +44,12 @@ breaking changes; they are listed under "Breaking".
 - `repr` of a result printed `n_per_subject`, one number per subject.
   `BalanceProfile` now shows the number of subjects and how many had
   each number of raters.
+- The analyzer, permutation and injector configs opened YAML files in the
+  system's default encoding, so on Windows a file with a non-ASCII
+  character failed to load. They now read UTF-8, as the semantics and
+  cleaner configs already did.
+- Four docstring examples in the analyzer and injector configs used a
+  class without importing it.
 
 ## [2.2.0] - 2026-12-13
 
