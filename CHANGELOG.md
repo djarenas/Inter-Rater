@@ -50,6 +50,9 @@ breaking changes; they are listed under "Breaking".
   cleaner configs already did.
 - Four docstring examples in the analyzer and injector configs used a
   class without importing it.
+- `from interrater import *` imported matplotlib, which `import
+  interrater` avoids. The plotting names are now left out of `__all__`;
+  they still import by name and show in `dir(interrater)`.
 
 ## [2.2.0] - 2026-12-13
 

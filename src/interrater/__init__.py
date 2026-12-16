@@ -86,7 +86,9 @@ except PackageNotFoundError:
 # -- Lazy plotting exports -------------------------------------------------- #
 #
 # Plotting names import matplotlib, which is slow, so they resolve on first
-# use (PEP 562); `import interrater` never imports matplotlib.
+# use (PEP 562); `import interrater` never imports matplotlib. They are left
+# out of __all__ so that `from interrater import *` does not import it
+# either; name one to import it.
 
 _LAZY_EXPORTS = {
     "plot_pairwise_permutation": "interrater.visualizers",
@@ -115,7 +117,7 @@ def __getattr__(name: str):
 
 def __dir__() -> list[str]:
     """Every public name, the lazy plotting ones included."""
-    return sorted(__all__)
+    return sorted([*__all__, *_LAZY_EXPORTS])
 
 
 __all__ = [
@@ -210,13 +212,5 @@ __all__ = [
     "DistributionInjectorConfig",
     "ExtremalInjectorConfig",
     "InjectorConfig",
-    # Plotting (imported lazily; see above)
-    "plot_pairwise_permutation",
-    "plot_subset_sorted",
-    "plot_subset_strip",
-    "plot_bootstrap_distribution",
-    "plot_null_distribution",
-    "RaterProfilePlotter",
-    "BalanceProfilePlotter",
-    "AgreementProfilePlotter",
+    # The plotting names are in _LAZY_EXPORTS, above
 ]

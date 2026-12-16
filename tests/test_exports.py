@@ -36,3 +36,18 @@ def test_import_does_not_load_matplotlib():
     code = "import sys, interrater; print('matplotlib' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
+
+
+def test_star_import_does_not_load_matplotlib():
+    """The plotting names are left out of __all__, so * skips them."""
+    code = "import sys; from interrater import *; print('matplotlib' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
+
+
+def test_plotting_names_still_import_by_name():
+    """Out of __all__, but importable by name and listed by dir()."""
+    for name in interrater._LAZY_EXPORTS:
+        assert name not in interrater.__all__
+        assert name in dir(interrater)
+        assert callable(getattr(interrater, name))
