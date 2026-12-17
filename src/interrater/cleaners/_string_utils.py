@@ -85,9 +85,9 @@ def build_lookup(
     attribute a cell to the rule that caught it rather than only counting
     outcomes.
 
-    Repairs are added last and win. Somebody who writes a repair for a string
-    that is also a category name has said something contradictory, but the more
-    specific instruction is the one they wrote deliberately.
+    Repairs are added last. A repair whose key matches a category name but
+    maps it elsewhere is refused before this, by the cleaner, so here a
+    repair can only restate a category or add a new string.
     """
     def folded(v: str) -> str:
         return fold(v, case_sensitive=case_sensitive, strip_whitespace=strip_whitespace)

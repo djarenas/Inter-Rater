@@ -226,6 +226,33 @@ class RatingsCleaner:
                 f"Declared categories are {list(names)}."
             )
 
+        # A key that matches a category but maps elsewhere would empty that
+        # category: it could never be chosen, yet K would still count it.
+        # A key that only restates its own category is harmless.
+        shadows = sorted(
+            (written, meant) for written, meant in self._config.value_map.items()
+            if self._fold(written) in folded and folded[self._fold(written)] != meant
+        )
+        if shadows:
+            written, meant = shadows[0]
+            category = folded[self._fold(written)]
+            matches = "" if written == category else " " + _s.describe_folding(
+                case_sensitive   = self._config.case_sensitive,
+                strip_whitespace = self._config.strip_whitespace,
+            )
+            more = (
+                f" {len(shadows) - 1} more key(s) do the same: "
+                f"{[w for w, _ in shadows[1:4]]}." if len(shadows) > 1 else ""
+            )
+            raise ValueError(
+                f"{_ERROR_PREFIX}: value_map maps {written!r} to {meant!r}, but "
+                f"{category!r} is a declared category, so every {category!r} "
+                f"answer would become {meant!r} and {category!r} could never "
+                f"be chosen.{matches}{more} To merge {category!r} into "
+                f"{meant!r}, remove {category!r} from the categories in the "
+                f"semantics; otherwise remove the key from value_map."
+            )
+
         collides = sorted(
             marker for marker in self._config.missing_values
             if self._fold(marker) in folded and marker != ""

@@ -561,6 +561,33 @@ class TestConfigAgainstSemantics:
         with pytest.raises(ValueError, match="does not have"):
             RatingsCleaner(clean_df, semantics, cfg)
 
+    @pytest.mark.parametrize("value_map", [
+        {"include": "exclude"},
+        {"Include": "exclude"},
+        {"include ": "exclude"},
+    ], ids=["plain", "case", "space"])
+    def test_value_map_key_shadowing_a_category_refused(self, clean_df, semantics, value_map):
+        """
+        Every 'include' would become 'exclude', leaving a declared category
+        nobody can choose, still counted in K.
+        """
+        with pytest.raises(ValueError, match="'include' is a declared category") as info:
+            RatingsCleaner(clean_df, semantics, CleanerConfig(value_map=value_map))
+        assert "could never be chosen" in str(info.value)
+
+    def test_value_map_key_restating_its_category_allowed(self, clean_df, semantics):
+        """Include -> include matches 'include' anyway; it changes nothing."""
+        cfg = CleanerConfig(value_map={"Include": "include"})
+        RatingsCleaner(clean_df, semantics, cfg)
+
+    def test_value_map_key_apart_from_category_when_case_sensitive(self):
+        """Under case_sensitive, 'Include' is not 'include', so the map is a repair."""
+        frame = pd.DataFrame({"ann": ["include", "Include", "exclude"], "bob": ["include", "exclude", "exclude"]})
+        sem = RatingsSemantics(raters=["ann", "bob"], categories=UnorderedCategories(("include", "exclude")))
+        cfg = CleanerConfig(case_sensitive=True, value_map={"Include": "exclude"})
+        ratings = RatingsCleaner(frame, sem, cfg).ratings
+        assert ratings.category_index.tolist() == [[0, 0], [1, 1], [1, 1]]
+
     def test_missing_marker_is_category(self, clean_df, semantics):
         """'include' cannot both be a category and mean nothing."""
         cfg = CleanerConfig(missing_values=("include",))

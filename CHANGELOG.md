@@ -105,6 +105,12 @@ breaking changes; they are listed under "Breaking".
   comma; the error suggests the list, as in `Did you mean ["NA"]?`. A
   single name holding a comma, such as YAML's `["x, y"]`, gets a hint
   in the fewer-than-two-categories error.
+- A `value_map` key that matched a declared category but mapped it
+  elsewhere (`no: maybe` with `no` a category) silently turned every
+  such answer into the other category, leaving a category nobody could
+  choose but K still counted. The cleaner now refuses it and says how to
+  merge categories instead. A key that only restates its own category
+  is still allowed.
 
 ## [2.2.0] - 2026-12-13
 
