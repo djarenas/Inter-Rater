@@ -1043,9 +1043,9 @@ class TestDrops:
             "bob": [None,      "exclude"],
         })
         sem = RatingsSemantics(raters=["ann", "bob"], categories=two_cat)
-        # ann has 1 rating, bob has 1 -> both dropped -> 0 subjects
-        # -> all categories unused -> "never chosen" error
-        with pytest.raises(ValueError, match="never chosen"):
+        # ann has 1 rating, bob has 1 -> both dropped -> 0 subjects;
+        # the error names the drops, not the categories left unchosen
+        with pytest.raises(ValueError, match="left 0 of 2 raters and 0 of 2 subjects"):
             RatingsCleaner(df, sem)
 
     def test_drop_report_details(self):
@@ -1066,6 +1066,49 @@ class TestDrops:
         assert d.n_raters_dropped == 1
         assert d.n_subjects_dropped == 0
         assert d.dropped_nothing is False
+
+
+class TestDropsLeaveNothing:
+    """
+    When the drops remove every rater and subject, the error says so. It used
+    to blame the categories: with nobody left, each looked never chosen.
+    """
+
+    _CATS = UnorderedCategories(("x", "y"))
+    _SEM = RatingsSemantics(raters=["a", "b", "c"], categories=_CATS)
+
+    @staticmethod
+    def _clean(df, unused, min_per_rater=MIN_RATINGS_PER_RATER):
+        policy = InsufficientDataPolicy(min_ratings_per_rater=min_per_rater)
+        cfg = CleanerConfig(unused_categories=unused, insufficient_data_drops=policy)
+        return RatingsCleaner(df, TestDropsLeaveNothing._SEM, cfg)
+
+    @pytest.mark.parametrize("unused", ["error", "keep"])
+    def test_every_rater_below_a_raised_minimum(self, unused):
+        df = pd.DataFrame({"a": ["x", "y", "x"], "b": ["x", "x", "y"], "c": ["y", "y", "x"]})
+        with pytest.raises(ValueError, match=r"left 0 of 3 raters and 0 of 3 subjects") as info:
+            self._clean(df, unused, min_per_rater=10)
+        assert "Lower the minimums" in str(info.value)
+        assert "never chosen" not in str(info.value)
+
+    @pytest.mark.parametrize("unused", ["error", "keep"])
+    def test_every_subject_rated_once(self, unused):
+        df = pd.DataFrame({"a": ["x", None, None], "b": [None, "y", None], "c": [None, None, "x"]})
+        with pytest.raises(ValueError, match=r"left 0 of 3 raters and 0 of 3 subjects") as info:
+            self._clean(df, unused)
+        assert "already at their floor" in str(info.value)
+
+    @pytest.mark.parametrize("unused", ["error", "keep"])
+    def test_drops_that_cascade_to_nothing(self, unused):
+        """b and c go first; then each subject has one rating, so a goes too."""
+        df = pd.DataFrame({
+            "a": ["x", "y", "x", "y"],
+            "b": ["x", None, None, None],
+            "c": [None, "y", None, None],
+        })
+        with pytest.raises(ValueError, match=r"left 0 of 3 raters and 0 of 4 subjects") as info:
+            self._clean(df, unused)
+        assert "'a': 0, 'b': 1, 'c': 1" in str(info.value)
 
 
 # ============================================================================ #

@@ -84,6 +84,11 @@ breaking changes; they are listed under "Breaking".
 - `from interrater import *` imported matplotlib, which `import
   interrater` avoids. The plotting names are now left out of `__all__`;
   they still import by name and show in `dir(interrater)`.
+- When the insufficient-data drops removed every rater and subject, the
+  cleaner blamed the categories ("never chosen by anybody"), or, with
+  `unused_categories: keep`, said it needed 2 raters. It now says the
+  drops left nothing, with the minimums, the counts left and the dropped
+  raters, and whether lowering the minimums can help.
 
 ## [2.2.0] - 2026-12-13
 

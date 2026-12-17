@@ -7,7 +7,10 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
-from ..contracts import EMPTY, INDEX_DTYPE, LABEL_DTYPE
+from ..contracts import (
+    EMPTY, INDEX_DTYPE, LABEL_DTYPE, MIN_RATERS, MIN_RATINGS_PER_RATER,
+    MIN_RATINGS_PER_SUBJECT, MIN_SUBJECTS,
+)
 from ..data_objects.ratings import Ratings
 from ..semantics.categories import Categories
 from ..semantics.ratings_semantics import RatingsSemantics
@@ -466,6 +469,32 @@ class RatingsCleaner:
             for i in np.flatnonzero(~keep_r)
         }
         dropped_ids = tuple(subject_ids[~keep_s].tolist())
+
+        # Checked here, before the categories: once the drops empty the data,
+        # every category looks unchosen, and that would be the wrong reason
+        n_raters_left, n_subjects_left = int(keep_r.sum()), int(keep_s.sum())
+        if n_raters_left < MIN_RATERS or n_subjects_left < MIN_SUBJECTS:
+            at_floor = (
+                policy.min_ratings_per_rater == MIN_RATINGS_PER_RATER
+                and policy.min_ratings_per_subject == MIN_RATINGS_PER_SUBJECT
+            )
+            advice = (
+                f"The minimums are already at their floor of "
+                f"{MIN_RATINGS_PER_RATER}, so the data itself is too sparse: "
+                f"check which raters rated which subjects."
+                if at_floor else
+                f"Lower the minimums (not below {MIN_RATINGS_PER_RATER}) or "
+                f"check the data."
+            )
+            raise ValueError(
+                f"{_ERROR_PREFIX}: the insufficient-data drops "
+                f"(min_ratings_per_rater={policy.min_ratings_per_rater}, "
+                f"min_ratings_per_subject={policy.min_ratings_per_subject}) "
+                f"left {n_raters_left} of {len(raters)} raters and "
+                f"{n_subjects_left} of {codes.shape[0]} subjects, so no rating "
+                f"task remains. Dropped raters, with the ratings each held when "
+                f"dropped: {dropped_raters}. {advice}"
+            )
 
         report = DropReport(
             min_ratings_per_rater   = policy.min_ratings_per_rater,
