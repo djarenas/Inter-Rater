@@ -1,10 +1,10 @@
 # AI usage disclosure
 
-Generative AI was used in developing versions 2.0.0, 2.1.0 and 2.2.0 of
-`interrater`. The tool was Claude (Anthropic), used as a coding and editing
-assistant. Several models were used at different points, including Claude
-Fable 5.2 and Claude Opus 5.5. It was used for source code, tests and
-documentation.
+Generative AI was used in developing versions 2.0.0, 2.1.0, 2.2.0 and
+2.3.0 of `interrater`. The tool was Claude (Anthropic), used as a coding
+and editing assistant. Several models were used at different points,
+including Claude Fable 5.2 and Claude Opus 5.5. It was used for source
+code, tests and documentation.
 
 ## What is the author's
 
@@ -51,6 +51,10 @@ https://doi.org/10.48550/arXiv.1809.05731). Version 1.4 followed in 2020
   flagging stale text and dead code for the author to decide on. It checked
   citations against the source papers and, after each push, confirmed the
   repository matched the reviewed files.
+- **Independent review.** A separate Claude session, reviewing the
+  package as an outsider would, found a wrong result, a crash, and four
+  documentation claims with counter-examples in 2.2.0. All were fixed in
+  2.3.0. This was some of the most useful help the AI gave.
 
 ## Human oversight
 
