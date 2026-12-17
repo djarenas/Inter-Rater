@@ -63,6 +63,13 @@ breaking changes; they are listed under "Breaking".
   `−1` typed with a minus sign (U+2212) instead of a hyphen, or a
   Cyrillic `о`, the cleaner's error names the character and its code
   point, and the category or marker it looks like.
+- Errors from a config built inside another (a `hypothesis_test` block,
+  an `injection` step, or a pairwise or subset config's
+  `config_of_coefficient`) now carry the outer config's prefix, outer
+  first: `[SubsetPermutationConfig] Error: [FleissKappaConfig] Error:
+  [HypothesisTestConfig] Error: …`. Before, the outer prefixes were
+  missing, so the message did not say where in the YAML the problem
+  was.
 - The category classes' errors start with their own prefix, like every
   other class: `[UnorderedCategories] Error: needs at least 2
   categories`, where it read `UnorderedCategories needs at least 2
@@ -111,6 +118,10 @@ breaking changes; they are listed under "Breaking".
   choose but K still counted. The cleaner now refuses it and says how to
   merge categories instead. A key that only restates its own category
   is still allowed.
+- A negative `random_state` passed the analyzer and hypothesis-test
+  configs, then failed inside NumPy when the analysis ran, with no
+  prefix ("expected non-negative integer"). Both configs now refuse it,
+  as the injector configs already did.
 
 ## [2.2.0] - 2026-12-13
 

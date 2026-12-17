@@ -30,6 +30,14 @@ every prefix above it:
 [CohenKappaConfig] Error: [IndividualMarginalConfig] Error: [AnalyzerConfig] Error: …
 ```
 
+A config built inside another from a dict (a `hypothesis_test` block, an
+`injection` step, or the `config_of_coefficient` of a pairwise or subset
+config) carries the outer config's prefix too, outer first:
+
+```
+[SubsetPermutationConfig] Error: [FleissKappaConfig] Error: [HypothesisTestConfig] Error: …
+```
+
 **Versioned.** Every `summary()` includes `_package_version`.
 
 ## Hierarchy

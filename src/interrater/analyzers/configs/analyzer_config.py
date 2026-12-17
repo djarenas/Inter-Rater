@@ -119,6 +119,12 @@ class AnalyzerConfig:
                 f"so the run can be reproduced, "
                 f"got {type(self.random_state).__name__}"
             )
+        if self.random_state < 0:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be non-negative, got "
+                f"{self.random_state}. NumPy's random generator takes seeds of "
+                f"0 or more."
+            )
 
         # Validate ci_method
         if not isinstance(self.ci_method, str):
@@ -310,20 +316,27 @@ class AnalyzerConfig:
         # subset config gets the same message.
         refuse_unknown_keys(data_dict, {f.name for f in fields(cls)}, cls.__name__)
 
+        # The nested configs are built here, before cls() runs, so their
+        # errors get this class's prefix in front, as cls()'s own errors do
+        outer = f"[{cls.__name__}] Error"
+
         # Hydrate: convert sub-dict to typed config object
         if "hypothesis_test_config" in data_dict:
             ht_data = data_dict["hypothesis_test_config"]
             if isinstance(ht_data, dict):
-                # n_permutations (renamed) goes to the constructor, which
-                # names the new key; it is not offered as a valid one
-                refuse_unknown_keys(
-                    {k: v for k, v in ht_data.items() if k != "n_permutations"},
-                    {f.name for f in fields(HypothesisTestConfig)} - {"n_permutations"},
-                    "HypothesisTestConfig",
-                )
-                data_dict["hypothesis_test_config"] = (
-                    HypothesisTestConfig(**ht_data)
-                )
+                try:
+                    # n_permutations (renamed) goes to the constructor, which
+                    # names the new key; it is not offered as a valid one
+                    refuse_unknown_keys(
+                        {k: v for k, v in ht_data.items() if k != "n_permutations"},
+                        {f.name for f in fields(HypothesisTestConfig)} - {"n_permutations"},
+                        "HypothesisTestConfig",
+                    )
+                    data_dict["hypothesis_test_config"] = (
+                        HypothesisTestConfig(**ht_data)
+                    )
+                except (TypeError, ValueError) as error:
+                    raise type(error)(f"{outer}: {error}") from error
 
         # Hydrate injection steps: dict or list of dicts → tuple of InjectorConfigs
         if "injection" in data_dict:
@@ -334,9 +347,12 @@ class AnalyzerConfig:
             if isinstance(inj, list) and len(inj) > 0 and isinstance(inj[0], dict):
                 from ...injectors.registry import hydrate_injection_step
 
-                data_dict["injection"] = tuple(
-                    hydrate_injection_step(step) for step in inj
-                )
+                try:
+                    data_dict["injection"] = tuple(
+                        hydrate_injection_step(step) for step in inj
+                    )
+                except (TypeError, ValueError) as error:
+                    raise type(error)(f"{outer}: {error}") from error
 
         return cls(**data_dict)
 

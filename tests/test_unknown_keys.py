@@ -26,7 +26,8 @@ from interrater.semantics.categories import build_categories
 _SEMANTICS = {"raters": ["a", "b"], "n_subjects": 10,
               "categories": {"kind": "unordered", "names": ["x", "y"]}}
 
-# (owner in the message, call, misspelt key, key it is nearest to)
+# (owner in the message, call, misspelt key, key it is nearest to). A nested
+# config's owner is the chain, outer first: "FleissKappaConfig/HypothesisTestConfig"
 CASES = [
     ("FleissKappaConfig",
      lambda: FleissKappaConfig.build_from_dict({"n_resample": 100}),
@@ -34,7 +35,7 @@ CASES = [
     ("SubsetPermutationConfig",
      lambda: SubsetPermutationConfig.build_from_dict({"subset_kk": 2}),
      "subset_kk", "subset_k"),
-    ("HypothesisTestConfig",
+    ("FleissKappaConfig/HypothesisTestConfig",
      lambda: FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_resample": 100}}),
      "n_resample", "n_resamples"),
     ("PermutationBootstrapMeanConfig",
@@ -70,7 +71,8 @@ def test_misspelt_key_refused_the_same_way(owner, call, typo, meant):
     with pytest.raises(ValueError) as err:
         call()
     message = str(err.value)
-    assert message.startswith(f"[{owner}] Error: unknown key(s) [{typo!r}]")
+    prefix = ": ".join(f"[{o}] Error" for o in owner.split("/"))
+    assert message.startswith(f"{prefix}: unknown key(s) [{typo!r}]")
     assert f"{typo!r} -> did you mean {meant!r}?" in message
     assert "Valid keys are: [" in message
     assert f"{meant!r}" in message.split("Valid keys are:")[1]

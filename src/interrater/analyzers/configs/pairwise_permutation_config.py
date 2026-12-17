@@ -139,8 +139,13 @@ class PairwisePermutationConfig(PermutationConfig):
         if config_class is not None:
             coc = data_dict.get("config_of_coefficient")
             if isinstance(coc, dict):
-                data_dict["config_of_coefficient"] = (
-                    config_class.build_from_dict(coc)
-                )
+                # Built here, before cls() runs, so its errors get this
+                # class's prefix in front, as cls()'s own errors do
+                try:
+                    data_dict["config_of_coefficient"] = (
+                        config_class.build_from_dict(coc)
+                    )
+                except (TypeError, ValueError) as error:
+                    raise type(error)(f"{_ERROR_PREFIX}: {error}") from error
 
         return cls(**data_dict)

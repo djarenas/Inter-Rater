@@ -163,6 +163,12 @@ class HypothesisTestConfig:
                 f"{_ERROR_PREFIX}: random_state must be an integer, "
                 f"got {type(self.random_state).__name__}."
             )
+        if self.random_state < 0:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: random_state must be non-negative, got "
+                f"{self.random_state}. NumPy's random generator takes seeds of "
+                f"0 or more."
+            )
 
     # Public API ------------------------------------------------------------- #
 

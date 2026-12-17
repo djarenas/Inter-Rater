@@ -66,6 +66,16 @@ class TestAnalyzerConfig:
         with pytest.raises(TypeError, match="random_state must be an int"):
             AnalyzerConfig.build_from_dict({"random_state": None})
 
+    def test_random_state_negative_refused(self):
+        """NumPy takes seeds of 0 or more; refused here, not mid-analysis."""
+        with pytest.raises(ValueError, match="random_state must be non-negative, got -1"):
+            AnalyzerConfig(random_state=-1)
+        with pytest.raises(ValueError, match="random_state must be non-negative, got -1"):
+            AnalyzerConfig.build_from_dict({"random_state": -1})
+
+    def test_random_state_zero_accepted(self):
+        assert AnalyzerConfig(random_state=0).random_state == 0
+
     def test_n_resamples_zero_rejected(self):
         with pytest.raises(ValueError, match="n_resamples"):
             AnalyzerConfig(n_resamples=0)
@@ -263,6 +273,17 @@ class TestHypothesisTestConfig:
     def test_random_state_string_rejected(self):
         with pytest.raises(TypeError, match="random_state"):
             HypothesisTestConfig(random_state="42")
+
+    def test_random_state_negative_refused(self):
+        with pytest.raises(ValueError, match="random_state must be non-negative, got -5"):
+            HypothesisTestConfig(random_state=-5)
+        with pytest.raises(ValueError, match=r"^\[FleissKappaConfig\] Error: \[HypothesisTestConfig\] Error: random_state must be non-negative, got -5"):
+            FleissKappaConfig.build_from_dict(
+                {"hypothesis_test": {"method": "permutation", "random_state": -5}}
+            )
+
+    def test_random_state_zero_accepted(self):
+        assert HypothesisTestConfig(random_state=0).random_state == 0
 
     def test_summary_keys(self):
         cfg = HypothesisTestConfig()
@@ -1141,3 +1162,30 @@ class TestHypothesisTestRenamedKey:
     def test_new_key_read(self):
         from interrater.analyzers.configs import HypothesisTestConfig
         assert HypothesisTestConfig(n_resamples=4000).n_resamples == 4000
+
+
+class TestNestedErrorChain:
+    """
+    A config built inside another, from a dict, reports the whole chain,
+    outer first, so the message says where in the YAML the problem is.
+    """
+
+    @pytest.mark.parametrize("build, chain", [
+        (lambda: FleissKappaConfig.build_from_dict({"hypothesis_test": {"random_state": -5}}),
+         "[FleissKappaConfig] Error: [HypothesisTestConfig] Error: "),
+        (lambda: FleissKappaConfig.build_from_dict({"injection": {"kind": "chance"}}),
+         "[FleissKappaConfig] Error: [InjectorRegistry] Error: "),
+        (lambda: SubsetPermutationConfig.build_from_dict({
+            "coefficient_to_compute": "fleiss_kappa", "subset_k": [2],
+            "config_of_coefficient": {"hypothesis_test": {"random_state": -5}}}),
+         "[SubsetPermutationConfig] Error: [FleissKappaConfig] Error: [HypothesisTestConfig] Error: "),
+        (lambda: PairwisePermutationConfig.build_from_dict({
+            "coefficient_to_compute": "cohen_kappa",
+            "config_of_coefficient": {"n_resamples": -1}}),
+         "[PairwisePermutationConfig] Error: [CohenKappaConfig] Error: "),
+    ], ids=["hypothesis_test", "injection", "subset", "pairwise"])
+    def test_chain_outer_first(self, build, chain):
+        with pytest.raises(ValueError) as info:
+            build()
+        assert str(info.value).startswith(chain)
+
