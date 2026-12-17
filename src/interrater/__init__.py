@@ -7,12 +7,10 @@ subject.
 
 from interrater.contracts import EMPTY
 from interrater.semantics.categories import (
-    Categories,
     DistanceCategories,
     OrderedCategories,
     UnorderedCategories,
     WeightedCategories,
-    build_categories,
 )
 from interrater.semantics.ratings_semantics import RatingsSemantics
 from interrater.data_objects.ratings import Ratings
@@ -22,55 +20,13 @@ from interrater.cleaners.insufficient_data_policy import InsufficientDataPolicy
 from interrater.cleaners.ratings_cleaner import RatingsCleaner
 
 from interrater.intermediates.not_computed import NotComputed
-from interrater.intermediates.data_profiles import (
-    AgreementProfile,
-    BalanceProfile,
-    PrevalenceBiasIndex,
-    RaterProfile,
-    RaterSharedMatrix,
-)
-from interrater.intermediates.results import AgreementParts
-from interrater.intermediates.results.hypothesis_test_result import HypothesisTestResult
-from interrater.intermediates.results.ci_results import (
-    BCABootstrapCIResult,
-    BootstrapCIResult,
-    CIResult,
-    EmptyBootstrapCIResult,
-    ParametricCIResult,
-    PercentileBootstrapCIResult,
-)
-from interrater.intermediates.results.analyzer_results import (
-    BrennanPredigerResult,
-    CohenKappaResult,
-    CongerKappaResult,
-    FleissKappaResult,
-    GwetAC1Result,
-    KrippendorffAlphaResult,
-    LightKappaResult,
-    PointEstimateResult,
-    ScottPiResult,
-)
-from interrater.intermediates.results.permutation_results.pairwise_permutation_result import (
-    PairwisePermutationResult,
-)
-from interrater.intermediates.results.permutation_results.subset_permutation_result import (
-    SubsetPermutationResult,
-)
-from interrater.intermediates.results.permutation_results.multi_k_subset_result import (
-    MultiKSubsetResult,
-)
 
 from interrater.analyzers import FleissKappaAnalyzer, ScottPiAnalyzer, GwetAC1Analyzer, BrennanPredigerAnalyzer, KrippendorffAlphaAnalyzer, CohenKappaAnalyzer, CongerKappaAnalyzer, LightKappaAnalyzer
 from interrater.analyzers.permutation_analysis import PairwisePermutationAnalysis, SubsetPermutationAnalysis
 from interrater.analyzers.configs import FleissKappaConfig, ScottPiConfig, GwetAC1Config, BrennanPredigerConfig, KrippendorffAlphaConfig, CohenKappaConfig, CongerKappaConfig, LightKappaConfig, PairwisePermutationConfig, SubsetPermutationConfig, PermutationBootstrapMeanConfig, HypothesisTestConfig
 
-from interrater.injectors import RaterInjector, WithinSubjectInjector, RaterBootstrapInjector, PooledInjector, DistributionInjector, ExtremalInjector
-from interrater.injectors.configs import InjectorConfig, WithinSubjectInjectorConfig, RaterBootstrapInjectorConfig, PooledInjectorConfig, DistributionInjectorConfig, ExtremalInjectorConfig
-
-from interrater.reports.cleaning_report import CleaningReport
-from interrater.reports.matching_report import MatchingReport
-from interrater.reports.drop_report import DropPass, DropReport
-from interrater.reports.category_report import CategoryReport
+from interrater.injectors import WithinSubjectInjector, RaterBootstrapInjector, PooledInjector, DistributionInjector, ExtremalInjector
+from interrater.injectors.configs import WithinSubjectInjectorConfig, RaterBootstrapInjectorConfig, PooledInjectorConfig, DistributionInjectorConfig, ExtremalInjectorConfig
 
 from importlib.metadata import version as _version, PackageNotFoundError
 
@@ -122,23 +78,16 @@ def __dir__() -> list[str]:
 
 __all__ = [
     "EMPTY",
-    "Categories",
     "UnorderedCategories",
     "OrderedCategories",
     "WeightedCategories",
     "DistanceCategories",
-    "build_categories",
     "RatingsSemantics",
     "Ratings",
     "RatingsCleaner",
     "CleanerConfig",
     "FrameLayout",
     "InsufficientDataPolicy",
-    "CleaningReport",
-    "MatchingReport",
-    "DropReport",
-    "DropPass",
-    "CategoryReport",
     # Analyzer objects
     "FleissKappaAnalyzer",
     "ScottPiAnalyzer",
@@ -164,34 +113,6 @@ __all__ = [
     "SubsetPermutationConfig",
     # Stands in for a value that does not apply, with the reason
     "NotComputed",
-    # What an analysis hands back: results, their intervals and tests, and
-    # the profiles of the data they carry. Exported so they can be named in
-    # an isinstance check or a type hint.
-    "PointEstimateResult",
-    "FleissKappaResult",
-    "ScottPiResult",
-    "GwetAC1Result",
-    "BrennanPredigerResult",
-    "KrippendorffAlphaResult",
-    "CohenKappaResult",
-    "CongerKappaResult",
-    "LightKappaResult",
-    "PairwisePermutationResult",
-    "SubsetPermutationResult",
-    "MultiKSubsetResult",
-    "CIResult",
-    "BootstrapCIResult",
-    "PercentileBootstrapCIResult",
-    "BCABootstrapCIResult",
-    "EmptyBootstrapCIResult",
-    "ParametricCIResult",
-    "HypothesisTestResult",
-    "AgreementParts",
-    "BalanceProfile",
-    "RaterProfile",
-    "RaterSharedMatrix",
-    "AgreementProfile",
-    "PrevalenceBiasIndex",
     # Bootstrap of the mean over rater combinations: "correlated"
     # (resamples subjects once per draw) or "independent"
     "PermutationBootstrapMeanConfig",
@@ -205,13 +126,11 @@ __all__ = [
     "PooledInjector",
     "DistributionInjector",
     "ExtremalInjector",
-    "RaterInjector",
     # Configs for injectors
     "WithinSubjectInjectorConfig",
     "RaterBootstrapInjectorConfig",
     "PooledInjectorConfig",
     "DistributionInjectorConfig",
     "ExtremalInjectorConfig",
-    "InjectorConfig",
     # The plotting names are in _LAZY_EXPORTS, above
 ]

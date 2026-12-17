@@ -217,11 +217,12 @@ how it looks.
 | test_agreement_profile_plotter.py | draw_rater_marginals (each rater's shares, by category) and draw_specific_agreement (prevalence and specific agreement, values written, n/a for an unused category); with two raters, specific agreement equals p_pos and p_neg of Byrt, Bishop & Carlin (1993, p. 428); built from ratings or a coefficient's result, a permutation result refused | 14 |
 
 
-## test_exports.py (5 tests)
+## test_exports.py (7 tests)
 
 At the top of `tests/`, because it tests the package as a whole: every name
-in `interrater.__all__` imports, once; everything an analysis hands back
-(results, intervals, tests, profiles) is exported at the top level; neither
+in `interrater.__all__` imports, once; what an analysis hands back
+(results, intervals, tests, profiles, reports) is not at the top level but
+imports from its subpackage, while `NotComputed` is at the top; neither
 `import interrater` nor `from interrater import *` loads matplotlib; and
 the plotting names, left out of `__all__`, still import by name.
 

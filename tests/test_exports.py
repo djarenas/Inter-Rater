@@ -1,12 +1,13 @@
 """
 What `from interrater import ...` offers.
 
-Everything an analysis hands back -- results, their intervals and tests, the
-profiles they carry -- can be named from the top level, so a user can write
-an isinstance check or a type hint without reaching into
-`interrater.intermediates`.
+The top level holds what a user builds (semantics, cleaner, analyzers,
+injectors and their configs), plus `Ratings`, `EMPTY` and `NotComputed`.
+What an analysis hands back (results, intervals, tests, profiles, reports)
+stays in its subpackage, such as `interrater.intermediates.results`.
 """
 
+import importlib
 import subprocess
 import sys
 
@@ -20,15 +21,48 @@ def test_every_exported_name_imports_once():
     assert missing == []
 
 
-def test_what_an_analysis_returns_is_exported():
-    """Each coefficient's result class, and the types found on a result."""
-    returned = {cls.__name__ for cls in COEFFICIENT_RESULTS.values()} | {
-        "PairwisePermutationResult", "SubsetPermutationResult", "MultiKSubsetResult",
-        "BootstrapCIResult", "ParametricCIResult", "HypothesisTestResult",
-        "BalanceProfile", "RaterProfile", "AgreementProfile", "AgreementParts",
-        "NotComputed",
-    }
-    assert returned - set(interrater.__all__) == set()
+# Each name that is not top-level, and the subpackage it imports from
+_NOT_TOP_LEVEL = {
+    "interrater.intermediates.results": [
+        "PointEstimateResult", "FleissKappaResult", "ScottPiResult", "GwetAC1Result",
+        "BrennanPredigerResult", "KrippendorffAlphaResult", "CohenKappaResult",
+        "CongerKappaResult", "LightKappaResult", "PairwisePermutationResult",
+        "SubsetPermutationResult", "MultiKSubsetResult", "CIResult", "BootstrapCIResult",
+        "PercentileBootstrapCIResult", "BCABootstrapCIResult", "EmptyBootstrapCIResult",
+        "ParametricCIResult", "HypothesisTestResult", "AgreementParts",
+    ],
+    "interrater.intermediates.data_profiles": [
+        "BalanceProfile", "RaterProfile", "RaterSharedMatrix", "AgreementProfile",
+        "PrevalenceBiasIndex",
+    ],
+    "interrater.reports": [
+        "CleaningReport", "MatchingReport", "DropReport", "DropPass", "CategoryReport",
+    ],
+    "interrater.semantics": ["Categories", "build_categories"],
+    "interrater.injectors": ["RaterInjector", "InjectorConfig"],
+}
+
+
+def test_what_an_analysis_returns_is_not_top_level():
+    """Every result class, and the types found on a result, stay in their subpackage."""
+    returned = {cls.__name__ for cls in COEFFICIENT_RESULTS.values()}
+    listed = {name for names in _NOT_TOP_LEVEL.values() for name in names}
+    assert returned <= listed
+    for name in listed:
+        assert name not in interrater.__all__
+        assert not hasattr(interrater, name)
+
+
+def test_not_top_level_names_import_from_their_subpackage():
+    for module, names in _NOT_TOP_LEVEL.items():
+        imported = importlib.import_module(module)
+        for name in names:
+            assert hasattr(imported, name), (module, name)
+
+
+def test_not_computed_is_top_level():
+    """Users check for it on results, so it stays at the top."""
+    assert "NotComputed" in interrater.__all__
 
 
 def test_import_does_not_load_matplotlib():

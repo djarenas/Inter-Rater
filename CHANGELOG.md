@@ -21,6 +21,23 @@ breaking changes; they are listed under "Breaking".
     `scott_pi_result.py`, `gwets_ac1_result.py` → `gwet_ac1_result.py`.
 
   The printed names ("Scott's π", "Gwet's AC1") are unchanged.
+- The top level now exports what a user builds, plus `Ratings`, `EMPTY`
+  and `NotComputed`. These 34 names moved out; import them from their
+  subpackage:
+  - `interrater.intermediates.results`: `PointEstimateResult`, the eight
+    per-coefficient results (`FleissKappaResult` and so on),
+    `PairwisePermutationResult`, `SubsetPermutationResult`,
+    `MultiKSubsetResult`, `HypothesisTestResult`, `AgreementParts`,
+    `CIResult` and its subclasses (`BootstrapCIResult`,
+    `PercentileBootstrapCIResult`, `BCABootstrapCIResult`,
+    `EmptyBootstrapCIResult`, `ParametricCIResult`).
+  - `interrater.intermediates.data_profiles`: `BalanceProfile`,
+    `RaterProfile`, `RaterSharedMatrix`, `AgreementProfile`,
+    `PrevalenceBiasIndex`.
+  - `interrater.reports`: `CleaningReport`, `MatchingReport`,
+    `DropReport`, `DropPass`, `CategoryReport`.
+  - `interrater.semantics`: `Categories`, `build_categories`.
+  - `interrater.injectors`: `RaterInjector`, `InjectorConfig`.
 
 ### Added
 

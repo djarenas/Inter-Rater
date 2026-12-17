@@ -5,10 +5,10 @@ output (reports, visualizations). Every analysis hands some of them back,
 as results to read or to pass to a visualizer. They are rarely built by
 users.
 
-The ones an analysis hands back (the result classes, their intervals and
-tests, the profiles and `NotComputed`) are exported at the top level, so an `isinstance` check or a
-type hint reads `from interrater import BootstrapCIResult`, not
-`from interrater.intermediates.results.ci_results import ...`.
+Of these, only `NotComputed` is exported at the top level. For an
+`isinstance` check or a type hint, the result classes, their intervals and
+tests import from `interrater.intermediates.results`, and the profiles
+from `interrater.intermediates.data_profiles`.
 
 ## Sub-packages
 
