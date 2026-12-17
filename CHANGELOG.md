@@ -63,6 +63,11 @@ breaking changes; they are listed under "Breaking".
   `−1` typed with a minus sign (U+2212) instead of a hyphen, or a
   Cyrillic `о`, the cleaner's error names the character and its code
   point, and the category or marker it looks like.
+- The category classes' errors start with their own prefix, like every
+  other class: `[UnorderedCategories] Error: needs at least 2
+  categories`, where it read `UnorderedCategories needs at least 2
+  categories`. The ordered and weighted kinds no longer name themselves
+  twice (`[OrderedCategories] Error: OrderedCategories needs …`).
 
 ### Fixed
 
@@ -93,6 +98,13 @@ breaking changes; they are listed under "Breaking".
   `unused_categories: keep`, said it needed 2 raters. It now says the
   drops left nothing, with the minimums, the counts left and the dropped
   raters, and whether lowering the minimums can help.
+- `missing_values` and category `names` given as one string were split
+  into characters: `missing_values: NA` became the markers `N` and `A`,
+  and `names: xy` the categories `x` and `y`. A string is now refused,
+  never split, at commas or anywhere else, since a name may hold a
+  comma; the error suggests the list, as in `Did you mean ["NA"]?`. A
+  single name holding a comma, such as YAML's `["x, y"]`, gets a hint
+  in the fewer-than-two-categories error.
 
 ## [2.2.0] - 2026-12-13
 

@@ -23,7 +23,7 @@ The keys, as written in a cleaner YAML:
 | `frame_layout.subject_id_col` | `null` | The column holding subject ids; `null` numbers the subjects |
 | `case_sensitive` | `false` | Whether matching distinguishes case, for category names, `missing_values` and `value_map` keys alike |
 | `strip_whitespace` | `true` | Trim before matching |
-| `missing_values` | `['']` | Strings that mean no rating. Nulls are always missing |
+| `missing_values` | `['']` | A list of strings that mean no rating; a single string is refused, never split. Nulls are always missing |
 | `value_map` | `{}` | Repairs: a string as it appears in the file, mapped to the category it was meant to be |
 | `unknown_policy` | `error` | A value that is still not a category: `error` stops the run, `empty` treats it as no rating and counts it |
 | `unused_categories` | `error` | A declared category nobody chose: `error`, or `keep` to leave it in K |

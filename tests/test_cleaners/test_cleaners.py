@@ -305,6 +305,33 @@ class TestCleanerConfigValidation:
         assert "na" in cfg.value_map
 
 
+
+class TestMissingValuesMustBeAList:
+    """'NA' used to become the two markers N and A, silently."""
+
+    @pytest.mark.parametrize("written, example", [
+        ("NA", 'Did you mean ["NA"]?'),
+        ("NA, N/A", 'Did you mean ["NA", "N/A"]?'),
+        ("[NA, .]", 'Did you mean ["NA", "."]?'),
+    ])
+    def test_string_refused_with_the_list_to_write(self, written, example):
+        with pytest.raises(TypeError, match="missing_values must be a list, got the string") as info:
+            CleanerConfig(missing_values=written)
+        assert "never split into a list" in str(info.value)
+        assert example in str(info.value)
+
+    def test_string_refused_through_build_from_dict(self):
+        with pytest.raises(TypeError, match=r"\[CleanerConfig\] Error: missing_values must be a list"):
+            CleanerConfig.build_from_dict({"missing_values": "NA"})
+
+    def test_quoted_list_named(self):
+        with pytest.raises(TypeError, match="a list inside quotes"):
+            CleanerConfig(missing_values="[NA, .]")
+
+    def test_a_list_of_one_still_works(self):
+        assert CleanerConfig(missing_values=["NA"]).missing_values == ("NA",)
+
+
 class TestCleanerConfigFromDict:
     """build_from_dict delegates to sub-objects and rejects unknowns."""
 

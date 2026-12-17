@@ -29,6 +29,20 @@ Both produce a weight matrix, from rank or from a matrix you supply.
 Every kind can carry `labels`, display names for the printed forms
 (`{"1": "include"}`); a label for a name not in `names` is refused.
 
+`names` must be a list. A string is never split into names, at commas or
+anywhere else, because a name may contain a comma. In YAML, a name with a
+comma is quoted inside square brackets, or written as a block list:
+
+```yaml
+names: ["depression, with psychosis", none]
+
+names:
+  - depression, with psychosis
+  - none
+```
+
+Unquoted, `[depression, with psychosis, none]` is three names to YAML.
+
 `build_categories()` dispatches a plain dict to the right subclass,
 which is the path YAML declarations take. A `weighted` spec gives its
 matrix inline as `weights`, or names a YAML file (`names` and `matrix`) as

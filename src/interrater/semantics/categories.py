@@ -54,32 +54,41 @@ class Categories(ABC):
 
     # Constructor ------------------------------------------------------------  #
 
+    @property
+    def _error_prefix(self) -> str:
+        """``[UnorderedCategories] Error``: each kind names itself."""
+        return f"[{type(self).__name__}] Error"
+
+
     def __init__(
         self,
         names:  object,
         labels: dict[str, str] | None = None,
     ) -> None:
-        self.names  = tuple(_as_name(n, type(self).__name__) for n in names)
+        if isinstance(names, str):
+            raise ValueError(_names_is_a_string(self._error_prefix, names))
+        self.names  = tuple(_as_name(n, self._error_prefix) for n in names)
         self.labels = {
-            _as_name(k, type(self).__name__): v
+            _as_name(k, self._error_prefix): v
             for k, v in dict(labels or {}).items()
         }
         self._validate()
 
     def _validate(self) -> None:
         """Every check I make. Subclasses extend, never replace."""
-        name = type(self).__name__
+        prefix = self._error_prefix
 
         if len(self.names) < _MIN_CATEGORIES:
             raise ValueError(
-                f"{name} needs at least {_MIN_CATEGORIES} categories, got "
+                f"{prefix}: needs at least {_MIN_CATEGORIES} categories, got "
                 f"{len(self.names)}. A single category cannot produce "
                 f"agreement or disagreement."
+                + _comma_hint(self.names)
             )
 
         if len(self.names) > _MAX_CATEGORIES:
             raise ValueError(
-                f"{name} supports at most {_MAX_CATEGORIES} categories, got "
+                f"{prefix}: supports at most {_MAX_CATEGORIES} categories, got "
                 f"{len(self.names)}. Ratings store each category's position "
                 f"as {INDEX_DTYPE}, which cannot hold a larger one."
             )
@@ -88,7 +97,7 @@ class Categories(ABC):
         dupes = [n for n in self.names if n in seen or seen.add(n)]
         if dupes:
             raise ValueError(
-                f"{name}.names contains {len(dupes)} duplicate entr(ies) "
+                f"{prefix}: names contains {len(dupes)} duplicate entr(ies) "
                 f"(e.g. {dupes[:3]}). Position is the integer encoding, so a "
                 f"duplicate would make two codes mean the same thing."
             )
@@ -96,7 +105,7 @@ class Categories(ABC):
         unknown = sorted(set(self.labels) - set(self.names))
         if unknown:
             raise ValueError(
-                f"{name}.labels names {len(unknown)} categor(ies) that are not "
+                f"{prefix}: labels names {len(unknown)} categor(ies) that are not "
                 f"in this set (e.g. {unknown[:3]}). Add them to names, or drop "
                 f"them from labels."
             )
@@ -114,7 +123,7 @@ class Categories(ABC):
             return self.names.index(category)
         except ValueError:
             raise KeyError(
-                f"{type(self).__name__} has no category {category!r}. Known: "
+                f"{self._error_prefix}: no category {category!r}. Known: "
                 f"{list(self.names)}."
             ) from None
 
@@ -222,7 +231,6 @@ class OrderedCategories(DistanceCategories):
     """
 
     _KIND = "ordered"
-    _ERROR_PREFIX = "[OrderedCategories] Error"
 
     names:     tuple[str, ...]
     labels:    dict[str, str]
@@ -240,14 +248,11 @@ class OrderedCategories(DistanceCategories):
         super().__init__(names, labels)
 
     def _validate(self) -> None:
-        try:
-            super()._validate()
-        except (ValueError, TypeError) as exc:
-            raise type(exc)(f"{self._ERROR_PREFIX}: {exc}") from exc
+        super()._validate()
 
         if self.weighting not in self._ALLOWED:
             raise ValueError(
-                f"{type(self).__name__}.weighting must be one of "
+                f"{self._error_prefix}: weighting must be one of "
                 f"{list(self._ALLOWED)}, got {self.weighting!r}. Linear "
                 f"penalises rank distance evenly; quadratic forgives "
                 f"near-misses. The choice changes the coefficient."
@@ -300,7 +305,6 @@ class WeightedCategories(DistanceCategories):
     """
 
     _KIND = "weighted"
-    _ERROR_PREFIX = "[WeightedCategories] Error"
 
     names:   tuple[str, ...]
     labels:  dict[str, str]
@@ -316,34 +320,31 @@ class WeightedCategories(DistanceCategories):
         super().__init__(names, labels)
 
     def _validate(self) -> None:
-        try:
-            super()._validate()
-        except (ValueError, TypeError) as exc:
-            raise type(exc)(f"{self._ERROR_PREFIX}: {exc}") from exc
+        super()._validate()
 
-        name = type(self).__name__
+        prefix = self._error_prefix
         n_categories = self.n_categories
 
         if self.weights.shape != (n_categories, n_categories):
             raise ValueError(
-                f"{name}.weights must be ({n_categories}, {n_categories}) "
+                f"{prefix}: weights must be ({n_categories}, {n_categories}) "
                 f"to match its {n_categories} categories, got "
                 f"{self.weights.shape}."
             )
         if not np.allclose(self.weights, self.weights.T):
             raise ValueError(
-                f"{name}.weights must be symmetric. How wrong a disagreement "
+                f"{prefix}: weights must be symmetric. How wrong a disagreement "
                 f"is cannot depend on which rater said which."
             )
         if not np.allclose(np.diag(self.weights), 1.0):
             raise ValueError(
-                f"{name}.weights must have 1.0 on the diagonal: a category "
+                f"{prefix}: weights must have 1.0 on the diagonal: a category "
                 f"agrees perfectly with itself. Got "
                 f"{np.diag(self.weights).round(3).tolist()}."
             )
         if self.weights.min() < 0.0 or self.weights.max() > 1.0:
             raise ValueError(
-                f"{name}.weights must lie in [0, 1], where 1.0 is "
+                f"{prefix}: weights must lie in [0, 1], where 1.0 is "
                 f"indistinguishable and 0.0 maximally different. Got range "
                 f"[{self.weights.min():.3f}, {self.weights.max():.3f}]. If you "
                 f"have distances rather than similarities, subtract them from "
@@ -375,7 +376,56 @@ class WeightedCategories(DistanceCategories):
 
 # Names -----------------------------------------------------------------------  #
 
-def _as_name(value: object, owner: str) -> str:
+def _names_is_a_string(prefix: str, names: str) -> str:
+    """
+    The error for ``names`` given as one string, not a list.
+
+    A string is never split into names, at commas or anywhere else: a name
+    may contain a comma, and splitting would silently make categories nobody
+    declared. When splitting at commas gives two names or more, the message
+    offers that list as a guess; a single name cannot be one, so then it only
+    shows the form.
+    """
+    text = names.strip()
+    quoted = text.startswith("[") and text.endswith("]")
+    if quoted:
+        text = text[1:-1]
+    parts = [p.strip() for p in text.split(",") if p.strip()]
+    if len(parts) >= _MIN_CATEGORIES:
+        fix = f"Did you mean {_as_list(parts)}?"
+    else:
+        fix = f'Write each name as its own item, such as {_as_list(["x", "y"])}.'
+    if quoted:
+        fix += " It looks like a list inside quotes: remove the quotes."
+    return (
+        f"{prefix}: names must be a list, got the string {names!r}. {fix} In "
+        f"interrater's YAMLs and configs, a string is never split into a "
+        f"list, at commas or anywhere else, because a name may contain a "
+        f"comma, such as 'depression, with psychosis'."
+    )
+
+
+def _as_list(items: list[str]) -> str:
+    """``["x", "y"]``: double quotes read the same in YAML and in Python."""
+    return "[" + ", ".join(f'"{item}"' for item in items) + "]"
+
+
+def _comma_hint(names: tuple[str, ...]) -> str:
+    """
+    A sentence for one name that holds a comma, which may be two names.
+
+    Empty otherwise. YAML's ``["x, y"]`` is one name, not two.
+    """
+    if len(names) != 1 or "," not in names[0]:
+        return ""
+    parts = [p.strip() for p in names[0].split(",") if p.strip()]
+    return (
+        f" Names are not split at commas; if {names[0]!r} is several "
+        f"categories, write each as its own item: {_as_list(parts)}."
+    )
+
+
+def _as_name(value: object, prefix: str) -> str:
     """
     A category name as text.
 
@@ -389,7 +439,7 @@ def _as_name(value: object, owner: str) -> str:
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(
-            f"{owner}: category name {value!r} is a boolean. YAML reads "
+            f"{prefix}: category name {value!r} is a boolean. YAML reads "
             f"unquoted yes/no/on/off as True/False; quote the names, e.g. "
             f"['yes', 'no']."
         )
@@ -398,7 +448,7 @@ def _as_name(value: object, owner: str) -> str:
     if isinstance(value, (int, float, np.integer, np.floating)):
         return str(value)
     raise ValueError(
-        f"{owner}: category name {value!r} must be text or a number, got "
+        f"{prefix}: category name {value!r} must be text or a number, got "
         f"{type(value).__name__}."
     )
 
