@@ -238,9 +238,10 @@ approaches.
 profiles and weights in its constructor. After that nothing changes it;
 `estimate()` and `hypothesis_test()` only read what it holds.
 
-**Data objects are frozen.** Ratings and configs are frozen dataclasses. An
-analyzer that injects raters builds a new Ratings; the one it was given is
-never changed.
+**Data objects are read-only.** Ratings and its semantics refuse any
+change once built, and configs are frozen dataclasses. An analyzer that
+injects raters builds a new Ratings; the one it was given is never
+changed.
 
 **Validation flows upward.** Each class calls `super().__init__()` first
 and wraps it, so a parent's error carries every prefix above it. Each level
