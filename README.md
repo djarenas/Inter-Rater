@@ -1,253 +1,264 @@
-# interrater
+# Analyzers
 
-Agreement between raters, for any rating task where there is no ground
-truth to check against. For example: systematic review screening, content
-coding, annotation quality, evaluation panels.
+Each analyzer takes a Ratings object and a config, validates both, and
+provides `estimate()`, which returns a result object. An analyzer is built
+once: its constructor validates, applies any injection, and builds the
+profiles and the weights. That is what `estimate()` and `hypothesis_test()`
+read.
 
-- **Install:** `pip install interrater` · [PyPI: interrater](https://pypi.org/project/interrater/)
-- **Source:** [GitHub: interrater](https://github.com/djarenas/Inter-Rater)
-- **Paper:** [arXiv:1809.05731](https://arxiv.org/abs/1809.05731) (describes the original version)
+The data objects it consumes (Ratings, configs) are frozen.
 
-Version 2 is a complete rewrite in object-oriented Python; see
-[What version 2 adds](https://djarenas.github.io/packages/interrater/roadmap/).
 
-## Is this package good for you?
+## Hierarchy
 
-If you are looking for a kappa you can defend later, one that arrives with a
-pipeline you can re-run from config files, result files that carry the details
-behind it, and plots you can produce directly from those results, this package
-is for you.
+The analyzer tree splits at the second level by how each coefficient treats
+rater identity:
 
-Several good libraries compute a kappa in a few lines of R or Python. What
-is harder to find is a reproducible pipeline, a record of each run, and a
-check that the number means what you think it means.
-
-Exact Fleiss' kappa, for example, assumes every subject was rated the same
-number of times; if yours were not, the formula does not apply, but a
-function may still run without saying so. When not every rater rated every
-subject, a pairwise coefficient rests only on the subjects both raters
-rated, and a pair sharing eight subjects gives a valid but imprecise
-number. Whether a category nobody chose is counted changes Brennan-Prediger
-(the same as Bennett's S) and Gwet's AC1, whose chance terms count
-categories, and leaves kappa untouched.
-
-Cleaning raises its own questions. A rating you did not expect ('0' instead
-of 'o') has to be handled somehow, and a script's handling is hard to
-reproduce and archive. A bootstrap interval may rest on fewer draws than
-were asked for, because some failed, and it should say how many. With more
-than two raters you may want to know whether one rater or pair disagrees
-with the rest, and dropping a rater who quit halfway changes what your data
-describes.
-
-`interrater` checks these rather than assuming them. Every analysis runs
-through one pipeline: a cleaner that declares its decisions in a config
-file and reports what it did, a validated data object that cannot exist
-in an invalid state, and analyzers that refuse data their coefficient
-does not apply to.
-
-There is no shortcut that takes a bare array and returns a coefficient,
-because a shortcut is where those checks are lost. If you want the
-two-line version, other packages do it well.
-
-## Install
-
-```bash
-pip install interrater
+```
+Analyzer (ABC)
+  │
+  ├── GroupAnalyzer (ABC)
+  │   │   Coefficients that discard rater identity.
+  │   │   Read a counts matrix (NijMatrix): how many raters put
+  │   │   each subject in each category, not which rater said what.
+  │   │
+  │   ├── FleissKappaAnalyzer        (weighted form)
+  │   ├── BrennanPredigerAnalyzer    (weighted form)
+  │   ├── KrippendorffAlphaAnalyzer  (weighted form)
+  │   ├── GwetAC1Analyzer            (weighted form, AC2)
+  │   └── ScottPiAnalyzer
+  │
+  └── IndividualMarginalAnalyzer (ABC)
+      │   Coefficients that keep rater identity.
+      │   Read the ratings array column by column (from the
+      │   EstimatorInput): each rater's own category distribution
+      │   enters the chance term separately.
+      │
+      ├── CohenKappaAnalyzer         (weighted form)
+      ├── CongerKappaAnalyzer
+      └── LightKappaAnalyzer
 ```
 
-Python 3.10 or later. Depends on numpy, scipy, pandas, pyyaml and matplotlib.
+The splits are conceptual and not just code organization: Group
+coefficients treat all raters as interchangeable; they pool the raters into
+one distribution; individual marginal coefficients use each rater's own
+rates. Therefore, each branch requires some tweaks in its logic.
 
-Results print Greek letters such as κ. On Windows, if printing fails with
-`UnicodeEncodeError`, set the environment variable `PYTHONUTF8=1`.
 
-## Quickstart
+## What each level does
 
-An analysis needs three things: your ratings, a declaration of what they mean,
-and a declaration of how to read them. The second and third are files rather
-than arguments, so that a reviewer can be shown them.
+### Analyzer (base)
 
-This example runs on data that ships with the repository: the preliminary
-screening round of a real systematic review, 199 abstracts rated by four
-reviewers. Clone the repository, or copy
-[`example_data/SR1_OSF2018/`](https://github.com/djarenas/Inter-Rater/tree/master/example_data/SR1_OSF2018/),
-and run it as it stands.
+- Stores Ratings and config
+- Builds the BalanceProfile and the RaterProfile from the ratings
+- Builds `estimator_input`: the ratings array, K from the semantics, and the
+  weights (read from the semantics only if the coefficient accepts them).
+  The point and every resample are computed from it
+- Writes `estimate()` once for every coefficient (see below), with the one
+  `_compute_ci` it uses
 
-`SR1_prelim_semantics.yaml` declares who rated and what the categories mean:
+### GroupAnalyzer
 
-```yaml
-raters: 4
-categories:
-    kind: unordered
-    names: ['1', '0', '-1']      # include / uncertain / exclude
-n_subjects: 199                  # asserted, not assumed
-unique_subjects: true
-```
+- Validates that the config is a GroupCoefficientConfig
+- Enforces balance constraints when `config.balanced_data_only=True`
 
-`SR1_prelim_cleaner_config.yaml` declares how to read the file and what to do
-with the mess in it:
+### IndividualMarginalAnalyzer
 
-```yaml
-frame_layout:
-    use_column_names: true
-    subject_id_col: "(internal) id"
-case_sensitive: false
-strip_whitespace: true
-missing_values: ['o']            # this rater did not rate this abstract
-value_map: {}                    # nothing needs repairing
-unknown_policy: 'error'          # an unexpected string stops the run
-unused_categories: 'error'
-insufficient_data_drops:
-    min_ratings_per_rater:   2
-    min_ratings_per_subject: 2
-```
+- Validates that the config is an IndividualMarginalConfig
 
-Then:
+### Leaf analyzers (e.g. FleissKappaAnalyzer)
+
+- Validate their own config type (FleissKappaConfig, etc.)
+- A coefficient with a weighted form sets `_ACCEPTS_WEIGHTS = True`, so
+  Analyzer reads the weights from the semantics
+  (`Weights.build_from_categories`); the others refuse ordered or weighted
+  semantics
+- Supply only what is specific to their coefficient: the coefficient itself
+  (`_estimate_from_input`, one line calling its agreement function), the
+  result it is packaged into (`_result`), its label in hypothesis test
+  results (`_COEFFICIENT_KEY`), its `hypothesis_test`, and, for Cohen, Scott
+  and Fleiss, the null-variance interval and test
+  (`_parametric_null_interval`, `_parametric_null_test`)
+
+
+## The estimate() flow
+
+`estimate()` has the same flow for every coefficient; it is written once in the
+`Analyzer` base class:
+
+1. **Point estimate.** Use helper method
+   `_estimate_from_input(self.estimator_input)`.
+2. **Bootstrap loop.** Resample subjects with replacement
+   (`estimator_input.take_subjects`) and call `_estimate_from_input` on each
+   resample. Every resample keeps K and the weights. The bootstrap uses the
+   same function as the point, so the two cannot drift apart.
+3. **Confidence interval.** Percentile or BCa from the draws; for
+   `parametric_null`, `_parametric_null_interval` instead, with no draws.
+4. **Return result.** `_result(point, ci)` packages everything (the interval
+   holds the draws) into the coefficient's frozen result object.
+
+Since a leaf analyzer writes only the coefficient-specific pieces, steps 2
+and 3 need only `_estimate_from_input` from it.
+
+`_result` is separate from the rest so that a permutation analysis, which
+bootstraps each pair or subset with its own seeds, can package a unit's
+point, interval and draws through the same method and get a result built and
+checked the same way.
 
 ```python
-from pathlib import Path
-import pandas as pd
-from interrater import (
-    RatingsSemantics, CleanerConfig, RatingsCleaner,
-    FleissKappaAnalyzer, FleissKappaConfig,
-)
+analyzer = FleissKappaAnalyzer(ratings, config)
+result = analyzer.estimate()
 
-# Download example_data/ from GitHub first (link above),
-# and change this path to where you saved it.
-data = Path("example_data/SR1_OSF2018")
+result.point_estimate      # 0.430
+result.confidence_interval # BootstrapCIResult, not a tuple of two floats
+result.ci_method           # "percentile"
+result.balance_profile     # BalanceProfile(...)
 
-semantics      = RatingsSemantics.build_from_yaml(data / "SR1_prelim_semantics.yaml")
-cleaner_config = CleanerConfig.build_from_yaml(data / "SR1_prelim_cleaner_config.yaml")
-
-frame   = pd.read_csv(data / "SR1_prelim_data.csv", dtype=str)
-cleaner = RatingsCleaner(frame, semantics, config=cleaner_config)
-ratings = cleaner.ratings          # validated; cannot exist in an invalid state
-
-print(cleaner.report.render())     # what cleaning did, before any statistics
-
-config = FleissKappaConfig.build_from_yaml(data / "SR1_prelim_analyzer_config.yaml")
-result = FleissKappaAnalyzer(ratings, config).estimate()
-print(f"Fleiss' kappa = {result.point_estimate:.3f}  95% CI "
-      f"[{result.confidence_interval.lower:.3f}, {result.confidence_interval.upper:.3f}]")
+print(result.confidence_interval)
+# [0.316, 0.534] (95% CI, method: percentile, n=1000)
 ```
 
+
+## The hypothesis_test() flow
+
+`hypothesis_test()` is abstract on `Analyzer`; each leaf states which
+methods its coefficient supports:
+
+- **Permutation**, every coefficient: `_permutation_test`, written once on
+  `Analyzer`. It shuffles the ratings with the scheme in the config, calls
+  `_estimate_from_input` on each shuffle, and counts the shuffles at or
+  beyond the observed value.
+- **Parametric null**, Fleiss, Scott and Cohen only: each leaf's
+  `_parametric_null_test`, with its published null variance.
+
+A leaf without a parametric null calls `_permutation_test` and nothing else;
+its config has already refused `parametric_null`.
+
+
+## Confidence interval methods
+
+The intervals are computed in `ci_methods.py` and returned as a
+`BootstrapCIResult` (or a `ParametricCIResult`), which records the bounds and
+also the method that actually ran, how many draws failed, and whether there
+were enough of them.
+
+- **Percentile** (`ci_method="percentile"`): the alpha/2 and 1 - alpha/2
+  quantiles of the usable bootstrap draws. No correction. If percentile
+  cannot run, there is no interval.
+- **BCa** (`ci_method="bca"`): Efron & Tibshirani (1986). Percentile with two
+  corrections: `z0` for a bootstrap distribution not centered on the point,
+  and the acceleration `a` for a standard error that changes with the
+  coefficient. `a` is computed from the leave-one-subject-out estimates, not
+  from the draws. When either correction is unavailable, BCa steps down to
+  plain percentile and `method_used` says so.
+- **Parametric null** (`ci_method="parametric_null"`): the closed-form null
+  variance (Fleiss, Nee & Landis 1979 for Fleiss' kappa; Fleiss, Cohen &
+  Everitt 1969 for Cohen's). It assumes coefficient = 0, and both papers
+  give it for testing, not for an interval around a non-zero estimate. It is
+  kept so that such an interval can be reproduced or compared against. Only
+  Cohen, Scott and Fleiss have one; the other configs refuse it.
+
+Draws whose coefficient is undefined are left out and counted (`n_failed`).
+An interval with fewer usable draws than Efron & Tibshirani's rough minimum
+(1000 for BCa, 250 for percentile) says so when printed:
+
 ```
-CleaningReport
-    in         : 199 rows x 5 columns
-    out        : 199 subjects x 4 raters (100.0% of rows kept)
-
-Matching
-    cells      : 796
-    no rating  : 0
-    matched    : 'o' 0
-
-Drops
-    rule       : at least 2 ratings per rater and 2 per subject
-    no raters or subjects dropped
-
-Categories (cleaned data: 796 ratings)
-    share      : 1 13%, 0 4%, -1 83%
-Fleiss' kappa = 0.493  95% CI [0.383, 0.606]
-```
-
-Before any coefficient appears, the report says that all 199 rows
-survived, no cell was missing, and 83% of ratings were "exclude". Under
-skew that heavy, Fleiss' kappa is held down by its own chance term, which
-is why the same data gives 0.828 under Gwet's AC1.
-
-It is more ceremony than a one-line kappa, and that is the trade this package
-makes deliberately. [Why objects?](https://djarenas.github.io/packages/interrater/why_objects/)
-
-### Then
-
-Every pair of reviewers, with a correlated bootstrap of their mean:
-
-```python
-from interrater import PairwisePermutationAnalysis, PairwisePermutationConfig
-
-pairwise_config = PairwisePermutationConfig.build_from_yaml(
-    data / "SR1_prelim_cohen_pairwise_permutation_config.yaml")
-pairwise = PairwisePermutationAnalysis(ratings, pairwise_config).run()
-
-print(pairwise)
-```
-
-```
-Pairwise Cohen's κ, 6 pairs: mean = 0.496 [0.387, 0.608] (95% CI, method: bca, n=4000), correlated bootstrap
-  199 subjects; 4 raters; unweighted; each pair on the subjects both raters rated; seed 42
-    raters              κ  95% CI          subjects
-    rater0, rater1  0.539  [0.376, 0.681]       199
-    rater0, rater2  0.453  [0.296, 0.613]       199
-    rater0, rater3  0.425  [0.288, 0.565]       199
-    rater1, rater2  0.553  [0.396, 0.701]       199
-    rater1, rater3  0.522  [0.383, 0.654]       199
-    rater2, rater3  0.481  [0.337, 0.619]       199
+[0.339, 0.551] (95% CI, method: bca, n=50, 50 usable, 1000 recommended)
 ```
 
-Each pair is a full `CohenKappaResult` in `pairwise.pair_results`, and
-`pairwise.to_frame()` gives the table as a DataFrame.
+Why the code does it this way (where `a` comes from, when BCa falls back,
+the zero-spread test): the `ci_methods.py` docstring. The checks against
+published answers, and how the interval objects report themselves: the
+`intermediates/results/ci_results` README.
 
-And what a fifth reviewer would have done to the number:
 
-```python
-from interrater import ExtremalInjector, ExtremalInjectorConfig
+## Subfolders
 
-injector_config = ExtremalInjectorConfig.build_from_yaml(
-    data / "SR1_prelim_extremal_injector_config.yaml")
-augmented = ExtremalInjector(ratings, injector_config).inject()
+### `agreement_functions/`
 
-FleissKappaAnalyzer(augmented, config).estimate().point_estimate   # 0.563, up from 0.493
-```
+Pure functions that compute each coefficient from its inputs. Called inside
+bootstrap loops thousands of times, they do no validation, no resampling and
+no CI computation. They take a counts matrix (or estimator input) and return
+a float.
 
-An added rater with no independent judgment, who only follows the majority
-of the other four, raises this panel's reported reliability by 0.07. No
-blind reviewer can do that, but raters who discussed cases or saw each
-other's answers move in that direction. (The seed matters: with four
-reviewers and three categories a majority can tie, and ties are broken at
-random.) See
-[What if one of your raters were someone else?](https://djarenas.github.io/packages/interrater/rater_substitution/)
+See `agreement_functions/README.md`.
 
-Worked configurations for eleven datasets, six of them from real systematic
-review screenings, are in [`example_data/`](https://github.com/djarenas/Inter-Rater/tree/master/example_data/),
-each with the reference values it should reproduce; one folder holds every
-table from the statistical background page as ratings.
+### `resampling_functions/`
 
-## Background
+Generators that yield resamples: subject bootstrap and jackknife (yielding
+EstimatorInputs) and the three permutation shuffles (yielding arrays). All
+return iterators; this saves memory during resamples (one held at a time).
 
-`interrater` is the successor to
-[Inter-Rater v1](https://github.com/djarenas/Inter-Rater/tree/v1.5), described in
-[arXiv:1809.05731](https://arxiv.org/abs/1809.05731) (2018) and archived at
-[Zenodo](https://doi.org/10.5281/zenodo.1227660). Version 1 has been used in
-published systematic reviews and is cited in peer-reviewed research. Version 2
-is a complete rewrite in object-oriented Python, undertaken to fix maintenance
-issues and limitations that emerged from real-world use. Version 1 remains
-available at git tag `v1.5`.
+See `resampling_functions/README.md`.
 
-In this package a **panel** is a set of raters and the ratings they gave a set
-of subjects. A pair or subset of raters, with their ratings, is a smaller panel
-drawn from it.
+### `permutation_analysis/`
 
-Further reading:
-- [Statistical background](https://djarenas.github.io/packages/interrater/statistical_background/): chance terms, rare conditions, more than two raters, incomplete data, with every number reproducible.
-- [Why objects?](https://djarenas.github.io/packages/interrater/why_objects/): the design choices behind the objects.
-- [Why pairwise?](https://djarenas.github.io/packages/interrater/why_pairwise/): why the package reports every pair of raters.
-- [What if one of your raters were someone else?](https://djarenas.github.io/packages/interrater/rater_substitution/): rater injection.
-- [Roadmap](https://djarenas.github.io/packages/interrater/roadmap/): what version 2 added and what is coming.
+Permutation analyses run a coefficient across subsets of the rater panel.
+They are standalone, not in the Analyzer tree. An Analyzer computes one
+coefficient on one data slice. A permutation analysis enumerates subsets
+(pairs, leave-one-out, arbitrary k), calls an estimator on each, and builds
+each unit's result with the coefficient's own analyzer.
 
-## How to cite
+Leave-one-rater-out is subset permutation at k = n_raters - 1: `subset_k: 3`
+on a 4-rater panel gives the coefficient without each rater in turn, with its
+interval and its subject count. The `rater_jackknife` config flag, which
+would report this on the analyzer's own result, is refused for now.
 
-If you use this software, please cite both the software and the paper
-describing the method it implements. Citation details are in
-[`CITATION.cff`](https://github.com/djarenas/Inter-Rater/blob/master/CITATION.cff)
-(on GitHub, the "Cite this repository" button in the sidebar formats it for
-you).
+See `permutation_analysis/README.md`.
 
-Arenas, D. J. (2018). Inter-Rater: Software for analysis of inter-rater
-reliability by permutating pairs of multiple users.
-[arXiv:1809.05731](https://arxiv.org/abs/1809.05731).
-All versions are archived at
-[Zenodo](https://doi.org/10.5281/zenodo.3630831); the DOI resolves to the
-latest release.
+### `configs/`
 
-## License
+Frozen dataclass configurations for every analyzer. The config hierarchy
+mirrors the analyzer hierarchy and refuses, at construction, settings a
+coefficient cannot use (e.g. `parametric_null` for a coefficient with no
+null variance).
 
-GNU General Public License v3 or later. Same license as version 1.
+See `configs/README.md`.
+
+
+## Other modules
+
+### `ci_methods.py`
+
+`percentile_ci()` and `bca_ci()`, both returning a `BootstrapCIResult`. See
+the confidence interval methods section above. BCa is checked against the
+worked example in Efron & Tibshirani (1986) in
+`tests/test_analyzers/test_ci_methods.py` (`TestEfronLawSchool`).
+
+### `variance_functions.py`
+
+Closed-form variance formulas from the statistical literature. Used for
+parametric null CIs and hypothesis tests. Not needed for bootstrap
+approaches.
+
+
+## Design principles
+
+**Built once, then read.** An analyzer applies any injection and builds its
+profiles and weights in its constructor. After that nothing changes it;
+`estimate()` and `hypothesis_test()` only read what it holds.
+
+**Data objects are read-only.** Ratings and its semantics refuse any
+change once built, and configs are frozen dataclasses. An analyzer that
+injects raters builds a new Ratings; the one it was given is never
+changed.
+
+**Validation flows upward.** Each class calls `super().__init__()` first
+and wraps it, so a parent's error carries every prefix above it. Each level
+trusts that its parent has validated what it is responsible for.
+
+**Agreement functions are hot-path code.** They run inside bootstrap loops
+(thousands of calls), so they do no validation. All checking happens once,
+before the loop, in the analyzer.
+
+**Resampling is separated from computation.** Resampling functions yield
+resamples (EstimatorInputs or arrays). Agreement functions compute
+coefficients from an EstimatorInput. The analyzer composes them.
+
+**A step that drops raters measures only what is left.** A pair, a subset,
+or the panel without one rater computes its point, and resamples, only on
+the subjects still rated by at least two of its raters. With fewer than two
+such subjects, or a rater who rated none of them, it has no coefficient and
+says why. The rule is written once (`subset_problem` in
+`permutation_analysis/rater_combinations.py`) and every such step calls it;
+see `permutation_analysis/README.md`.
