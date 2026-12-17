@@ -136,6 +136,12 @@ breaking changes; they are listed under "Breaking".
 - A `hypothesis_test` inside a pairwise or subset config's
   `config_of_coefficient` was accepted and silently ignored: those
   analyses run no test. It is now refused, with where to put it instead.
+- With every rating in one category, Fleiss', Scott's, Cohen's, Conger's
+  and Light's kappa and Krippendorff's alpha returned a NaN point
+  estimate with an empty interval. Chance agreement is complete there
+  and the coefficient is 0/0, so the analyzer now stops with that reason
+  and names the two coefficients defined there (Gwet's AC1 and
+  Brennan-Prediger, both 1).
 
 ## [2.2.0] - 2026-12-13
 

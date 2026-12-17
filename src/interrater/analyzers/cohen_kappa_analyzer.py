@@ -157,6 +157,7 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
 
         ht_config = self._hypothesis_test_config()
         point = cohen_kappa(self.estimator_input)
+        self._refuse_undefined_point(point)
 
         p_a, p_b = self._compute_marginals()
         n_subjects = self._get_n_subjects()

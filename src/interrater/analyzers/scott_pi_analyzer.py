@@ -164,6 +164,7 @@ class ScottPiAnalyzer(GroupAnalyzer):
         ht_config = self._hypothesis_test_config()
         nij = self.estimator_input.nij
         point = scott_pi(self.estimator_input)
+        self._refuse_undefined_point(point)
         pj = category_proportions(nij)
 
         n_subjects = nij.n_subjects

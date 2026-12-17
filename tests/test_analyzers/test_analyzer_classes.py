@@ -1890,3 +1890,66 @@ class TestCohenConstantRater:
         result = CohenKappaAnalyzer(self._ratings(), config).hypothesis_test()
         assert result.p_value == 1.0
         assert result.reject_null is False
+
+
+from interrater import (  # noqa: E402
+    CongerKappaAnalyzer, CongerKappaConfig, HypothesisTestConfig,
+    LightKappaAnalyzer, LightKappaConfig, ScottPiAnalyzer, ScottPiConfig,
+)
+
+
+class TestEveryRatingInOneCategory:
+    """
+    With every rating in one category, chance agreement is complete and a
+    kappa-type coefficient is 0/0. The analyzer stops with that reason
+    instead of returning NaN with an empty interval. Gwet's AC1 and
+    Brennan-Prediger are defined there and give 1.
+    """
+
+    @staticmethod
+    def _ratings(n_raters):
+        sem = RatingsSemantics(
+            raters=[f"r{i}" for i in range(n_raters)],
+            categories=UnorderedCategories(("include", "exclude")),
+        )
+        return Ratings(np.ones((20, n_raters), dtype=np.int16), sem)
+
+    _UNDEFINED = [
+        (FleissKappaAnalyzer, FleissKappaConfig, 3),
+        (ScottPiAnalyzer, ScottPiConfig, 2),
+        (CohenKappaAnalyzer, CohenKappaConfig, 2),
+        (CongerKappaAnalyzer, CongerKappaConfig, 3),
+        (LightKappaAnalyzer, LightKappaConfig, 3),
+        (KrippendorffAlphaAnalyzer, KrippendorffAlphaConfig, 3),
+    ]
+
+    @pytest.mark.parametrize("analyzer, config, n_raters", _UNDEFINED,
+                             ids=[a.__name__ for a, _, _ in _UNDEFINED])
+    def test_estimate_refused_with_reason(self, analyzer, config, n_raters):
+        with pytest.raises(ValueError, match=r"every rating is in one category \('exclude'\)") as info:
+            analyzer(self._ratings(n_raters), config(n_resamples=20)).estimate()
+        assert str(info.value).startswith(f"[{analyzer.__name__}] Error")
+        assert "Gwet's AC1 and Brennan-Prediger are defined here" in str(info.value)
+
+    @pytest.mark.parametrize("analyzer, config, n_raters", _UNDEFINED,
+                             ids=[a.__name__ for a, _, _ in _UNDEFINED])
+    def test_permutation_test_refused_with_reason(self, analyzer, config, n_raters):
+        test = HypothesisTestConfig(method="permutation", n_resamples=20)
+        with pytest.raises(ValueError, match="every rating is in one category"):
+            analyzer(self._ratings(n_raters), config(n_resamples=20, hypothesis_test_config=test)).hypothesis_test()
+
+    @pytest.mark.parametrize("analyzer, config", [
+        (FleissKappaAnalyzer, FleissKappaConfig), (CohenKappaAnalyzer, CohenKappaConfig),
+    ])
+    def test_parametric_test_refused_with_reason(self, analyzer, config):
+        n_raters = 3 if analyzer is FleissKappaAnalyzer else 2
+        test = HypothesisTestConfig(method="parametric_null")
+        with pytest.raises(ValueError, match="every rating is in one category"):
+            analyzer(self._ratings(n_raters), config(n_resamples=20, hypothesis_test_config=test)).hypothesis_test()
+
+    @pytest.mark.parametrize("analyzer, config", [
+        (GwetAC1Analyzer, GwetAC1Config), (BrennanPredigerAnalyzer, BrennanPredigerConfig),
+    ])
+    def test_gwet_and_brennan_prediger_give_one(self, analyzer, config):
+        assert analyzer(self._ratings(3), config(n_resamples=20)).estimate().point_estimate == 1.0
+

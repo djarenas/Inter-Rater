@@ -161,6 +161,7 @@ class Analyzer(ABC):
             holding point estimate, confidence interval, and relevant metadata.
         """
         point = self._estimate_from_input(self.estimator_input)
+        self._refuse_undefined_point(point)
 
         if self.config.ci_method == "parametric_null":
             ci = self._parametric_null_interval(point)
@@ -233,6 +234,33 @@ class Analyzer(ABC):
                     f"{_ERROR_PREFIX} in apply_injection: "
                     f"injection step {type(step).__name__} failed: {e}"
                 ) from e
+
+    def _refuse_undefined_point(self, point: float) -> None:
+        """
+        Stop when the coefficient itself is undefined on these ratings.
+
+        A NaN point would otherwise reach the result, with an interval that
+        has no draws. The usual cause is every rating in one category: chance
+        agreement is then complete and a kappa-type coefficient divides 0 by
+        0. Gwet's AC1 and Brennan-Prediger are defined there (both give 1).
+        """
+        if np.isfinite(point):
+            return
+        prefix = f"[{type(self).__name__}] Error"
+        codes = self.estimator_input.category_index
+        used = np.unique(codes[codes >= 0])
+        if used.size == 1:
+            name = self.ratings.semantics.categories.names[int(used[0])]
+            raise ValueError(
+                f"{prefix}: the coefficient is undefined on these ratings: "
+                f"every rating is in one category ({name!r}), so agreement by "
+                f"chance is complete and the coefficient divides 0 by 0. Gwet's "
+                f"AC1 and Brennan-Prediger are defined here (both give 1)."
+            )
+        raise ValueError(
+            f"{prefix}: the coefficient is undefined on these ratings (it "
+            f"came out as NaN), so there is no estimate to report."
+        )
 
     # Resampling ------------------------------------------------------------- #
 
@@ -437,6 +465,7 @@ class Analyzer(ABC):
             )
 
         point = self._estimate_from_input(self.estimator_input)
+        self._refuse_undefined_point(point)
         null_distribution = np.array([
             self._estimate_from_input(self._with_category_index(permuted_array))
             for permuted_array in scheme_fn(
