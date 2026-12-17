@@ -195,7 +195,8 @@ __all__ = [
     # Bootstrap of the mean over rater combinations: "correlated"
     # (resamples subjects once per draw) or "independent"
     "PermutationBootstrapMeanConfig",
-    # Hypothesis testing against H0: coefficient = 0
+    # Hypothesis tests: against coefficient = 0, or against independence
+    # for Gwet's AC1 and Brennan-Prediger
     "HypothesisTestConfig",
     # Synthetic rater injectors, ordered by how much real structure they keep:
     # Echo, Clone, Chance, Chance, Extremal (conformist/dissenter/contrarian/median)
