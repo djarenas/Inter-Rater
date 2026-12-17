@@ -122,6 +122,10 @@ breaking changes; they are listed under "Breaking".
   configs, then failed inside NumPy when the analysis ran, with no
   prefix ("expected non-negative integer"). Both configs now refuse it,
   as the injector configs already did.
+- BCa's acceleration could come from rounding alone: jackknife values
+  differing by a few machine epsilons (twenty 0.0 and one 3.1e-15) gave
+  a = -0.155. Values closer than 1e-12 of their size now count as
+  identical, and give no acceleration.
 
 ## [2.2.0] - 2026-12-13
 

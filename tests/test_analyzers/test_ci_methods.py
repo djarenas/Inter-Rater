@@ -238,6 +238,22 @@ class TestAcceleration:
         """No spread means no skewness -- not zero, undefined."""
         assert BCABootstrapCIResult.compute_acceleration(np.full(20, 0.6)) is None
 
+    @pytest.mark.parametrize("values", [
+        np.r_[np.zeros(20), 3.1e-15, 0.0],
+        np.r_[np.full(20, 0.6), 0.6 + 4e-15],
+    ], ids=["near-zero", "near-0.6"])
+    def test_rounding_noise_returns_none(self, values):
+        """
+        A spread of a few ulps is rounding, not skew. The old gate (8 ulps)
+        let these through and gave a = -0.155 and -0.163.
+        """
+        assert BCABootstrapCIResult.compute_acceleration(values) is None
+
+    def test_small_real_spread_still_gives_acceleration(self):
+        """A spread of 1e-6, as a jackknife of a million subjects gives, counts."""
+        values = np.r_[np.full(20, 0.6), 0.6 + 1e-6]
+        assert BCABootstrapCIResult.compute_acceleration(values) == pytest.approx(-0.1545, abs=1e-3)
+
     def test_single_value_returns_none(self):
         assert BCABootstrapCIResult.compute_acceleration(np.array([0.5])) is None
 
