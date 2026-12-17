@@ -44,6 +44,9 @@ breaking changes; they are listed under "Breaking".
 - `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa
   intervals compared with `scipy.stats.bootstrap` on five datasets.
 - `analyses/paper_figures/`: one script per figure of the paper.
+- `example_data/SR1_OSF2018/SR1_main_extremal_injector_config.yaml`: one
+  added reviewer who always picks the majority category, on SR1's main
+  round (Fleiss' κ 0.744 with it, 0.619 without).
 
 ### Changed
 
@@ -126,6 +129,10 @@ breaking changes; they are listed under "Breaking".
   differing by a few machine epsilons (twenty 0.0 and one 3.1e-15) gave
   a = -0.155. Values closer than 1e-12 of their size now count as
   identical, and give no acceleration.
+- `example_data/SR1_OSF2018/SR1_main_pairwise_permutation_config.yaml`
+  added a contrarian rater through an `injection` block, so this
+  pairwise example gave 10 pairs instead of SR1's 6. The block is
+  removed: mean Cohen's κ over the 6 real pairs is 0.607 [0.538, 0.674].
 
 ## [2.2.0] - 2026-12-13
 

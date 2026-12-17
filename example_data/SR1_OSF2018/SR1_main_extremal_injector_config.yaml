@@ -1,0 +1,5 @@
+# One added reviewer who always picks the majority category, on the main
+# round; the prelim round's version is SR1_prelim_extremal_injector_config.yaml
+strategy: majority
+n_new_raters: 1
+random_state: 42
