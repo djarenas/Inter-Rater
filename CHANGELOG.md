@@ -8,6 +8,20 @@ breaking changes; they are listed under "Breaking".
 
 ## [Unreleased]
 
+### Breaking
+
+- Scott's pi and Gwet's AC1 are named like the other coefficients, without
+  the possessive:
+  - `ScottsAnalyzer` → `ScottPiAnalyzer`, `ScottsConfig` → `ScottPiConfig`,
+    `ScottsPiResult` → `ScottPiResult`, `GwetsAC1Result` → `GwetAC1Result`.
+  - The coefficient key `"scotts_pi"` → `"scott_pi"`, in Python and in
+    YAML (`coefficient_to_compute`).
+  - Modules: `scotts_analyzer.py` → `scott_pi_analyzer.py`,
+    `scotts_config.py` → `scott_pi_config.py`, `scotts_pi_result.py` →
+    `scott_pi_result.py`, `gwets_ac1_result.py` → `gwet_ac1_result.py`.
+
+  The printed names ("Scott's π", "Gwet's AC1") are unchanged.
+
 ### Added
 
 - `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa

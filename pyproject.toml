@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "interrater"
-version = "2.2.1.dev0"
+version = "2.3.0.dev0"
 description = "Inter-rater agreement for rating tasks without ground truth, such as systematic reviews, diagnosis, content coding and education: auditable cleaning, bootstrap intervals, every pair of raters, and synthetic raters for sensitivity analysis"
 readme = "README.md"
 requires-python = ">=3.10"
