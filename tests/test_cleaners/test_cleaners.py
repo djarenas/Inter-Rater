@@ -842,6 +842,46 @@ class TestEncoding:
             RatingsCleaner(df, sem, cfg)
 
 
+
+class TestLookalikeUnknowns:
+    """
+    An unknown value that only looks like a known one is named in the error:
+    printed, a minus sign looks like a hyphen and a Cyrillic o like a Latin
+    one. The cleaner still stops; nothing is repaired for the user.
+    """
+
+    _SEM = RatingsSemantics(
+        raters=["a", "b"], categories=UnorderedCategories(("1", "-1", "o", "yes")),
+    )
+
+    def _error(self, bad, **config):
+        df = pd.DataFrame({"a": ["1", "-1", bad, "o", "yes"], "b": ["1", "-1", "1", "o", "yes"]})
+        with pytest.raises(ValueError, match="neither a declared category") as info:
+            RatingsCleaner(df, self._SEM, CleanerConfig(**config))
+        return str(info.value)
+
+    @pytest.mark.parametrize("bad, character, looks_like", [
+        ("\u22121", "U+2212 MINUS SIGN", "'-1'"),
+        ("\u043e", "U+043E CYRILLIC SMALL LETTER O", "'o'"),
+        ("\uff11", "U+FF11 FULLWIDTH DIGIT ONE", "'1'"),
+        ("y\u0435s", "U+0435 CYRILLIC SMALL LETTER IE", "'yes'"),
+    ])
+    def test_names_the_character_and_the_lookalike(self, bad, character, looks_like):
+        message = self._error(bad)
+        assert f"contains {character}, which is not ASCII" in message
+        assert f"looks like the declared category {looks_like}" in message
+
+    def test_looks_like_a_missing_marker(self):
+        message = self._error("N\u0410", missing_values=("NA",))
+        assert "U+0410 CYRILLIC CAPITAL LETTER A" not in message  # folded to lower case
+        assert "U+0430 CYRILLIC SMALL LETTER A" in message
+        assert "looks like the missing-value marker 'NA'" in message
+
+    def test_plain_unknown_gets_no_note(self):
+        """An ASCII unknown differs visibly, so the message is unchanged."""
+        assert "not ASCII" not in self._error("maybe")
+
+
 # ============================================================================ #
 #  Unused categories                                                           #
 # ============================================================================ #

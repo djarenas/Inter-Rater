@@ -59,6 +59,10 @@ breaking changes; they are listed under "Breaking".
   `Gwet_example/gwet_cont3x3_semantics.yaml`.
 - The README says how to fix printing on Windows when κ fails with
   `UnicodeEncodeError`.
+- When a value matches nothing but only looks like a known one, such as
+  `−1` typed with a minus sign (U+2212) instead of a hyphen, or a
+  Cyrillic `о`, the cleaner's error names the character and its code
+  point, and the category or marker it looks like.
 
 ### Fixed
 

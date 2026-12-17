@@ -413,6 +413,7 @@ class RatingsCleaner:
                     f"{list(names)}. Add a value_map entry to repair them, "
                     f"list them in missing_values, or set "
                     f"unknown_policy='empty' to treat them as no rating."
+                    + self._lookalike_notes(examples, lookup, origin, names)
                 )
 
             codes[:, position]        = column_codes
@@ -590,6 +591,46 @@ class RatingsCleaner:
                 f"{_ERROR_PREFIX}: what survived cleaning is not a rating "
                 f"task that can exist: {error}"
             ) from error
+
+    def _lookalike_notes(
+        self, examples: list[str], lookup: dict[str, int],
+        origin: dict[str, str], names: tuple[str, ...],
+    ) -> str:
+        """
+        A sentence for each unknown value that only looks like a known one.
+
+        Printed, a minus sign looks like a hyphen and a Cyrillic o like a
+        Latin one, so the error alone shows a value that seems to be declared.
+        These sentences name the character that differs.
+        """
+        cfg = self._config
+        declared = {
+            "category": {self._fold(n): n for n in names},
+            "missing":  {self._fold(m): m for m in cfg.missing_values},
+            "repair":   {self._fold(k): k for k in cfg.value_map},
+        }
+        what = {
+            "category": "the declared category",
+            "missing":  "the missing-value marker",
+            "repair":   "the value_map key",
+        }
+        notes = ""
+        for token in examples:
+            match = _s.lookalike_of(
+                token, list(lookup),
+                case_sensitive   = cfg.case_sensitive,
+                strip_whitespace = cfg.strip_whitespace,
+            )
+            if match is None:
+                continue
+            chars = _s.name_characters(token)
+            verb = "are" if " and " in chars else "is"
+            kind = origin[match]
+            notes += (
+                f" {token!r} contains {chars}, which {verb} not ASCII; "
+                f"it looks like {what[kind]} {declared[kind][match]!r}."
+            )
+        return notes
 
     def _fold(self, value: str) -> str:
         return _s.fold(
