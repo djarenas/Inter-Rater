@@ -39,6 +39,14 @@ breaking changes; they are listed under "Breaking".
   - `interrater.semantics`: `Categories`, `build_categories`.
   - `interrater.injectors`: `RaterInjector`, `InjectorConfig`.
 
+- `RatingsSemantics` and the category classes are read-only once built,
+  as `Ratings` already was: setting or deleting an attribute raises, a
+  category set's `labels` is a read-only mapping, and a weighted set's
+  `weights` a read-only copy of the matrix given. Before, a Ratings could
+  be changed through its semantics (`ratings.semantics.raters = ...`)
+  and fail later, in an analyzer, with a shape error. Build a new object
+  to change one.
+
 ### Added
 
 - `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa

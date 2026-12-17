@@ -34,6 +34,9 @@ class RatingsSemantics:
     an expectation you may state and I may check, never a field anything fills
     in later.
 
+    I am read-only once built, so a Ratings that holds me cannot be changed
+    through me. Build a new one to change me.
+
     Attributes
     ----------
     raters:
@@ -91,6 +94,8 @@ class RatingsSemantics:
         self.n_subjects      = n_subjects
         self.unique_subjects = unique_subjects
         self._validate()
+        # Last: from here on, no attribute of mine can be set or deleted
+        object.__setattr__(self, "_frozen", True)
 
     # Class methods ----------------------------------------------------------  #
 
@@ -229,6 +234,21 @@ class RatingsSemantics:
         )
 
     __hash__ = None  # type: ignore[assignment]
+
+    def __setattr__(self, attr: str, value: object) -> None:
+        """Set during construction only; after it, build a new me."""
+        if getattr(self, "_frozen", False):
+            raise AttributeError(
+                f"{_ERROR_PREFIX}: RatingsSemantics is read-only, so {attr} "
+                f"cannot be set. Build a new RatingsSemantics to change it."
+            )
+        object.__setattr__(self, attr, value)
+
+    def __delattr__(self, attr: str) -> None:
+        raise AttributeError(
+            f"{_ERROR_PREFIX}: RatingsSemantics is read-only, so {attr} "
+            f"cannot be deleted. Build a new RatingsSemantics to change it."
+        )
 
     def __repr__(self) -> str:
         expected = "any" if self.n_subjects is None else f"{self.n_subjects:,}"

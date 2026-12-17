@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import inspect
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 
@@ -36,6 +38,9 @@ class Categories(ABC):
     I hold no ratings and do no counting. A name's position in ``names`` is the integer
     a ratings array stores; my order is in the encoding.
 
+    I am read-only once built, so a Ratings that holds me cannot be changed
+    through me. Build a new one to change me.
+
     Attributes
     ----------
     names:
@@ -50,7 +55,7 @@ class Categories(ABC):
     # Attributes -------------------------------------------------------------  #
 
     names:  tuple[str, ...]
-    labels: dict[str, str]
+    labels: Mapping[str, str]
 
     # Constructor ------------------------------------------------------------  #
 
@@ -73,6 +78,30 @@ class Categories(ABC):
             for k, v in dict(labels or {}).items()
         }
         self._validate()
+        self._freeze()
+
+    def _freeze(self) -> None:
+        """Read-only from here on. Subclasses freeze their own fields first."""
+        self.labels = MappingProxyType(dict(self.labels))
+        # Last: from here on, no attribute of mine can be set or deleted
+        object.__setattr__(self, "_frozen", True)
+
+    def __setattr__(self, attr: str, value: object) -> None:
+        """Set during construction only; after it, build a new me."""
+        if getattr(self, "_frozen", False):
+            name = type(self).__name__
+            raise AttributeError(
+                f"{self._error_prefix}: {name} is read-only, so {attr} cannot "
+                f"be set. Build a new {name} to change it."
+            )
+        object.__setattr__(self, attr, value)
+
+    def __delattr__(self, attr: str) -> None:
+        name = type(self).__name__
+        raise AttributeError(
+            f"{self._error_prefix}: {name} is read-only, so {attr} cannot "
+            f"be deleted. Build a new {name} to change it."
+        )
 
     def _validate(self) -> None:
         """Every check I make. Subclasses extend, never replace."""
@@ -183,7 +212,7 @@ class UnorderedCategories(Categories):
     _KIND = "unordered"
 
     names:  tuple[str, ...]
-    labels: dict[str, str]
+    labels: Mapping[str, str]
 
 
 class DistanceCategories(Categories, ABC):
@@ -233,7 +262,7 @@ class OrderedCategories(DistanceCategories):
     _KIND = "ordered"
 
     names:     tuple[str, ...]
-    labels:    dict[str, str]
+    labels:    Mapping[str, str]
     weighting: str
 
     _ALLOWED = ("linear", "quadratic")
@@ -307,7 +336,7 @@ class WeightedCategories(DistanceCategories):
     _KIND = "weighted"
 
     names:   tuple[str, ...]
-    labels:  dict[str, str]
+    labels:  Mapping[str, str]
     weights: np.ndarray
 
     def __init__(
@@ -316,8 +345,13 @@ class WeightedCategories(DistanceCategories):
         weights: np.ndarray,
         labels:  dict[str, str] | None = None,
     ) -> None:
-        self.weights = np.asarray(weights, dtype=np.float64)
+        # A copy, so a later edit to the caller's array cannot reach mine
+        self.weights = np.array(weights, dtype=np.float64)
         super().__init__(names, labels)
+
+    def _freeze(self) -> None:
+        self.weights.flags.writeable = False
+        super()._freeze()
 
     def _validate(self) -> None:
         super()._validate()

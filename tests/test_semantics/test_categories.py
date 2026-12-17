@@ -479,3 +479,39 @@ class TestWeightsFile:
         with pytest.raises(FileNotFoundError, match="read from the folder of the semantics file"):
             build_categories(_weighted_spec(weights_file="nowhere.yaml"), base_dir=tmp_path)
 
+
+class TestReadOnly:
+    """Once built, categories cannot change: names, labels, weighting, weights."""
+
+    @pytest.mark.parametrize("make, attr, value", [
+        (lambda: UnorderedCategories(("x", "y")), "names", ("x",)),
+        (lambda: OrderedCategories(("x", "y", "z")), "weighting", "linear"),
+        (lambda: WeightedCategories(("x", "y"), weights=np.eye(2)), "weights", np.ones((2, 2))),
+    ], ids=["unordered", "ordered", "weighted"])
+    def test_attribute_cannot_be_set(self, make, attr, value):
+        cats = make()
+        with pytest.raises(AttributeError, match=rf"\[{type(cats).__name__}\] Error: .* read-only, so {attr} cannot be set"):
+            setattr(cats, attr, value)
+
+    def test_attribute_cannot_be_deleted(self):
+        with pytest.raises(AttributeError, match="cannot be deleted"):
+            del UnorderedCategories(("x", "y")).names
+
+    def test_labels_cannot_be_edited(self):
+        cats = UnorderedCategories(("x", "y"), labels={"x": "X"})
+        with pytest.raises(TypeError):
+            cats.labels["x"] = "Z"
+        assert cats.label_for("x") == "X"
+
+    def test_weights_cannot_be_edited(self):
+        cats = WeightedCategories(("x", "y"), weights=[[1.0, 0.5], [0.5, 1.0]])
+        with pytest.raises(ValueError, match="read-only"):
+            cats.weights[0, 1] = 0.9
+
+    def test_weights_copied_from_the_caller(self):
+        """A later edit to the caller's array does not reach the categories."""
+        given = np.array([[1.0, 0.5], [0.5, 1.0]])
+        cats = WeightedCategories(("x", "y"), weights=given)
+        given[0, 1] = given[1, 0] = 0.1
+        assert cats.weights[0, 1] == 0.5
+

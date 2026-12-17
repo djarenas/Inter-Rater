@@ -275,3 +275,31 @@ class TestEquality:
     def test_not_comparable(self, simple_semantics):
         """Comparing with a non-semantics returns NotImplemented."""
         assert simple_semantics.__eq__("not semantics") is NotImplemented
+
+
+class TestReadOnly:
+    """
+    Once built, a semantics cannot change, so a Ratings that holds it cannot
+    be changed through it: a 3-rater Ratings whose semantics was told it has
+    one rater used to fail later, in an analyzer, with a shape error.
+    """
+
+    @pytest.mark.parametrize("attr, value", [
+        ("raters", ("only",)), ("categories", None), ("n_subjects", 5), ("unique_subjects", False),
+    ])
+    def test_attribute_cannot_be_set(self, simple_semantics, attr, value):
+        with pytest.raises(AttributeError, match=f"RatingsSemantics is read-only, so {attr} cannot be set"):
+            setattr(simple_semantics, attr, value)
+
+    def test_attribute_cannot_be_deleted(self, simple_semantics):
+        with pytest.raises(AttributeError, match="cannot be deleted"):
+            del simple_semantics.raters
+
+    def test_ratings_cannot_be_changed_through_its_semantics(self):
+        from interrater.data_objects.ratings import Ratings
+        sem = RatingsSemantics(raters=["a", "b", "c"], categories=UnorderedCategories(("x", "y")))
+        ratings = Ratings(np.zeros((4, 3), dtype=np.int16), sem)
+        with pytest.raises(AttributeError, match="read-only"):
+            ratings.semantics.raters = ("only",)
+        assert ratings.semantics.raters == ("a", "b", "c")
+
