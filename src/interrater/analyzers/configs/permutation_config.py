@@ -130,6 +130,18 @@ class PermutationConfig(ABC):
                 f"etc.), got {type(self.config_of_coefficient).__name__}"
             )
 
+        # A test there would never run: pairwise and subset analyses give an
+        # interval for each pair or subset, not a test
+        if self.config_of_coefficient.hypothesis_test_config is not None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: config_of_coefficient has a "
+                f"hypothesis_test, but pairwise and subset analyses do not "
+                f"run one: they give an interval for each pair or subset. "
+                f"Remove hypothesis_test here; to test the whole panel, give "
+                f"it to the coefficient's own analyzer config instead (e.g. "
+                f"FleissKappaConfig)."
+            )
+
         # Validate subset_k type if provided.
         # Accept int, list, or str ("all"). Detailed validation
         # (values >= 2, no dupes, "all" only) is in SubsetPermutationConfig.

@@ -1164,6 +1164,30 @@ class TestHypothesisTestRenamedKey:
         assert HypothesisTestConfig(n_resamples=4000).n_resamples == 4000
 
 
+
+class TestNoTestInsidePairwiseOrSubset:
+    """
+    Pairwise and subset analyses give an interval for each pair or subset and
+    run no test, so a hypothesis_test inside config_of_coefficient would be
+    silently ignored. It is refused instead.
+    """
+
+    @pytest.mark.parametrize("cls, spec", [
+        (PairwisePermutationConfig, {"coefficient_to_compute": "cohen_kappa"}),
+        (SubsetPermutationConfig, {"coefficient_to_compute": "fleiss_kappa", "subset_k": [2]}),
+    ], ids=["pairwise", "subset"])
+    def test_refused_with_reason(self, cls, spec):
+        with pytest.raises(ValueError, match="config_of_coefficient has a hypothesis_test") as info:
+            cls.build_from_dict({**spec, "config_of_coefficient": {"hypothesis_test": {"method": "permutation"}}})
+        assert str(info.value).startswith(f"[{cls.__name__}] Error")
+        assert "do not run one" in str(info.value)
+
+    def test_analyzer_config_keeps_its_test(self):
+        """On the analyzer itself the test still runs."""
+        cfg = FleissKappaConfig.build_from_dict({"hypothesis_test": {"method": "permutation"}})
+        assert cfg.hypothesis_test_config is not None
+
+
 class TestNestedErrorChain:
     """
     A config built inside another, from a dict, reports the whole chain,

@@ -133,6 +133,9 @@ breaking changes; they are listed under "Breaking".
   added a contrarian rater through an `injection` block, so this
   pairwise example gave 10 pairs instead of SR1's 6. The block is
   removed: mean Cohen's κ over the 6 real pairs is 0.607 [0.538, 0.674].
+- A `hypothesis_test` inside a pairwise or subset config's
+  `config_of_coefficient` was accepted and silently ignored: those
+  analyses run no test. It is now refused, with where to put it instead.
 
 ## [2.2.0] - 2026-12-13
 
