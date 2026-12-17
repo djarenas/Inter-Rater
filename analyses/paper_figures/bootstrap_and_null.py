@@ -37,7 +37,7 @@ def main():
 
     pair = biopsy(["reader01", "reader02"], n_subjects=100)
     pair_config = CohenKappaConfig.build_from_dict(dict(
-        n_resamples=1000, random_state=42, ci_method="percentile",
+        n_resamples=4000, random_state=42, ci_method="percentile",
         hypothesis_test=dict(method="permutation", alternative="two-sided",
                              n_resamples=5000, random_state=42),
     ))

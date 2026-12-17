@@ -4,15 +4,15 @@ A figure of the paper: Fleiss' kappa over subsets of the biopsy panel.
 Two panels drawn by ``plot_subset_strip``: (a) the eight readers, over
 subsets of 2, 4, 6 and 8; (b) the same eight readers and three injected
 guessers (``PooledInjector``, seed 42), over subsets of 2 to 10. Intervals
-are 95% percentile from 500 draws (seed 42), with a correlated bootstrap of
+are 95% percentile from 4000 draws (seed 42), with a correlated bootstrap of
 the mean. Each analysis is also printed.
 
 Run from the repository root:
 
     python analyses/paper_figures/biopsy_subset_strip.py
 
-Writes ``figures/biopsy_subset_strip.pdf`` and ``.png``. Dependencies: the
-package, pandas, matplotlib.
+About 25 minutes. Writes ``figures/biopsy_subset_strip.pdf`` and ``.png``.
+Dependencies: the package, pandas, matplotlib.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from common import biopsy, save
 
 
 READERS = [f"reader{i:02d}" for i in range(1, 9)]
-COEFFICIENT_CONFIG = dict(n_resamples=500, alpha=0.05, random_state=42,
+COEFFICIENT_CONFIG = dict(n_resamples=4000, alpha=0.05, random_state=42,
                           ci_method="percentile", balanced_data_only=False)
 
 
@@ -47,6 +47,10 @@ def main():
         config = SubsetPermutationConfig.build_from_dict(dict(
             coefficient_to_compute="fleiss_kappa",
             subset_k=sizes,
+            # 4,000 resamples x up to 1,023 subsets, on purpose: panel (b) is
+            # about 8.2 million evaluations, above the default guard of
+            # 2 million
+            max_evaluations=9_000_000,
             config_of_coefficient=dict(COEFFICIENT_CONFIG),
             bootstrap_mean_config=dict(method="correlated"),
         ))
