@@ -9,17 +9,18 @@ cited in the docstrings.
 
 These exist for:
 - Parametric null CIs (ci_method="parametric_null")
-- Parametric hypothesis tests (method="parametric_null")
+- Parametric hypothesis tests (tester_method: parametric_null)
 - Reproducing published results that used these formulas
 
 Note on bias correction:
-    Fleiss, Nee & Landis (1979) Eq. 17 includes a bias correction of
-    1/(N*(n-1)) added to kappa before computing the z-statistic. This
-    corrects for the slight negative bias in kappa under the null. The
-    correction is O(1/N) and negligible for large N, but is included in the
-    Fleiss and Scott hypothesis_test() for exactness. The variance formula
-    itself (Eq. 12) does not include the bias correction. It is applied at
-    the z-test level.
+    Fleiss, Nee & Landis (1979) Eq. 17 adds a bias correction of
+    1/(N*(n-1)) to kappa before computing the z-statistic, for the slight
+    negative bias of kappa under the null. The package applies it as
+    published, as the null mean of the Fleiss and Scott parametric null
+    test. FNL's bias term approximates E[chi-square] by N - 1, which
+    overstates the bias for small N, so the test can reject slightly more
+    often than alpha. The permutation tests do not rely on it. The variance
+    formula itself (Eq. 12) does not include the correction.
 """
 
 from __future__ import annotations
@@ -48,7 +49,8 @@ class NullVariance:
         The variance under H₀.
     mean : float
         The coefficient's mean under H₀: -1/(N(n-1)) for Fleiss' kappa and
-        Scott's pi (Fleiss, Nee & Landis 1979, Eq. 17), 0 for Cohen's kappa.
+        Scott's pi (Fleiss, Nee & Landis 1979, Eq. 17; it overstates the
+        bias for small N, see the module note), 0 for Cohen's kappa.
     reference : str
         Where the variance comes from, as results print it.
     """

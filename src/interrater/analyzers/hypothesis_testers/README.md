@@ -35,7 +35,7 @@ p-value, the decision, the result.
 
 | Tester | Null distribution | The coefficient is 0 under H₀ for |
 | --- | --- | --- |
-| `ParametricNullTester` | normal, mean and SD from `analyzer._null_variance()` | every coefficient it takes (Fleiss, Scott, Cohen) |
+| `ParametricNullTester` | normal, mean and SD from `analyzer._null_variance()` (see below) | every coefficient it takes (Fleiss, Scott, Cohen) |
 | `BootstrapWaldTester` | normal, mean 0, SD of the analyzer's bootstrap draws | every coefficient |
 | `WithinRaterShuffleTester` | each rater's answers shuffled across subjects | per-rater chance: Cohen, Conger, Light |
 | `PoolAndRedistributeTester` | all answers pooled and dealt back | pooled chance: Fleiss, Scott; Krippendorff |
@@ -54,6 +54,15 @@ its population value is 0.
 Every tester keeps the missing-data structure: a draw changes only rated
 cells, so every rater keeps their workload and every subject its number of
 ratings.
+
+## The parametric null for Fleiss and Scott
+
+The null mean is Fleiss, Nee & Landis's (1979, Eq. 17) bias term,
+-1/(N(n-1)), applied as published. It approximates E[chi-square] by N - 1,
+which overstates the bias for small N, so the test can reject slightly more
+often than alpha: about 0.06 to 0.07 at alpha = 0.05 ("greater") with 15
+to 40 subjects and 2 to 4 raters, in simulation. The tests that draw their
+null do not rely on it.
 
 ## Data checks
 

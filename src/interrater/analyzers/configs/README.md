@@ -187,7 +187,7 @@ coefficient's config, and the choice of test is the choice of H₀:
 | `pool_and_redistribute` | raters rate independently, at shared rates | Fleiss, Scott, Krippendorff |
 | `uniform_guess` | raters guess uniformly | every coefficient |
 | `fixed_probability_guess` | raters guess with the probabilities given | all but AC1 and Brennan-Prediger |
-| `parametric_null` | coefficient = 0, published null variance | Fleiss, Scott, Cohen only |
+| `parametric_null` | coefficient = 0, published null variance (for Fleiss and Scott it can reject slightly more often than alpha with few subjects; see `hypothesis_testers/README.md`) | Fleiss, Scott, Cohen only |
 | `bootstrap_wald` | coefficient = 0, SE from the analyzer's bootstrap | every coefficient |
 
 Every leaf takes `alternative` ("greater" by default, "two-sided" or

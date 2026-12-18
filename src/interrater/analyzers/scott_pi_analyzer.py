@@ -179,6 +179,10 @@ class ScottPiAnalyzer(GroupAnalyzer):
         Fleiss, Nee & Landis (1979): the variance of Eq. 12 and the mean
         -1/(N(n-1)) of Eq. 17. For balanced data, which the parametric null
         tester checks.
+
+        FNL's bias term approximates E[chi-square] by N - 1, which overstates
+        the bias for small N, so the test can reject slightly more often than
+        alpha. The permutation tests do not rely on it.
         """
         from .variance_functions import (
             FLEISS_NULL_VARIANCE_REFERENCE,
