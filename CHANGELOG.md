@@ -94,6 +94,10 @@ breaking changes; they are listed under "Breaking".
 
 ### Fixed
 
+- Specific agreement was described as the share of rater pairs involving
+  the category that agree on it, which reads as a/(a+b+c); the value is
+  2a/(2a+b+c). The legend, the printed profile and the docstrings now
+  describe it correctly.
 - Cohen's `parametric_null` test and interval, with one rater on a
   single category, printed z = inf and "reject". Kappa is 0 by
   construction there and its null variance is 0, so both are now
