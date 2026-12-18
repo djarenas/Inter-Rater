@@ -36,3 +36,36 @@ SUBSET_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
 Those defined for any number of raters. Scott's pi is left out; with more
 than two raters it is Fleiss' kappa.
 """
+
+# ------------------------------------------------------ Hypothesis tests #
+
+ALL_COEFFICIENTS: frozenset[str] = frozenset([
+    "fleiss_kappa",
+    "scott_pi",
+    "gwet_ac1",
+    "brennan_prediger",
+    "krippendorff_alpha",
+    "cohen_kappa",
+    "conger_kappa",
+    "light_kappa",
+])
+"""Every agreement coefficient; each can be tested."""
+
+PARAMETRIC_NULL_COEFFICIENTS: frozenset[str] = frozenset([
+    "fleiss_kappa",
+    "scott_pi",
+    "cohen_kappa",
+])
+"""Coefficients with a published null variance.
+
+Used by ``ci_method: parametric_null`` and ``tester_method:
+parametric_null``.
+"""
+
+WEIGHTED_PARAMETRIC_NULL_COEFFICIENTS: frozenset[str] = frozenset([
+    "cohen_kappa",
+])
+"""Coefficients whose published null variance has a weighted form.
+
+Fleiss, Cohen & Everitt (1969) for Cohen's kappa.
+"""
