@@ -99,32 +99,3 @@ MAX_ROWS_PRINTED: int = 100
 Above it, ``print(result)`` keeps its header lines and points to
 ``result.to_frame()``, which always holds every row.
 """
-
-# ------------------------------------------------- Permutation Coefficients #
-
-PAIRWISE_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
-    "cohen_kappa",
-    "scott_pi",
-    "conger_kappa",
-    "gwet_ac1",
-    "fleiss_kappa",
-    "brennan_prediger",
-    "krippendorff_alpha",
-])
-"""Coefficients a pairwise permutation analysis accepts.
-
-Every coefficient defined for two raters.
-"""
-
-SUBSET_PERMUTATION_COEFFICIENTS: frozenset[str] = frozenset([
-    "fleiss_kappa",
-    "gwet_ac1",
-    "brennan_prediger",
-    "krippendorff_alpha",
-    # "percent_agreement",  # Future: needs an analyzer and config; the function exists
-])
-"""Coefficients a subset permutation analysis accepts.
-
-Those defined for any number of raters. Scott's pi is left out; with more
-than two raters it is Fleiss' kappa.
-"""

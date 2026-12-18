@@ -218,6 +218,12 @@ See `configs/README.md`.
 
 ## Other modules
 
+### `coefficient_support.py`
+
+Which coefficients each analysis method accepts, as sets of coefficient
+names: `PAIRWISE_PERMUTATION_COEFFICIENTS` and
+`SUBSET_PERMUTATION_COEFFICIENTS`. The configs check against them.
+
 ### `ci_methods.py`
 
 `percentile_ci()` and `bca_ci()`, both returning a `BootstrapCIResult`. See

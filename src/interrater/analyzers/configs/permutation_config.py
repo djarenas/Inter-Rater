@@ -45,7 +45,7 @@ class PermutationConfig(ABC):
     coefficient_to_compute : str
         The name of the coefficient: "fleiss_kappa", "cohen_kappa",
         "scott_pi", "conger_kappa", etc. Must be one of the known
-        coefficients in contracts.
+        coefficients in coefficient_support.
     config_of_coefficient : AnalyzerConfig
         The nested config (FleissKappaConfig, CohenKappaConfig, etc.) that
         specifies analytical decisions: n_resamples, alpha, random_state,
@@ -97,7 +97,7 @@ class PermutationConfig(ABC):
 
     def __post_init__(self) -> None:
         """Validate permutation configuration."""
-        from ... import contracts as _c
+        from .. import coefficient_support as _c
 
         from .analyzer_config import AnalyzerConfig
 

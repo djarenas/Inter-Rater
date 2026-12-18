@@ -47,6 +47,11 @@ breaking changes; they are listed under "Breaking".
   and fail later, in an analyzer, with a shape error. Build a new object
   to change one.
 
+- `PAIRWISE_PERMUTATION_COEFFICIENTS` and `SUBSET_PERMUTATION_COEFFICIENTS`
+  moved from `interrater.contracts` to
+  `interrater.analyzers.coefficient_support`. `contracts` now holds only
+  the data contracts, guards and print limits.
+
 ### Added
 
 - `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa

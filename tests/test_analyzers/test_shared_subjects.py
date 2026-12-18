@@ -33,7 +33,7 @@ from interrater.analyzers.permutation_analysis.pairwise_permutation_analysis imp
 from interrater.analyzers.permutation_analysis.subset_permutation_analysis import (
     SubsetPermutationAnalysis,
 )
-from interrater.contracts import (
+from interrater.analyzers.coefficient_support import (
     PAIRWISE_PERMUTATION_COEFFICIENTS,
     SUBSET_PERMUTATION_COEFFICIENTS,
 )

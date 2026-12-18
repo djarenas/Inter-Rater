@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ...contracts import PAIRWISE_PERMUTATION_COEFFICIENTS
+from ..coefficient_support import PAIRWISE_PERMUTATION_COEFFICIENTS
 from .permutation_config import PermutationConfig
 
 if TYPE_CHECKING:
@@ -26,14 +26,14 @@ class PairwisePermutationConfig(PermutationConfig):
     of raters. This can show which pairs agree more/less than others.
 
     I enforce that:
-    - coefficient_to_compute is in ``contracts.PAIRWISE_PERMUTATION_COEFFICIENTS``
+    - coefficient_to_compute is in ``coefficient_support.PAIRWISE_PERMUTATION_COEFFICIENTS``
     - config_of_coefficient is the correct config type for that coefficient
     - subset_k must be None (pairwise is fixed at k=2)
 
     Attributes
     ----------
     coefficient_to_compute : str
-        Must be one of ``contracts.PAIRWISE_PERMUTATION_COEFFICIENTS``.
+        Must be one of ``coefficient_support.PAIRWISE_PERMUTATION_COEFFICIENTS``.
     config_of_coefficient : AnalyzerConfig
         The nested config matching the coefficient
         (CohenKappaConfig, FleissKappaConfig, etc.)

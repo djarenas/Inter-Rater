@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .permutation_config import PermutationConfig
-from ...contracts import SUBSET_PERMUTATION_COEFFICIENTS
+from ..coefficient_support import SUBSET_PERMUTATION_COEFFICIENTS
 
 if TYPE_CHECKING:
     from .analyzer_config import AnalyzerConfig
@@ -44,7 +44,7 @@ class SubsetPermutationConfig(PermutationConfig):
       analyzer at run time, when it has the data in front of it).
 
     I enforce that:
-    - coefficient_to_compute is in ``contracts.SUBSET_PERMUTATION_COEFFICIENTS``
+    - coefficient_to_compute is in ``coefficient_support.SUBSET_PERMUTATION_COEFFICIENTS``
     - config_of_coefficient is the correct config type for that coefficient
     - subset_k is provided and structurally valid (>= 2 for every k)
 

@@ -1627,7 +1627,7 @@ class TestCoefficientNames:
             assert cls.COEFFICIENT_NAME == coefficient
 
     def test_every_coefficient_the_package_runs_has_a_name(self):
-        from interrater.contracts import (
+        from interrater.analyzers.coefficient_support import (
             PAIRWISE_PERMUTATION_COEFFICIENTS,
             SUBSET_PERMUTATION_COEFFICIENTS,
         )
