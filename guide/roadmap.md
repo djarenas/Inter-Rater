@@ -68,9 +68,12 @@
   Plotting is the exception, below.
 
 Version 2.2 added Gwet's AC2 (AC1 with weights), Krippendorff's alpha on an
-interval scale through quadratic weights, and plots of the data profiles:
-rater overlap, balance, and agreement by category. The changes in each
-release, several of which alter numbers on the same data, are listed in the
+interval scale through quadratic weights, and plots of the data profiles: rater
+overlap, balance, and agreement by category. Version 2.3 made the choice of
+hypothesis test the choice of H₀ (`tester_method`), with Monte Carlo guessing
+nulls under which AC1 and Brennan-Prediger are 0, and a bootstrap Wald test.
+The changes in each release, several of which alter numbers on the same data,
+are listed in the
 [changelog](https://github.com/djarenas/Inter-Rater/blob/master/CHANGELOG.md).
 
 ## What is coming next
@@ -88,8 +91,9 @@ direction, not a schedule.
   Plotting will move to the config-plus-plotter pattern already used for
   cleaning and analysis, and used throughout
   [eventus](https://github.com/djarenas/eventus), so that a figure is
-  reproducible from a declared file. The five result plots will become
-  plotter classes, as the three profile plotters already are.
+  reproducible from a declared file. The four result plots will become
+  plotter classes, as the profile plotters and `HypothesisTestPlotter`
+  already are.
 
 - **Extended weighting schemes.** Extending the weight set beyond identity,
   linear and quadratic to ordinal, interval and ratio, which also widens
@@ -153,7 +157,7 @@ direction, not a schedule.
   takes a bare array and hands back a coefficient, because that is the
   interface where the guarantees are lost.
 
-None of this is in 2.2.0.
+None of this is in 2.3.0.
 
 Also planned, less immediately: diagnostics for agreement by category and rater
 confusion, convergence checking cheap enough to leave on by default, pairwise
