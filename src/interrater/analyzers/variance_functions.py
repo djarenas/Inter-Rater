@@ -24,6 +24,8 @@ Note on bias correction:
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 _ERROR_PREFIX = "[variance_functions] Error"
@@ -33,6 +35,50 @@ _ERROR_PREFIX = "[variance_functions] Error"
 FLEISS_NULL_VARIANCE_REFERENCE = "Fleiss, Nee & Landis (1979), Eq. 12"
 COHEN_NULL_VARIANCE_REFERENCE = "Fleiss, Cohen & Everitt (1969), Eq. 9"
 COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE = "Fleiss, Cohen & Everitt (1969), Eq. 14"
+
+
+@dataclass(frozen=True, kw_only=True)
+class NullVariance:
+    """
+    A coefficient's published variance under H₀, with its mean and source.
+
+    Attributes
+    ----------
+    variance : float
+        The variance under H₀.
+    mean : float
+        The coefficient's mean under H₀: -1/(N(n-1)) for Fleiss' kappa and
+        Scott's pi (Fleiss, Nee & Landis 1979, Eq. 17), 0 for Cohen's kappa.
+    reference : str
+        Where the variance comes from, as results print it.
+    """
+
+    variance: float
+    mean: float
+    reference: str
+
+
+def parametric_null_problem(
+    balance_profile, weighted: bool, allow_weights: bool
+) -> str | None:
+    """
+    Why a published null variance cannot be used on these data, or None.
+
+    The variances assume every subject has the same number of raters. Only
+    some have a weighted form (``allow_weights``).
+    """
+    if not balance_profile.is_balanced:
+        counts = balance_profile.n_per_subject
+        return (
+            f"assumes every subject has the same number of raters; these "
+            f"data have {int(counts.min())} to {int(counts.max())}"
+        )
+    if weighted and not allow_weights:
+        return (
+            "uses an unweighted null variance, but the semantics declares a "
+            "weighted kind"
+        )
+    return None
 
 
 def fleiss_null_variance(

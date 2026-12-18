@@ -10,6 +10,7 @@ from ..data_objects.ratings import Ratings
 from ..intermediates.results import FleissKappaResult, HypothesisTestResult
 from ..intermediates.results.ci_results import ParametricCIResult
 from .configs import FleissKappaConfig
+from .variance_functions import NullVariance
 
 from .agreement_functions.group_agreement import (
     category_proportions,
@@ -231,6 +232,28 @@ class FleissKappaAnalyzer(GroupAnalyzer):
             kind="agreement",
             # Declared weights label the result, identity included
             weighted=self.weights is not None,
+        )
+
+    def _null_variance(self) -> NullVariance:
+        """
+        Fleiss, Nee & Landis (1979): the variance of Eq. 12 and the mean
+        -1/(N(n-1)) of Eq. 17. For balanced data, which the parametric null
+        tester checks.
+        """
+        from .variance_functions import (
+            FLEISS_NULL_VARIANCE_REFERENCE,
+            fleiss_null_variance,
+        )
+
+        nij = self.estimator_input.nij
+        n_subjects = nij.n_subjects
+        n_raters = int(nij.n_per_subject[0])
+        return NullVariance(
+            variance=fleiss_null_variance(
+                category_proportions(nij), n_subjects, n_raters
+            ),
+            mean=-1.0 / (n_subjects * (n_raters - 1)),
+            reference=FLEISS_NULL_VARIANCE_REFERENCE,
         )
 
     def _parametric_null_interval(self, point: float) -> ParametricCIResult:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -167,7 +168,7 @@ class Analyzer(ABC):
             ci = self._parametric_null_interval(point)
         else:
             ci = self._compute_ci(
-                self._bootstrap_distribution(), point, self._jackknife_estimates
+                self._bootstrap_draws, point, self._jackknife_estimates
             )
 
         return self._result(point, ci)
@@ -300,6 +301,15 @@ class Analyzer(ABC):
         return dataclasses.replace(
             self.estimator_input, category_index=category_index
         )
+
+    @cached_property
+    def _bootstrap_draws(self) -> np.ndarray:
+        """
+        My bootstrap distribution, computed once and kept.
+
+        The interval and the bootstrap Wald test read the same array.
+        """
+        return self._bootstrap_distribution()
 
     def _bootstrap_distribution(self) -> np.ndarray:
         """
@@ -564,23 +574,18 @@ class Analyzer(ABC):
             asked.append("hypothesis test method='parametric_null'")
         if not asked:
             return
-        what = " and ".join(asked)
-        prefix = f"[{type(self).__name__}] Error"
+        from .variance_functions import parametric_null_problem
 
-        profile = self.balance_profile
-        if not profile.is_balanced:
-            counts = profile.n_per_subject
+        problem = parametric_null_problem(
+            self.balance_profile,
+            weighted=getattr(self, "weights", None) is not None,
+            allow_weights=allow_weights,
+        )
+        if problem is not None:
             raise ValueError(
-                f"{prefix}: {what} assumes every subject has the same number of "
-                f"raters; these data have {int(counts.min())} to "
-                f"{int(counts.max())}. Use ci_method='percentile' or 'bca', "
-                f"or hypothesis test method='permutation'."
-            )
-        if not allow_weights and getattr(self, "weights", None) is not None:
-            raise ValueError(
-                f"{prefix}: {what} uses an unweighted null variance, but the semantics "
-                f"declares a weighted kind. Use ci_method='percentile' or "
-                f"'bca', or hypothesis test method='permutation'."
+                f"[{type(self).__name__}] Error: {' and '.join(asked)} "
+                f"{problem}. Use ci_method='percentile' or 'bca', or "
+                f"hypothesis test method='permutation'."
             )
 
     def _weights_kind(self) -> str:

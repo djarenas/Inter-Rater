@@ -11,6 +11,7 @@ from ..intermediates.results import CohenKappaResult, HypothesisTestResult
 from ..intermediates.data_profiles.balance_profile import BalanceProfile
 from ..intermediates.data_profiles.rater_profile import RaterProfile
 from .configs import CohenKappaConfig
+from .variance_functions import NullVariance
 
 from ..intermediates.estimator_parts import Weights
 from ..intermediates.estimator_parts.estimator_input import EstimatorInput
@@ -308,6 +309,25 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         matters to me, and the column positions of data carry it.
         """
         return cohen_kappa(data)
+
+    def _null_variance(self) -> NullVariance:
+        """
+        Fleiss, Cohen & Everitt (1969): the variance under H₀, weighted or
+        not, with mean 0.
+        """
+        from .variance_functions import cohen_null_variance
+
+        p_a, p_b = self._compute_marginals()
+        weight_matrix = (
+            self.weights.matrix if self.weights is not None else None
+        )
+        return NullVariance(
+            variance=cohen_null_variance(
+                p_a, p_b, self._get_n_subjects(), weight_matrix
+            ),
+            mean=0.0,
+            reference=self._null_variance_reference(),
+        )
 
     def _parametric_null_interval(self, point: float) -> ParametricCIResult:
         """
