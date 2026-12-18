@@ -35,7 +35,7 @@ A config built inside another from a dict (a `hypothesis_test` block, an
 config) carries the outer config's prefix too, outer first:
 
 ```
-[SubsetPermutationConfig] Error: [FleissKappaConfig] Error: [HypothesisTestConfig] Error: …
+[SubsetPermutationConfig] Error: [FleissKappaConfig] Error: [WithinRaterShuffleTestConfig] Error: …
 ```
 
 **Versioned.** Every `summary()` includes `_package_version`.
@@ -60,8 +60,20 @@ PermutationConfig (abstract; holds a nested AnalyzerConfig)
   ├── PairwisePermutationConfig
   └── SubsetPermutationConfig
 
+HypothesisTestConfig (abstract; one leaf per tester_method)
+  ├── NormalTheoryTestConfig
+  │   ├── ParametricNullTestConfig
+  │   └── WaldTestConfig
+  │       └── BootstrapWaldTestConfig
+  └── SimulatedNullTestConfig
+      ├── PermutationTestConfig
+      │   ├── WithinRaterShuffleTestConfig
+      │   └── PoolAndRedistributeTestConfig
+      └── MonteCarloTestConfig
+          ├── UniformGuessTestConfig
+          └── FixedProbabilityGuessTestConfig
+
 Supporting types:
-  HypothesisTestConfig
   PermutationBootstrapMeanConfig
 ```
 
@@ -84,10 +96,9 @@ Fields every analyzer shares:
   `convergence_test` in YAML also works): not supported yet, so anything but
   `null` is refused. `ConvergenceTestConfig` (in
   `convergence_test_config.py`) is a stub with no fields
-- `hypothesis_test_config` (HypothesisTestConfig | None, default None): test
-  against H₀: raters rate independently. For the kappa family and alpha that
-  is coefficient = 0; AC1 and Brennan-Prediger are not 0 under it, and their
-  printed result gives the mean of the shuffles
+- `hypothesis_test_config` (HypothesisTestConfig | None, default None): the
+  hypothesis test, built for the config's coefficient (`COEFFICIENT_NAME`),
+  so only a coefficient's config takes one. See below
 - `injection` (tuple[InjectorConfig, ...] | None, default None): injection
   steps applied to the ratings before analysis; a single config or a list is
   normalized to a tuple
@@ -165,22 +176,28 @@ and `ci_method: percentile`.
 
 ## Supporting types
 
-### HypothesisTestConfig
+### Hypothesis test configs (`hypothesis_test_configs/`)
 
-- `method` (str, default "permutation"): "permutation" or "parametric_null"
-- `scheme` (str, default "within_rater_shuffle"): "within_rater_shuffle" or
-  "pool_and_redistribute". Both keep the missing-data structure: answers move
-  only between rated cells. `"within_subject"` (cannot test coefficient = 0)
-  is refused with a message saying so
-- `alternative` (str, default "greater"): "greater", "two-sided" or "less".
-  "greater" asks whether agreement is above chance. "two-sided" exists because
-  below-chance agreement (a scale read backwards, two labels swapped) is a
-  real finding a one-sided test misses
-- `n_resamples` (int, default 5000)
-- `alpha` (float, default 0.05)
-- `random_state` (int, default 42): None is refused, so every test can be rerun
+`tester_method` picks the leaf, as `coefficient_to_compute` picks a
+coefficient's config, and the choice of test is the choice of H₀:
 
-Numeric fields check for `bool` first, since `True` is an `int` in Python.
+| tester_method | H₀ | The coefficient is 0 under H₀ for |
+| --- | --- | --- |
+| `within_rater_shuffle` (default) | raters rate independently, each at their own rates | Cohen, Conger, Light |
+| `pool_and_redistribute` | raters rate independently, at shared rates | Fleiss, Scott, Krippendorff |
+| `uniform_guess` | raters guess uniformly | every coefficient |
+| `fixed_probability_guess` | raters guess with the probabilities given | all but AC1 and Brennan-Prediger |
+| `parametric_null` | coefficient = 0, published null variance | Fleiss, Scott, Cohen only |
+| `bootstrap_wald` | coefficient = 0, SE from the analyzer's bootstrap | every coefficient |
+
+Every leaf takes `alternative` ("greater" by default, "two-sided" or
+"less") and `alpha` (0.05). The leaves that draw their null take
+`n_resamples` (5000) and `random_state` (42); `fixed_probability_guess`
+also needs `probabilities`, a mapping of each category to its
+probability. `parametric_null` and `bootstrap_wald` refuse `n_resamples`
+and `random_state` with the reason. A leaf refuses a coefficient it does not
+support (`SUPPORTED_COEFFICIENTS`), naming the testers that do. The old
+`method` and `scheme` keys are refused with "use tester_method".
 
 ### PermutationBootstrapMeanConfig
 
@@ -207,8 +224,7 @@ random_state: 42
 ci_method: percentile
 balanced_data_only: true
 hypothesis_test:                     # alias for hypothesis_test_config
-  method: permutation
-  scheme: within_rater_shuffle
+  tester_method: within_rater_shuffle
   alternative: greater
   n_resamples: 5000
 ```

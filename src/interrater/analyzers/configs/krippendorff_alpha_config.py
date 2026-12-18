@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from .hypothesis_test_config import HypothesisTestConfig
+    from .hypothesis_test_configs import HypothesisTestConfig
 
 _ERROR_PREFIX = "[KrippendorffAlphaConfig] Error"
 
@@ -61,6 +61,9 @@ class KrippendorffAlphaConfig(GroupCoefficientConfig):
     (all other fields inherited from GroupCoefficientConfig and parents)
     """
 
+    # The coefficient I configure; my hypothesis test is for it
+    COEFFICIENT_NAME: ClassVar[str] = "krippendorff_alpha"
+
     # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
@@ -91,15 +94,4 @@ class KrippendorffAlphaConfig(GroupCoefficientConfig):
                 f"{_ERROR_PREFIX}: ci_method='parametric_null' is not available "
                 f"for Krippendorff's alpha. The package does not implement a "
                 f"parametric null for it. Use 'percentile' or 'bca' instead."
-            )
-
-        # Also reject parametric_null as hypothesis test method
-        if (
-            self.hypothesis_test_config is not None
-            and self.hypothesis_test_config.method == "parametric_null"
-        ):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis test method='parametric_null' is not "
-                f"available for Krippendorff's alpha. The package implements "
-                f"no parametric null for it. Use method='permutation' instead."
             )

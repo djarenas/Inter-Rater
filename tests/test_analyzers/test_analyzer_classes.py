@@ -314,7 +314,11 @@ class TestRaterConstraints:
 
 
 class TestHypothesisTestGuards:
-    """Hypothesis test guards: no config, wrong method, no ratings."""
+    """
+    Without a hypothesis test config, hypothesis_test() is refused. A
+    tester_method a coefficient cannot use is refused when its config is
+    built (test_configs.py).
+    """
 
     def test_fleiss_no_ht_config_raises(self):
         from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
@@ -332,76 +336,6 @@ class TestHypothesisTestGuards:
         with pytest.raises(ValueError, match="hypothesis_test_config"):
             a.hypothesis_test()
 
-    def test_gwet_rejects_parametric_null_at_config_level(self):
-        """AC1 rejects parametric_null in config __post_init__."""
-        from interrater.analyzers.configs import GwetAC1Config
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
-        with pytest.raises(ValueError, match="parametric_null"):
-            GwetAC1Config(
-                hypothesis_test_config=HypothesisTestConfig(
-                    method="parametric_null"
-                )
-            )
-
-    def test_light_rejects_parametric_null_at_config_level(self):
-        """Light rejects parametric_null in config __post_init__."""
-        from interrater.analyzers.configs import LightKappaConfig
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
-        with pytest.raises(ValueError, match="parametric_null"):
-            LightKappaConfig(
-                hypothesis_test_config=HypothesisTestConfig(
-                    method="parametric_null"
-                )
-            )
-
-    def test_bp_rejects_parametric_null_at_config_level(self):
-        """BP rejects parametric_null in config __post_init__."""
-        from interrater.analyzers.configs import BrennanPredigerConfig
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
-        with pytest.raises(ValueError, match="parametric_null"):
-            BrennanPredigerConfig(
-                hypothesis_test_config=HypothesisTestConfig(
-                    method="parametric_null"
-                )
-            )
-
-    def test_krippendorff_rejects_parametric_null_at_config_level(self):
-        """Krippendorff rejects parametric_null in config __post_init__."""
-        from interrater.analyzers.configs import KrippendorffAlphaConfig
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
-        with pytest.raises(ValueError, match="parametric_null"):
-            KrippendorffAlphaConfig(
-                hypothesis_test_config=HypothesisTestConfig(
-                    method="parametric_null"
-                )
-            )
-
-    def test_conger_rejects_parametric_null_at_config_level(self):
-        """Conger rejects parametric_null in config __post_init__."""
-        from interrater.analyzers.configs import CongerKappaConfig
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
-        with pytest.raises(ValueError, match="parametric_null"):
-            CongerKappaConfig(
-                hypothesis_test_config=HypothesisTestConfig(
-                    method="parametric_null"
-                )
-            )
-
 # ------------------------------------------------------------------ #
 # Hypothesis test through the analyzer                                 #
 # ------------------------------------------------------------------ #
@@ -415,12 +349,8 @@ def _ht_analyzer(name: str, request):
     from interrater.analyzers.configs import (
         CohenKappaConfig, FleissKappaConfig, ScottPiConfig,
     )
-    from interrater.analyzers.configs.hypothesis_test_config import (
-        HypothesisTestConfig,
-    )
-
-    parametric = HypothesisTestConfig(method="parametric_null")
-    permutation = HypothesisTestConfig(method="permutation", n_resamples=200)
+    parametric = {"tester_method": "parametric_null"}
+    permutation = {"n_resamples": 200}
     cases = {
         "fleiss_parametric":    (FleissKappaAnalyzer, FleissKappaConfig, parametric, "fleiss_1971_ratings"),
         "scott_parametric":     (ScottPiAnalyzer, ScottPiConfig, parametric, "two_rater_ratings"),
@@ -428,7 +358,7 @@ def _ht_analyzer(name: str, request):
         "fleiss_permutation":   (FleissKappaAnalyzer, FleissKappaConfig, permutation, "fleiss_1971_ratings"),
     }
     analyzer_cls, config_cls, ht, data = cases[name]
-    config = config_cls(hypothesis_test_config=ht)
+    config = config_cls(hypothesis_test_config=_ht(config_cls, **ht))
     return analyzer_cls(request.getfixturevalue(data), config)
 
 
@@ -489,10 +419,8 @@ class TestHypothesisTestUndefinedCoefficient:
     def test_undefined_refused(self, name, n_raters):
         import interrater.analyzers as A
         import interrater.analyzers.configs as C
-        from interrater.analyzers.configs import HypothesisTestConfig
-
-        ht = HypothesisTestConfig(method="permutation", n_resamples=20)
-        config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
+        config_cls = getattr(C, f"{name}Config")
+        config = config_cls(hypothesis_test_config=_ht(config_cls, n_resamples=20))
         a = getattr(A, f"{name}Analyzer")(_all_same_ratings(n_raters), config)
         with pytest.raises(ValueError, match="undefined"):
             a.hypothesis_test()
@@ -501,10 +429,8 @@ class TestHypothesisTestUndefinedCoefficient:
     def test_defined_still_runs(self, name):
         import interrater.analyzers as A
         import interrater.analyzers.configs as C
-        from interrater.analyzers.configs import HypothesisTestConfig
-
-        ht = HypothesisTestConfig(method="permutation", n_resamples=20)
-        config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
+        config_cls = getattr(C, f"{name}Config")
+        config = config_cls(hypothesis_test_config=_ht(config_cls, n_resamples=20))
         result = getattr(A, f"{name}Analyzer")(_all_same_ratings(3), config).hypothesis_test()
         assert result.point_estimate == 1.0
         assert not result.reject_null
@@ -669,11 +595,9 @@ class TestParametricNullNeedsItsAssumptions:
 
     @staticmethod
     def _configs(config_cls, **kw):
-        from interrater.analyzers.configs import HypothesisTestConfig
-
         return [
             config_cls(ci_method="parametric_null", **kw),
-            config_cls(hypothesis_test_config=HypothesisTestConfig(method="parametric_null"), **kw),
+            config_cls(hypothesis_test_config=_ht(config_cls, "parametric_null"), **kw),
         ]
 
     @pytest.mark.parametrize("which", [0, 1], ids=["interval", "test"])
@@ -724,46 +648,6 @@ class TestParametricNullNeedsItsAssumptions:
 # ------------------------------------------------------------------ #
 
 
-def _fleiss_analyzer():
-    from interrater.analyzers.fleiss_kappa_analyzer import FleissKappaAnalyzer
-    from interrater.analyzers.configs import FleissKappaConfig
-
-    return FleissKappaAnalyzer(_make_ratings(3), FleissKappaConfig())
-
-
-class TestPValueHelpers:
-    """The two helpers every analyzer now calls."""
-
-    def test_nan_draws_skipped_and_counted(self):
-        """3 of 5 draws usable, none at or above 0.35: greater = 1/4."""
-        null = np.array([0.1, 0.2, np.nan, 0.3, np.nan])
-        d = _fleiss_analyzer()._permutation_p_value(null, 0.35, "two-sided")
-        assert (d["n_usable"], d["n_at_or_above"], d["n_at_or_below"]) == (3, 0, 3)
-        assert d["p_value"] == pytest.approx(2 * 1 / 4)
-
-    def test_all_nan_draws_refused(self):
-        null = np.array([np.nan, np.nan])
-        with pytest.raises(ValueError, match="every permutation"):
-            _fleiss_analyzer()._permutation_p_value(null, 0.35, "two-sided")
-
-    @pytest.mark.parametrize("alternative, expected", [
-        ("greater", 1 / 100), ("two-sided", 2 / 100), ("less", 1.0),
-    ])
-    def test_observed_beyond_every_draw(self, alternative, expected):
-        """99 draws, all below the observed value."""
-        null = np.linspace(-0.1, 0.1, 99)
-        d = _fleiss_analyzer()._permutation_p_value(null, 0.5, alternative)
-        assert d["p_value"] == pytest.approx(expected)
-
-    @pytest.mark.parametrize("alternative, expected", [
-        ("two-sided", 0.0455), ("greater", 0.0228), ("less", 0.9772),
-    ])
-    def test_parametric_z_of_two(self, alternative, expected):
-        from interrater.analyzers.analyzer import Analyzer
-
-        assert Analyzer._parametric_p_value(2.0, alternative) == pytest.approx(expected, abs=1e-4)
-
-
 class TestPValueAgreesAcrossCoefficients:
     """
     With each rater's answer mix held fixed and no missing cells, Fleiss,
@@ -778,8 +662,6 @@ class TestPValueAgreesAcrossCoefficients:
     def _p(name: str) -> float:
         import interrater.analyzers as A
         import interrater.analyzers.configs as C
-        from interrater.analyzers.configs import HypothesisTestConfig
-
         cats = UnorderedCategories(
             names=("A", "B", "C"), labels={"A": "A", "B": "B", "C": "C"}
         )
@@ -788,8 +670,9 @@ class TestPValueAgreesAcrossCoefficients:
             category_index=rng.integers(0, 3, (30, 3)).astype(np.int8),
             semantics=RatingsSemantics(raters=3, categories=cats),
         )
-        ht = HypothesisTestConfig(n_resamples=200, alternative="two-sided")
-        config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
+        config_cls = getattr(C, f"{name}Config")
+        ht = _ht(config_cls, n_resamples=200, alternative="two-sided")
+        config = config_cls(hypothesis_test_config=ht)
         result = getattr(A, f"{name}Analyzer")(ratings, config).hypothesis_test()
         assert result.alternative == "two-sided"
         return result.p_value
@@ -803,24 +686,22 @@ class TestPValueAgreesAcrossCoefficients:
     def test_result_names_its_coefficient(self, name, key):
         import interrater.analyzers as A
         import interrater.analyzers.configs as C
-        from interrater.analyzers.configs import HypothesisTestConfig
-
-        ht = HypothesisTestConfig(n_resamples=20)
-        config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
+        config_cls = getattr(C, f"{name}Config")
+        config = config_cls(hypothesis_test_config=_ht(config_cls, n_resamples=20))
         result = getattr(A, f"{name}Analyzer")(_make_ratings(3), config).hypothesis_test()
         assert result.coefficient_name == key
 
     @pytest.mark.parametrize("name, key", [
         ("ScottPi", "scott_pi"), ("CohenKappa", "cohen_kappa"),
     ])
-    @pytest.mark.parametrize("method", ["permutation", "parametric_null"])
+    @pytest.mark.parametrize("method", ["within_rater_shuffle", "parametric_null"])
     def test_two_rater_result_names_its_coefficient(self, name, key, method):
         import interrater.analyzers as A
         import interrater.analyzers.configs as C
-        from interrater.analyzers.configs import HypothesisTestConfig
 
-        ht = HypothesisTestConfig(method=method, n_resamples=20)
-        config = getattr(C, f"{name}Config")(hypothesis_test_config=ht)
+        config_cls = getattr(C, f"{name}Config")
+        settings = {} if method == "parametric_null" else {"n_resamples": 20}
+        config = config_cls(hypothesis_test_config=_ht(config_cls, method, **settings))
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # parametric_null warns; not the subject
             result = getattr(A, f"{name}Analyzer")(_make_ratings(2), config).hypothesis_test()
@@ -1627,8 +1508,8 @@ class TestHypothesisTestSignature:
     @pytest.mark.parametrize("name, n_raters", _ALL_ANALYZERS)
     def test_method_comes_from_the_config(self, name, n_raters):
         """hypothesis_test() takes no arguments, on the base and every leaf:
-        the method is config.hypothesis_test_config.method. The base used to
-        declare a method argument that no analyzer accepted."""
+        the test is config.hypothesis_test_config. The base used to declare
+        a method argument that no analyzer accepted."""
         import inspect
 
         from interrater.analyzers.analyzer import Analyzer
@@ -1640,49 +1521,38 @@ class TestHypothesisTestSignature:
 
 class TestPermutationTestRecordsHowItRan:
     """
-    A permutation result records its scheme and seed, so the test can be
-    rerun from the result alone; a parametric result records neither.
+    A simulated-null result records its tester method and seed, so the test
+    can be rerun from the result alone; a parametric result records no seed.
     """
 
     @pytest.mark.parametrize("name, n_raters", _ALL_ANALYZERS)
-    @pytest.mark.parametrize("scheme", ["within_rater_shuffle", "pool_and_redistribute"])
-    def test_every_analyzer_records_scheme_and_seed(self, name, n_raters, scheme):
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
+    @pytest.mark.parametrize("method", ["within_rater_shuffle", "pool_and_redistribute"])
+    def test_every_analyzer_records_method_and_seed(self, name, n_raters, method):
         analyzer_cls, config_cls = _analyzer_and_config(name)
-        ht = HypothesisTestConfig(
-            method="permutation", scheme=scheme, n_resamples=20, random_state=7,
-        )
+        ht = _ht(config_cls, method, n_resamples=20, random_state=7)
         result = analyzer_cls(
             _three_cat_ratings(n_raters), config_cls(hypothesis_test_config=ht),
         ).hypothesis_test()
-        assert (result.scheme, result.random_state) == (scheme, 7)
-        assert f"{scheme}, seed 7" in str(result)
+        assert (result.TESTER_METHOD, result.random_state) == (method, 7)
+        assert f"({method}: 20 draws, seed 7" in str(result)
 
     def test_rerun_from_the_result_gives_the_same_draws(self):
-        """The recorded scheme and seed are enough to reproduce the null distribution."""
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
-
+        """The recorded method and seed are enough to reproduce the null distribution."""
         analyzer_cls, config_cls = _analyzer_and_config("FleissKappa")
         ratings = _three_cat_ratings(3)
-        first = analyzer_cls(ratings, config_cls(hypothesis_test_config=HypothesisTestConfig(
-            method="permutation", scheme="pool_and_redistribute", n_resamples=30, random_state=3,
+        first = analyzer_cls(ratings, config_cls(hypothesis_test_config=_ht(
+            config_cls, "pool_and_redistribute", n_resamples=30, random_state=3,
         ))).hypothesis_test()
-        again = analyzer_cls(ratings, config_cls(hypothesis_test_config=HypothesisTestConfig(
-            method=first.method, scheme=first.scheme, n_resamples=first.n_resamples,
+        again = analyzer_cls(ratings, config_cls(hypothesis_test_config=_ht(
+            config_cls, first.TESTER_METHOD, n_resamples=first.n_resamples,
             random_state=first.random_state, alternative=first.alternative,
         ))).hypothesis_test()
         np.testing.assert_array_equal(first.null_distribution, again.null_distribution)
         assert first.p_value == again.p_value
 
-    def test_parametric_records_neither(self, request):
+    def test_parametric_records_no_seed(self, request):
         result = _ht_analyzer("fleiss_parametric", request).hypothesis_test()
-        assert result.scheme is None and result.random_state is None
-
+        assert "random_state" not in result.summary()
 
 class TestScottPiAfterInjection:
     """Scott's pi checks for two raters after the injection, which can add raters."""
@@ -1711,16 +1581,13 @@ class TestParametricResultsNameTheirVariance:
     ])
     def test_source_recorded(self, name, n_raters, source):
         import warnings
-        from interrater.analyzers.configs.hypothesis_test_config import (
-            HypothesisTestConfig,
-        )
 
         analyzer_cls, config_cls = _analyzer_and_config(name)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             config = config_cls(
                 ci_method="parametric_null",
-                hypothesis_test_config=HypothesisTestConfig(method="parametric_null"),
+                hypothesis_test_config=_ht(config_cls, "parametric_null"),
             )
             analyzer = analyzer_cls(_three_cat_ratings(n_raters), config)
             assert analyzer.estimate().confidence_interval.variance_reference == source
@@ -1844,6 +1711,18 @@ class TestTwoOrderedCategories:
         assert result.point_estimate == pytest.approx(expected, abs=1e-12)
 
 
+def _ht(config_cls, tester_method="within_rater_shuffle", **settings):
+    """A hypothesis test config for config_cls's coefficient, as YAML builds it."""
+    from interrater.analyzers.configs.hypothesis_test_configs import (
+        HypothesisTestConfig as _HT,
+    )
+
+    return _HT.build_from_dict(
+        {"tester_method": tester_method, **settings},
+        config_cls.COEFFICIENT_NAME,
+    )
+
+
 class TestCohenConstantRater:
     """
     One rater uses a single category: Cohen's kappa is 0 and its null
@@ -1864,10 +1743,9 @@ class TestCohenConstantRater:
         )
 
     def test_parametric_test_refused(self):
-        from interrater import HypothesisTestConfig
         config = CohenKappaConfig(
             n_resamples=50,
-            hypothesis_test_config=HypothesisTestConfig(method="parametric_null"),
+            hypothesis_test_config=_ht(CohenKappaConfig, "parametric_null"),
         )
         with pytest.raises(ValueError, match="null variance is zero"):
             CohenKappaAnalyzer(self._ratings(), config).hypothesis_test()
@@ -1880,11 +1758,10 @@ class TestCohenConstantRater:
             CohenKappaAnalyzer(self._ratings(), config).estimate()
 
     def test_permutation_test_still_answers(self):
-        from interrater import HypothesisTestConfig
         config = CohenKappaConfig(
             n_resamples=50,
-            hypothesis_test_config=HypothesisTestConfig(
-                method="permutation", n_resamples=200, alternative="greater",
+            hypothesis_test_config=_ht(
+                CohenKappaConfig, n_resamples=200, alternative="greater",
             ),
         )
         result = CohenKappaAnalyzer(self._ratings(), config).hypothesis_test()
@@ -1934,7 +1811,7 @@ class TestEveryRatingInOneCategory:
     @pytest.mark.parametrize("analyzer, config, n_raters", _UNDEFINED,
                              ids=[a.__name__ for a, _, _ in _UNDEFINED])
     def test_permutation_test_refused_with_reason(self, analyzer, config, n_raters):
-        test = HypothesisTestConfig(method="permutation", n_resamples=20)
+        test = _ht(config, n_resamples=20)
         with pytest.raises(ValueError, match="every rating is in one category"):
             analyzer(self._ratings(n_raters), config(n_resamples=20, hypothesis_test_config=test)).hypothesis_test()
 
@@ -1943,7 +1820,7 @@ class TestEveryRatingInOneCategory:
     ])
     def test_parametric_test_refused_with_reason(self, analyzer, config):
         n_raters = 3 if analyzer is FleissKappaAnalyzer else 2
-        test = HypothesisTestConfig(method="parametric_null")
+        test = _ht(config, "parametric_null")
         with pytest.raises(ValueError, match="every rating is in one category"):
             analyzer(self._ratings(n_raters), config(n_resamples=20, hypothesis_test_config=test)).hypothesis_test()
 

@@ -413,6 +413,44 @@ class TestSimulatedNullTester:
         assert abs(np.nanmean(result.null_distribution)) < 0.02
 
 
+class TestCounts:
+    """The counts and p-value every simulated-null test uses."""
+
+    @pytest.fixture
+    def tester(self, fleiss):
+        config = config_for("within_rater_shuffle", "fleiss_kappa")
+        return HypothesisTester.build(fleiss, config)
+
+    def test_nan_draws_skipped_and_counted(self, tester):
+        """3 of 5 draws usable, none at or above 0.35: greater = 1/4."""
+        null = np.array([0.1, 0.2, np.nan, 0.3, np.nan])
+        assert tester._counts(0.35, null) == {
+            "n_usable": 3, "n_at_or_above": 0, "n_at_or_below": 3,
+        }
+
+    def test_all_nan_draws_refused(self, tester):
+        with pytest.raises(ValueError, match="every draw"):
+            tester._counts(0.35, np.array([np.nan, np.nan]))
+
+    @pytest.mark.parametrize("alternative, expected", [
+        ("greater", 1 / 100), ("two-sided", 2 / 100), ("less", 1.0),
+    ])
+    def test_observed_beyond_every_draw(self, fleiss, alternative, expected):
+        """99 draws, all below the observed value."""
+        config = config_for(
+            "within_rater_shuffle", "fleiss_kappa", alternative=alternative
+        )
+        tester = HypothesisTester.build(fleiss, config)
+        null = np.linspace(-0.1, 0.1, 99)
+        assert tester._p_value(0.5, null) == pytest.approx(expected)
+
+    def test_ties_within_rounding_count(self, tester):
+        point = 0.3
+        null = np.array([point + 1e-15, point - 1e-15, 0.0])
+        counts = tester._counts(point, null)
+        assert (counts["n_at_or_above"], counts["n_at_or_below"]) == (2, 3)
+
+
 class TestFixedProbabilityGuessTester:
 
     def test_categories_must_match(self, cohen):

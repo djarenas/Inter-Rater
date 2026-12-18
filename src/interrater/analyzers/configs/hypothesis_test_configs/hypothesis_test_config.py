@@ -129,8 +129,9 @@ class HypothesisTestConfig:
         data = dict(data_dict)
         replaced = sorted(key for key in ("method", "scheme") if key in data)
         if replaced:
+            verb = "was" if len(replaced) == 1 else "were"
             raise ValueError(
-                f"{prefix}: {replaced} were replaced in 2.3.0 by "
+                f"{prefix}: {replaced} {verb} replaced in 2.3.0 by "
                 f"tester_method, which names the test: one of "
                 f"{sorted(cls._LEAVES)}."
             )

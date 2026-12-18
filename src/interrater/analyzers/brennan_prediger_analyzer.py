@@ -18,7 +18,7 @@ from ..intermediates.results.analyzer_results.brennan_prediger_result import (
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.results import HypothesisTestResult, BrennanPredigerResult
+    from ..intermediates.results import BrennanPredigerResult
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
     from ..intermediates.estimator_parts import Weights
     from .configs import BrennanPredigerConfig
@@ -118,19 +118,6 @@ class BrennanPredigerAnalyzer(GroupAnalyzer):
 
         # Validate config is BrennanPredigerConfig
         self._validate_bp_config()
-
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: raters rate independently, by permutation
-        (``_permutation_test``).
-
-        Brennan-Prediger is not 0 under that null, so the printed result
-        states the null in words and gives the mean of the shuffles. The
-        package does not implement a parametric null for Brennan-Prediger.
-        """
-        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 

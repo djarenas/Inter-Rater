@@ -15,7 +15,7 @@ from ..intermediates.results.analyzer_results.gwet_ac1_result import (
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.results import HypothesisTestResult, GwetAC1Result
+    from ..intermediates.results import GwetAC1Result
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
     from .configs import GwetAC1Config
 
@@ -118,19 +118,6 @@ class GwetAC1Analyzer(GroupAnalyzer):
 
         # Validate config is GwetAC1Config
         self._validate_gwet_config()
-
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: raters rate independently, by permutation
-        (``_permutation_test``).
-
-        AC1 is not 0 under that null, so the printed result states the null
-        in words and gives the mean of the shuffles. The package does not
-        implement a parametric null for AC1.
-        """
-        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 

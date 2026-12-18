@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .individual_marginal_config import IndividualMarginalConfig
 
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from .hypothesis_test_config import HypothesisTestConfig
+    from .hypothesis_test_configs import HypothesisTestConfig
 
 _ERROR_PREFIX = "[LightKappaConfig] Error"
 
@@ -64,6 +64,9 @@ class LightKappaConfig(IndividualMarginalConfig):
     (all other fields inherited from IndividualMarginalConfig and parents)
     """
 
+    # The coefficient I configure; my hypothesis test is for it
+    COEFFICIENT_NAME: ClassVar[str] = "light_kappa"
+
     # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
@@ -114,19 +117,6 @@ class LightKappaConfig(IndividualMarginalConfig):
                 f"available for Light's kappa. The package does not implement "
                 f"a parametric null for it (Light 1971, Eq. 8 gives one; it "
                 f"is not implemented). Use 'percentile' or 'bca' instead."
-            )
-
-        # Also reject parametric_null as hypothesis test method
-        if (
-            self.hypothesis_test_config is not None
-            and self.hypothesis_test_config.method == "parametric_null"
-        ):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis test method='parametric_null' "
-                f"is not available for Light's kappa. The package does not "
-                f"implement a parametric null for it (Light 1971, Eq. 8 gives "
-                f"one; it is not implemented). Use method='permutation' "
-                f"instead."
             )
 
     # Public API ------------------------------------------------------------- #

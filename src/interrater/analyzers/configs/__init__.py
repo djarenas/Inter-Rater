@@ -24,8 +24,8 @@ Hierarchy:
     └── SubsetPermutationConfig
 
 Supporting types:
-  HypothesisTestConfig (hypothesis testing against H₀: raters rate
-  independently)
+  HypothesisTestConfig (base of the hypothesis test configs, one leaf per
+  tester_method; see hypothesis_test_configs/)
   PermutationBootstrapMeanConfig (mean-level bootstrap for permutation)
 """
 
@@ -40,7 +40,7 @@ from .krippendorff_alpha_config import KrippendorffAlphaConfig
 from .cohen_kappa_config import CohenKappaConfig
 from .conger_kappa_config import CongerKappaConfig
 from .light_kappa_config import LightKappaConfig
-from .hypothesis_test_config import HypothesisTestConfig
+from .hypothesis_test_configs import HypothesisTestConfig
 from .permutation_config import PermutationConfig
 from .permutation_bootstrap_mean_config import PermutationBootstrapMeanConfig
 from .pairwise_permutation_config import PairwisePermutationConfig

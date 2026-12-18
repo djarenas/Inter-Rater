@@ -44,7 +44,7 @@ Ratings (validated input)          Weights (from the semantics)
     ├──► BalanceProfile, RaterProfile,      PointEstimateResult
     │    AgreementProfile ───────────────────────► (carries all of them)
     │
-    └──► analyzer.hypothesis_test() ──► HypothesisTestResult (separate)
+    └──► analyzer.hypothesis_test() ──► HypothesisTestResult (separate; one leaf per tester)
 ```
 
 ## Dependencies

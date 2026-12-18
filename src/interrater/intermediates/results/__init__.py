@@ -2,7 +2,7 @@
 
 from .panel_result import PanelResult
 from .agreement_parts import AgreementParts
-from .hypothesis_test_result import HypothesisTestResult
+from .hypothesis_test_results import HypothesisTestResult
 
 from .ci_results import (
     CIResult,

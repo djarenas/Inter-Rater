@@ -52,6 +52,28 @@ breaking changes; they are listed under "Breaking".
   `interrater.analyzers.coefficient_support`. `contracts` now holds only
   the data contracts, guards and print limits.
 
+- Hypothesis tests are rebuilt around the choice of H₀. The
+  `hypothesis_test` block takes `tester_method` (default
+  `within_rater_shuffle`), which picks the test, its config and its result;
+  `method` and `scheme` are refused with "use tester_method". There is one
+  config, tester and result class per test, in the same tree
+  (`configs/hypothesis_test_configs/`, `analyzers/hypothesis_testers/`,
+  `intermediates/results/hypothesis_test_results/`). The p-values do not
+  change.
+- The printed H₀ follows the test: "H₀: <coefficient> = 0" only when the
+  test's null makes the coefficient 0 in the population, otherwise H₀ in
+  words with the null mean. Under `within_rater_shuffle`, Fleiss' kappa now
+  prints "H₀: raters rate independently, each at their own rates (Fleiss'
+  κ null mean -0.001)". The parenthesis names the tester method:
+  "(within_rater_shuffle: 5000 draws, seed 42)".
+- `HypothesisTestResult` is the base of the result tree. Its `method` and
+  `scheme` fields are gone (the class says which test ran, through
+  `TESTER_METHOD`), and so are the None fields of the test that did not
+  run; `null_hypothesis` is new.
+- `plot_null_distribution` is replaced by `HypothesisTestPlotter`
+  (`HypothesisTestPlotter.build_from_result(result, bins=...).draw(ax)`),
+  which draws every test.
+
 ### Added
 
 - `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa
@@ -60,6 +82,12 @@ breaking changes; they are listed under "Breaking".
 - `example_data/SR1_OSF2018/SR1_main_extremal_injector_config.yaml`: one
   added reviewer who always picks the majority category, on SR1's main
   round (Fleiss' κ 0.744 with it, 0.619 without).
+
+- Three hypothesis tests: `uniform_guess` and `fixed_probability_guess`
+  (Monte Carlo: raters guess uniformly, or with the probabilities given) and
+  `bootstrap_wald` (z with the SE of the analyzer's bootstrap). Under
+  uniform guessing every coefficient is 0, Gwet's AC1 and Brennan-Prediger
+  included, so it is the test of "AC1 = 0" by a model of guessing.
 
 ### Changed
 
@@ -91,6 +119,9 @@ breaking changes; they are listed under "Breaking".
   categories`, where it read `UnorderedCategories needs at least 2
   categories`. The ordered and weighted kinds no longer name themselves
   twice (`[OrderedCategories] Error: OrderedCategories needs …`).
+
+- An analyzer computes its bootstrap draws once and keeps them, so the
+  interval and the bootstrap Wald test read the same array.
 
 ### Fixed
 
@@ -159,6 +190,12 @@ breaking changes; they are listed under "Breaking".
   and the coefficient is 0/0, so the analyzer now stops with that reason
   and names the two coefficients defined there (Gwet's AC1 and
   Brennan-Prediger, both 1).
+
+- A `hypothesis_test` block on a config that is not one coefficient's (for
+  example `IndividualMarginalConfig`) was silently ignored; it is refused.
+- The permutation test printed "H₀: κ = 0" for Fleiss' kappa, Scott's pi
+  and Krippendorff's alpha under the within-rater shuffle, whose null does
+  not make them 0 when raters use categories at different rates.
 
 ## [2.2.0] - 2026-12-13
 

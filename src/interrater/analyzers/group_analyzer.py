@@ -100,8 +100,6 @@ class GroupAnalyzer(Analyzer, ABC):
         # Weights arrive with the semantics; refuse them if unusable here
         self._refuse_weights_if_unsupported()
 
-    # Public API ------------------------------------------------------------- #
-
     # Private helpers -------------------------------------------------------- #
 
     def _validate_group_config(self) -> None:

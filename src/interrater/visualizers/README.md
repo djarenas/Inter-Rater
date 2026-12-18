@@ -11,7 +11,7 @@ only when a plot is first used.
 | Plot | Takes | Shows |
 |------|-------|-------|
 | `plot_bootstrap_distribution(result)` | a coefficient's result from `estimate()` | The usable bootstrap draws, the point, and the interval labeled with the method that produced it. For BCa, the plain percentile interval as an outline and the two corrections (z0, a) in words. |
-| `plot_null_distribution(result)` | a permutation `hypothesis_test()` result | The null distribution, the observed value, the shuffles counted toward p, and the p-value with its arithmetic. |
+| `HypothesisTestPlotter` | any `hypothesis_test()` result, via `build_from_result(result, bins=...)` | `draw()`: the null under H₀ (a histogram of the draws, or the normal curve of a z-test), the observed value, the tail that gives p in red, the null mean, and the p-value with its arithmetic or z. The title is the result's H₀. |
 | `plot_pairwise_permutation(result)` | a `PairwisePermutationResult` | Every pair under both of its raters, with per-pair intervals and the mean with its interval. |
 | `plot_subset_sorted(result)` | one `SubsetPermutationResult` (`result[k]` from a multi-k run) | Every subset of one size, sorted by value, with intervals and the mean. |
 | `plot_subset_strip(result)` | a `MultiKSubsetResult` | Every subset at every size, and how the mean moves with panel size. |
@@ -80,7 +80,9 @@ on 400 print the same way.
 
 ## Functions now, classes later
 
-The five result plots are functions, as in 2.0. The three profile plotters
-are classes because they take several kinds of input (ratings, counts,
-results) through named constructors. Converting the five to the same
-pattern is planned for a later version.
+The four other result plots are functions, as in 2.0. The three profile
+plotters are classes because they take several kinds of input (ratings,
+counts, results) through named constructors, and `HypothesisTestPlotter`
+because it draws every tester's result, choosing the drawing for the
+result's branch. Converting the four functions to the same pattern is
+planned for a later version.

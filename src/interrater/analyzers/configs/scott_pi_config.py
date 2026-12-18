@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from .hypothesis_test_config import HypothesisTestConfig
+    from .hypothesis_test_configs import HypothesisTestConfig
 
 _ERROR_PREFIX = "[ScottPiConfig] Error"
 
@@ -63,6 +63,9 @@ class ScottPiConfig(GroupCoefficientConfig):
     ----------
     (all fields inherited from GroupCoefficientConfig and parents)
     """
+
+    # The coefficient I configure; my hypothesis test is for it
+    COEFFICIENT_NAME: ClassVar[str] = "scott_pi"
 
     # Attribute declarations
 

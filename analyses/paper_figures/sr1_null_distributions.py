@@ -1,7 +1,7 @@
 """
 A figure of the paper: the permutation nulls of three coefficients on SR1.
 
-Three panels drawn by ``plot_null_distribution``: (a) Fleiss' kappa, (b)
+Three panels drawn by ``HypothesisTestPlotter``: (a) Fleiss' kappa, (b)
 Gwet's AC1, (c) Brennan-Prediger, on the main screening round of SR1, each
 with the settings in ``SR1_main_analyzer_config.yaml`` (5000 within-rater
 shuffles, seed 42). The x axis runs from -0.15 to 1.0 in every panel, with a
@@ -24,8 +24,7 @@ import matplotlib.pyplot as plt
 
 from interrater import (
     BrennanPredigerAnalyzer, BrennanPredigerConfig, FleissKappaAnalyzer,
-    FleissKappaConfig, GwetAC1Analyzer, GwetAC1Config,
-    plot_null_distribution,
+    FleissKappaConfig, GwetAC1Analyzer, GwetAC1Config, HypothesisTestPlotter,
 )
 
 from common import EXAMPLES, load, save
@@ -50,7 +49,7 @@ def main():
         test = analyzer(ratings, config).hypothesis_test()
         print(test)
         # The default bins are too coarse for a discrete null (to-do, 2.3)
-        plot_null_distribution(test, ax=ax, bins=60)
+        HypothesisTestPlotter.build_from_result(test, bins=60).draw(ax=ax)
         ax.set_xlim(-0.15, 1.0)
         ax.axvline(0, color="0.4", lw=0.8, ls=":")
         ax.set_title(f"({tag}) " + ax.get_title())
@@ -59,7 +58,7 @@ def main():
         # (to-do, 2.3).
         for text in ax.texts:
             text.set_transform(ax.transAxes)
-            text.set_position((0.25, 0.50))
+            text.set_position((0.25, 0.42))
             text.set_horizontalalignment("left")
             text.set_verticalalignment("top")
     fig.tight_layout()

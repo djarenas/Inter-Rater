@@ -10,7 +10,7 @@ from .analyzer_config import AnalyzerConfig
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from .hypothesis_test_config import HypothesisTestConfig
+    from .hypothesis_test_configs import HypothesisTestConfig
 
 _ERROR_PREFIX = "[IndividualMarginalConfig] Error"
 

@@ -9,7 +9,7 @@ import numpy as np
 from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
-from ..intermediates.results import LightKappaResult, HypothesisTestResult
+from ..intermediates.results import LightKappaResult
 from ..intermediates.data_profiles.balance_profile import BalanceProfile
 from ..intermediates.data_profiles.rater_profile import RaterProfile
 from .configs import LightKappaConfig
@@ -145,16 +145,6 @@ class LightKappaAnalyzer(IndividualMarginalAnalyzer):
             self.check_complete(self.ratings.category_index, "Light's kappa")
         except ValueError as exc:
             raise ValueError(f"{_ERROR_PREFIX}: {exc}") from exc
-
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: kappa = 0 by permutation (``_permutation_test``).
-
-        The package does not implement a parametric null for Light's kappa.
-        """
-        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 

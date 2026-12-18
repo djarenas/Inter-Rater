@@ -51,10 +51,10 @@ _LAZY_EXPORTS = {
     "plot_subset_sorted": "interrater.visualizers",
     "plot_subset_strip": "interrater.visualizers",
     "plot_bootstrap_distribution": "interrater.visualizers",
-    "plot_null_distribution": "interrater.visualizers",
     "RaterProfilePlotter": "interrater.visualizers",
     "BalanceProfilePlotter": "interrater.visualizers",
     "AgreementProfilePlotter": "interrater.visualizers",
+    "HypothesisTestPlotter": "interrater.visualizers",
 }
 
 
@@ -116,8 +116,7 @@ __all__ = [
     # Bootstrap of the mean over rater combinations: "correlated"
     # (resamples subjects once per draw) or "independent"
     "PermutationBootstrapMeanConfig",
-    # Hypothesis tests: against coefficient = 0, or against independence
-    # for Gwet's AC1 and Brennan-Prediger
+    # Hypothesis tests: build_from_dict picks the test from tester_method
     "HypothesisTestConfig",
     # Synthetic rater injectors, ordered by how much real structure they keep:
     # Echo, Clone, Chance, Chance, Extremal (conformist/dissenter/contrarian/median)

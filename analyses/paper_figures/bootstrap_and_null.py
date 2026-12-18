@@ -5,7 +5,7 @@ A figure of the paper: a bootstrap distribution and a permutation null.
 round of SR1, with the settings in ``SR1_main_analyzer_config.yaml``, drawn
 by ``plot_bootstrap_distribution``. (b) The permutation null of Cohen's
 kappa for readers 1 and 2 of the biopsy panel, first 100 subjects: two-sided,
-5000 permutations (seed 42), drawn by ``plot_null_distribution``. Both
+5000 within-rater shuffles (seed 42), drawn by ``HypothesisTestPlotter``. Both
 results are also printed.
 
 Run from the repository root:
@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 
 from interrater import (
     CohenKappaAnalyzer, CohenKappaConfig, FleissKappaAnalyzer,
-    FleissKappaConfig, plot_bootstrap_distribution, plot_null_distribution,
+    FleissKappaConfig, HypothesisTestPlotter, plot_bootstrap_distribution,
 )
 
 from common import EXAMPLES, biopsy, load, save
@@ -38,8 +38,9 @@ def main():
     pair = biopsy(["reader01", "reader02"], n_subjects=100)
     pair_config = CohenKappaConfig.build_from_dict(dict(
         n_resamples=4000, random_state=42, ci_method="percentile",
-        hypothesis_test=dict(method="permutation", alternative="two-sided",
-                             n_resamples=5000, random_state=42),
+        hypothesis_test=dict(tester_method="within_rater_shuffle",
+                             alternative="two-sided", n_resamples=5000,
+                             random_state=42),
     ))
     test = CohenKappaAnalyzer(pair, pair_config).hypothesis_test()
 
@@ -54,7 +55,7 @@ def main():
         legend._loc = 9
     # The default bins are too coarse for a discrete null: the shaded tail
     # bar straddles the observed line (to-do, 2.3).
-    plot_null_distribution(test, ax=b, bins=60)
+    HypothesisTestPlotter.build_from_result(test, bins=60).draw(ax=b)
     b.set_title("(b) " + b.get_title())
     fig.tight_layout()
     save(fig, "bootstrap_and_null")

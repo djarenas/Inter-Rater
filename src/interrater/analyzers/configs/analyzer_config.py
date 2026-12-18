@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from ...injectors.configs import InjectorConfig
     from .convergence_test_config import ConvergenceTestConfig
-    from .hypothesis_test_config import HypothesisTestConfig
+    from .hypothesis_test_configs import HypothesisTestConfig
 
 _ERROR_PREFIX = "[AnalyzerConfig] Error"
 _WARNING_PREFIX = "[AnalyzerConfig] Warning"
+_TEST_NEEDS_A_COEFFICIENT = (
+    "a hypothesis test needs the config of one coefficient, such as "
+    "FleissKappaConfig;"
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,11 +53,9 @@ class AnalyzerConfig:
         stays so that configs carrying ``convergence_test: null`` load
         (``convergence_test`` is accepted in YAML as an alias).
     hypothesis_test_config : HypothesisTestConfig | None, default None
-        Optional configuration for hypothesis testing against
-        H₀: raters rate independently (coefficient = 0 for the kappa family
-        and alpha). When set, defines the method (permutation or
-        parametric_null), permutation scheme, and number of permutations.
-        None means no hypothesis test.
+        The hypothesis test, one leaf per tester_method; None means no
+        test. Built for COEFFICIENT_NAME, so only a coefficient's config
+        takes one.
     injection : tuple[InjectorConfig, ...] | None, default None
         Injection pipeline: a sequence of injection steps applied to
         the Ratings before analysis. Each step adds synthetic raters.
@@ -63,6 +65,10 @@ class AnalyzerConfig:
         In YAML, this is a list of dicts, each with a ``type`` key that
         dispatches to the appropriate injector config class.
     """
+
+    # The coefficient a leaf config is for; empty on the abstract configs,
+    # which take no hypothesis test
+    COEFFICIENT_NAME: ClassVar[str] = ""
 
     # Attribute declarations
     # Populated at this level
@@ -160,15 +166,28 @@ class AnalyzerConfig:
                 f"or leave convergence_test_config as None."
             )
 
-        # Validate hypothesis_test_config type
+        # Validate hypothesis_test_config: its type, and that it was built
+        # for my coefficient
         if self.hypothesis_test_config is not None:
-            from .hypothesis_test_config import HypothesisTestConfig
+            from .hypothesis_test_configs import HypothesisTestConfig
 
             if not isinstance(self.hypothesis_test_config, HypothesisTestConfig):
                 raise TypeError(
                     f"{_ERROR_PREFIX}: hypothesis_test_config must be "
                     f"HypothesisTestConfig or None, "
                     f"got {type(self.hypothesis_test_config).__name__}"
+                )
+            if not self.COEFFICIENT_NAME:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: {_TEST_NEEDS_A_COEFFICIENT} "
+                    f"{type(self).__name__} is not one."
+                )
+            tested = self.hypothesis_test_config.coefficient_name
+            if tested != self.COEFFICIENT_NAME:
+                raise ValueError(
+                    f"{_ERROR_PREFIX}: hypothesis_test_config is for "
+                    f"{tested}, but this config is for "
+                    f"{self.COEFFICIENT_NAME}."
                 )
 
         # Normalize and validate injection
@@ -305,7 +324,7 @@ class AnalyzerConfig:
             )
 
         from ...yaml_utils import normalize_yaml_key, refuse_unknown_keys
-        from .hypothesis_test_config import HypothesisTestConfig
+        from .hypothesis_test_configs import HypothesisTestConfig
 
         # Normalize alias → canonical key
         normalize_yaml_key(data_dict, "hypothesis_test_config")
@@ -324,16 +343,18 @@ class AnalyzerConfig:
         if "hypothesis_test_config" in data_dict:
             ht_data = data_dict["hypothesis_test_config"]
             if isinstance(ht_data, dict):
-                try:
-                    # n_permutations (renamed) goes to the constructor, which
-                    # names the new key; it is not offered as a valid one
-                    refuse_unknown_keys(
-                        {k: v for k, v in ht_data.items() if k != "n_permutations"},
-                        {f.name for f in fields(HypothesisTestConfig)} - {"n_permutations"},
-                        "HypothesisTestConfig",
+                if not cls.COEFFICIENT_NAME:
+                    raise ValueError(
+                        f"{outer}: {_TEST_NEEDS_A_COEFFICIENT} "
+                        f"{cls.__name__} is not one."
                     )
+                # The test config is built for my coefficient, which picks
+                # the leaf from tester_method and checks they go together
+                try:
                     data_dict["hypothesis_test_config"] = (
-                        HypothesisTestConfig(**ht_data)
+                        HypothesisTestConfig.build_from_dict(
+                            ht_data, cls.COEFFICIENT_NAME
+                        )
                     )
                 except (TypeError, ValueError) as error:
                     raise type(error)(f"{outer}: {error}") from error

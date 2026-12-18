@@ -148,6 +148,12 @@ class TestHypothesisTestResult:
     def test_every_leaf_builds(self, cls):
         assert make(cls).TESTER_METHOD == cls.TESTER_METHOD
 
+    def test_numpy_nan_point_is_refused(self):
+        fields = simulated_fields(UniformGuessTestResult)
+        fields["point_estimate"] = np.float32("nan")
+        with pytest.raises(ValueError, match="undefined"):
+            UniformGuessTestResult(**fields)
+
     @pytest.mark.parametrize("cls", LEAVES)
     def test_nan_point_is_refused(self, cls):
         with pytest.raises(ValueError, match="undefined"):

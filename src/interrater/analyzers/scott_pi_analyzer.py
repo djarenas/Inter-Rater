@@ -12,7 +12,7 @@ from .variance_functions import NullVariance
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
     from ..intermediates.estimator_parts import Weights
-    from ..intermediates.results import ScottPiResult, HypothesisTestResult
+    from ..intermediates.results import ScottPiResult
     from .configs import ScottPiConfig
     from ..intermediates.data_profiles.balance_profile import BalanceProfile
     from ..intermediates.data_profiles.rater_profile import RaterProfile
@@ -132,78 +132,6 @@ class ScottPiAnalyzer(GroupAnalyzer):
         self._validate_two_raters_from_ratings(self.ratings)
         self._refuse_parametric_null_if_invalid(allow_weights=False)
 
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: π = 0 by the method in config.hypothesis_test_config:
-        "parametric_null" (``_parametric_null_test``) or "permutation"
-        (``_permutation_test``).
-        """
-        if self._hypothesis_test_config().method == "parametric_null":
-            return self._parametric_null_test()
-        return self._permutation_test()
-
-    def _parametric_null_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: π = 0 with Fleiss' null variance.
-
-        Scott's pi equals Fleiss' kappa at two raters, so it uses the same
-        null variance: Fleiss, Nee & Landis (1979) Eq. 12, with the bias
-        correction of Eq. 17. The result object names the parametric choice.
-
-        FNL's bias term approximates E[chi-square] by N - 1, which overstates
-        the bias for small N, so this test can reject slightly more often
-        than alpha. The permutation test does not rely on it.
-        """
-        from ..intermediates.results import HypothesisTestResult
-        from .variance_functions import (
-            FLEISS_NULL_VARIANCE_REFERENCE,
-            fleiss_null_variance,
-        )
-
-        ht_config = self._hypothesis_test_config()
-        nij = self.estimator_input.nij
-        point = scott_pi(self.estimator_input)
-        self._refuse_undefined_point(point)
-        pj = category_proportions(nij)
-
-        n_subjects = nij.n_subjects
-        # Balanced: _refuse_parametric_null_if_invalid refused anything else
-        n_raters = int(nij.n_per_subject[0])
-
-        # Fleiss, Nee & Landis (1979), Eq. 12
-        var_null = fleiss_null_variance(pj, n_subjects, n_raters)
-        se_null = np.sqrt(var_null)
-
-        # Bias correction from Fleiss, Nee & Landis (1979), Eq. 17
-        bias_correction = 1.0 / (n_subjects * (n_raters - 1))
-        z = (point + bias_correction) / se_null
-        p_value = self._parametric_p_value(z, ht_config.alternative)
-
-        return HypothesisTestResult(
-            coefficient_name=self._COEFFICIENT_KEY,
-            weights_type=self._weights_kind(),
-            weight_matrix=self._weight_matrix(),
-            point_estimate=point,
-            method="parametric_null",
-            alternative=ht_config.alternative,
-            p_value=p_value,
-            alpha=ht_config.alpha,
-            reject_null=self._reject_null(p_value, ht_config.alpha),
-            z_statistic=z,
-            null_variance=var_null,
-            null_variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
-            # A parametric test draws no permutations
-            null_distribution=None,
-            n_resamples=None,
-            scheme=None,
-            random_state=None,
-            n_usable=None,
-            n_at_or_above=None,
-            n_at_or_below=None,
-        )
-
     # Private helpers -------------------------------------------------------- #
 
     def _validate_scott_pi_config(self) -> None:
@@ -280,20 +208,10 @@ class ScottPiAnalyzer(GroupAnalyzer):
         whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
-        from .variance_functions import (
-            FLEISS_NULL_VARIANCE_REFERENCE,
-            fleiss_null_variance,
-        )
 
-        nij = self.estimator_input.nij
-        n_subjects = nij.n_subjects
         # Balanced: _refuse_parametric_null_if_invalid refused anything else
-        n_raters = int(nij.n_per_subject[0])
-
-        var_null = fleiss_null_variance(
-            category_proportions(nij), n_subjects, n_raters
-        )
-        se_null = np.sqrt(var_null)
+        record = self._null_variance()
+        se_null = np.sqrt(record.variance)
         z_crit = stats.norm.ppf(1.0 - self.config.alpha / 2.0)
 
         lower = point - z_crit * se_null
@@ -309,7 +227,7 @@ class ScottPiAnalyzer(GroupAnalyzer):
                 if np.isfinite(lower) and np.isfinite(upper) else None
             ),
             variance_source="null",
-            variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
+            variance_reference=record.reference,
         )
 
     def _result(self, point: float, ci) -> ScottPiResult:

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .group_coefficient_config import GroupCoefficientConfig
 
 if TYPE_CHECKING:
-    from .hypothesis_test_config import HypothesisTestConfig
+    from .hypothesis_test_configs import HypothesisTestConfig
     from .convergence_test_config import ConvergenceTestConfig
     from ...injectors.configs import InjectorConfig
 
@@ -53,6 +53,9 @@ class GwetAC1Config(GroupCoefficientConfig):
     AnalyzerConfig)
     """
 
+    # The coefficient I configure; my hypothesis test is for it
+    COEFFICIENT_NAME: ClassVar[str] = "gwet_ac1"
+
     # Attribute declarations
 
     # Inherited from parent class AnalyzerConfig
@@ -85,15 +88,4 @@ class GwetAC1Config(GroupCoefficientConfig):
                 f"available for Gwet's AC1. The package does not implement a "
                 f"parametric null for Gwet's AC1. Use 'percentile' or 'bca' "
                 f"instead."
-            )
-
-        # Also reject parametric_null as hypothesis test method
-        if (
-            self.hypothesis_test_config is not None
-            and self.hypothesis_test_config.method == "parametric_null"
-        ):
-            raise ValueError(
-                f"{_ERROR_PREFIX}: hypothesis test method='parametric_null' is not "
-                f"available for Gwet's AC1. The package does not implement a "
-                f"parametric null for it. Use method='permutation' instead."
             )

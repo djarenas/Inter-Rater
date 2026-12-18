@@ -189,109 +189,64 @@ class TestAnalyzerConfig:
 
 
 # ============================================================== #
-#  HypothesisTestConfig                                          #
+#  The hypothesis test inside a coefficient's config             #
+#  (the test configs themselves: test_hypothesis_test_configs)   #
 # ============================================================== #
 
 
-class TestHypothesisTestConfig:
-    """Tests for HypothesisTestConfig (Finding 1b: bool-first guards)."""
+class TestHypothesisTestInAnalyzerConfig:
 
-    def test_default_construction(self):
-        cfg = HypothesisTestConfig()
-        assert cfg.method == "permutation"
-        assert cfg.scheme == "within_rater_shuffle"
-        assert cfg.n_resamples == 5000
-        assert cfg.alpha == 0.05
-        assert cfg.random_state == 42
+    def test_built_for_the_coefficient(self):
+        cfg = CohenKappaConfig.build_from_dict(
+            {"hypothesis_test": {"tester_method": "pool_and_redistribute"}}
+        )
+        ht = cfg.hypothesis_test_config
+        assert ht.TESTER_METHOD == "pool_and_redistribute"
+        assert ht.coefficient_name == "cohen_kappa"
 
-    def test_method_invalid_rejected(self):
-        with pytest.raises(ValueError, match="method"):
-            HypothesisTestConfig(method="invalid")
+    def test_default_tester_method(self):
+        cfg = FleissKappaConfig.build_from_dict({"hypothesis_test": {}})
+        assert cfg.hypothesis_test_config.TESTER_METHOD == (
+            "within_rater_shuffle"
+        )
 
-    def test_method_parametric_null_accepted(self):
-        cfg = HypothesisTestConfig(method="parametric_null")
-        assert cfg.method == "parametric_null"
-
-    def test_scheme_invalid_rejected(self):
-        with pytest.raises(ValueError, match="scheme"):
-            HypothesisTestConfig(scheme="invalid")
-
-    def test_alternative_default_two_sided_and_all_accepted(self):
-        """Greater by default: is agreement above chance?"""
-        assert HypothesisTestConfig().alternative == "greater"
-        for alt in ("two-sided", "greater", "less"):
-            assert HypothesisTestConfig(alternative=alt).alternative == alt
-
-    def test_alternative_invalid_rejected(self):
-        with pytest.raises(ValueError, match="alternative"):
-            HypothesisTestConfig(alternative="two_sided")
-
-    def test_scheme_within_subject_refused(self):
-        with pytest.raises(ValueError, match="removed in 2.1.0"):
-            HypothesisTestConfig(scheme="within_subject")
-
-    # Finding 1b: bool-first guards on n_resamples
-    def test_n_permutations_bool_rejected(self):
-        """bool subclasses int; True must be caught before isinstance(int)."""
-        with pytest.raises(TypeError, match="n_resamples"):
-            HypothesisTestConfig(n_resamples=True)
-
-    def test_n_permutations_false_rejected(self):
-        with pytest.raises(TypeError, match="n_resamples"):
-            HypothesisTestConfig(n_resamples=False)
-
-    def test_n_permutations_string_rejected(self):
-        with pytest.raises(TypeError, match="n_resamples"):
-            HypothesisTestConfig(n_resamples="1000")
-
-    def test_n_permutations_zero_rejected(self):
-        with pytest.raises(ValueError, match="n_resamples"):
-            HypothesisTestConfig(n_resamples=0)
-
-    def test_n_permutations_negative_rejected(self):
-        with pytest.raises(ValueError, match="n_resamples"):
-            HypothesisTestConfig(n_resamples=-1)
-
-    # Finding 1b: bool-first guards on alpha
-    def test_alpha_bool_rejected(self):
-        """bool subclasses int/float; True must be caught."""
-        with pytest.raises(TypeError, match="alpha"):
-            HypothesisTestConfig(alpha=True)
-
-    def test_alpha_string_rejected(self):
-        with pytest.raises(TypeError, match="alpha"):
-            HypothesisTestConfig(alpha="0.05")
-
-    def test_alpha_zero_rejected(self):
-        with pytest.raises(ValueError, match="alpha"):
-            HypothesisTestConfig(alpha=0.0)
-
-    def test_alpha_one_rejected(self):
-        with pytest.raises(ValueError, match="alpha"):
-            HypothesisTestConfig(alpha=1.0)
-
-    def test_random_state_string_rejected(self):
-        with pytest.raises(TypeError, match="random_state"):
-            HypothesisTestConfig(random_state="42")
-
-    def test_random_state_negative_refused(self):
-        with pytest.raises(ValueError, match="random_state must be non-negative, got -5"):
-            HypothesisTestConfig(random_state=-5)
-        with pytest.raises(ValueError, match=r"^\[FleissKappaConfig\] Error: \[HypothesisTestConfig\] Error: random_state must be non-negative, got -5"):
+    def test_errors_chain_outer_first(self):
+        with pytest.raises(ValueError, match=(
+            r"^\[FleissKappaConfig\] Error: \[WithinRaterShuffleTestConfig\] "
+            r"Error: random_state must be 0 or more, got -5"
+        )):
             FleissKappaConfig.build_from_dict(
-                {"hypothesis_test": {"method": "permutation", "random_state": -5}}
+                {"hypothesis_test": {"random_state": -5}}
             )
 
-    def test_random_state_zero_accepted(self):
-        assert HypothesisTestConfig(random_state=0).random_state == 0
+    def test_old_keys_refused(self):
+        with pytest.raises(ValueError, match="replaced in 2.3.0"):
+            FleissKappaConfig.build_from_dict(
+                {"hypothesis_test": {"method": "permutation"}}
+            )
 
-    def test_summary_keys(self):
-        cfg = HypothesisTestConfig()
-        s = cfg.summary()
-        assert set(s.keys()) == {
-            "method", "scheme", "alternative", "n_resamples", "alpha",
-            "random_state",
-        }
+    def test_config_for_another_coefficient_refused(self):
+        ht = HypothesisTestConfig.build_from_dict({}, "fleiss_kappa")
+        with pytest.raises(ValueError, match="is for fleiss_kappa"):
+            CohenKappaConfig(hypothesis_test_config=ht)
+
+    @pytest.mark.parametrize("cls", [
+        AnalyzerConfig, GroupCoefficientConfig, IndividualMarginalConfig,
+    ])
+    def test_refused_without_a_coefficient(self, cls):
+        with pytest.raises(ValueError, match="config of one coefficient"):
+            cls.build_from_dict({"hypothesis_test": {}})
+        ht = HypothesisTestConfig.build_from_dict({}, "fleiss_kappa")
+        with pytest.raises(ValueError, match="config of one coefficient"):
+            cls(hypothesis_test_config=ht)
+
+    def test_summary_carries_the_test(self):
+        cfg = FleissKappaConfig.build_from_dict(
+            {"hypothesis_test": {"tester_method": "uniform_guess"}}
+        )
+        assert cfg.summary()["hypothesis_test"]["tester_method"] == (
+            "uniform_guess"
+        )
 
 
 # ============================================================== #
@@ -356,9 +311,10 @@ class TestFleissKappaConfig:
         assert "bca" in message
 
     def test_allows_parametric_null_hypothesis(self):
-        ht = HypothesisTestConfig(method="parametric_null")
-        cfg = FleissKappaConfig(hypothesis_test_config=ht)
-        assert cfg.hypothesis_test_config.method == "parametric_null"
+        cfg = FleissKappaConfig.build_from_dict(
+            {"hypothesis_test": {"tester_method": "parametric_null"}}
+        )
+        assert cfg.hypothesis_test_config.TESTER_METHOD == "parametric_null"
 
 
 class TestScottPiConfig:
@@ -403,9 +359,10 @@ class TestGwetAC1Config:
             GwetAC1Config(ci_method="parametric_null")
 
     def test_rejects_parametric_null_hypothesis(self):
-        ht = HypothesisTestConfig(method="parametric_null")
-        with pytest.raises(ValueError, match="parametric_null.*not available"):
-            GwetAC1Config(hypothesis_test_config=ht)
+        with pytest.raises(ValueError, match="published null variance"):
+            GwetAC1Config.build_from_dict(
+                {"hypothesis_test": {"tester_method": "parametric_null"}}
+            )
 
     def test_allows_bca(self):
         cfg = GwetAC1Config(ci_method="bca")
@@ -424,9 +381,10 @@ class TestBrennanPredigerConfig:
             BrennanPredigerConfig(ci_method="parametric_null")
 
     def test_rejects_parametric_null_hypothesis(self):
-        ht = HypothesisTestConfig(method="parametric_null")
-        with pytest.raises(ValueError, match="parametric_null.*not available"):
-            BrennanPredigerConfig(hypothesis_test_config=ht)
+        with pytest.raises(ValueError, match="published null variance"):
+            BrennanPredigerConfig.build_from_dict(
+                {"hypothesis_test": {"tester_method": "parametric_null"}}
+            )
 
 class TestKrippendorffAlphaConfig:
     """Tests for KrippendorffAlphaConfig (weightable, no parametric null)."""
@@ -440,9 +398,10 @@ class TestKrippendorffAlphaConfig:
             KrippendorffAlphaConfig(ci_method="parametric_null")
 
     def test_rejects_parametric_null_hypothesis(self):
-        ht = HypothesisTestConfig(method="parametric_null")
-        with pytest.raises(ValueError, match="parametric_null.*not available"):
-            KrippendorffAlphaConfig(hypothesis_test_config=ht)
+        with pytest.raises(ValueError, match="published null variance"):
+            KrippendorffAlphaConfig.build_from_dict(
+                {"hypothesis_test": {"tester_method": "parametric_null"}}
+            )
 
 # ============================================================== #
 #  Individual hierarchy: IndividualMarginalConfig → children      #
@@ -537,9 +496,10 @@ class TestCongerKappaConfig:
             CongerKappaConfig(ci_method="parametric_null")
 
     def test_rejects_parametric_null_hypothesis(self):
-        ht = HypothesisTestConfig(method="parametric_null")
-        with pytest.raises(ValueError, match="parametric_null.*not available"):
-            CongerKappaConfig(hypothesis_test_config=ht)
+        with pytest.raises(ValueError, match="published null variance"):
+            CongerKappaConfig.build_from_dict(
+                {"hypothesis_test": {"tester_method": "parametric_null"}}
+            )
 
 class TestLightKappaConfig:
     """Tests for LightKappaConfig (no parametric null, complete data only)."""
@@ -561,9 +521,10 @@ class TestLightKappaConfig:
             LightKappaConfig(ci_method="parametric_null")
 
     def test_rejects_parametric_null_hypothesis(self):
-        ht = HypothesisTestConfig(method="parametric_null")
-        with pytest.raises(ValueError, match="parametric_null.*not available"):
-            LightKappaConfig(hypothesis_test_config=ht)
+        with pytest.raises(ValueError, match="published null variance"):
+            LightKappaConfig.build_from_dict(
+                {"hypothesis_test": {"tester_method": "parametric_null"}}
+            )
 
 # ============================================================== #
 #  Permutation configs                                           #
@@ -1120,7 +1081,7 @@ class TestUnknownKeysRefused:
             })
 
     def test_hypothesis_test(self):
-        with pytest.raises(ValueError, match=r"\[HypothesisTestConfig\] Error: unknown key\(s\) \['n_permutation'\]"):
+        with pytest.raises(ValueError, match=r"\[WithinRaterShuffleTestConfig\] Error: unknown key\(s\) \['n_permutation'\]"):
             CohenKappaConfig.build_from_dict({"hypothesis_test": {"n_permutation": 100}})
 
     def test_aliases_still_accepted(self):
@@ -1140,31 +1101,6 @@ class TestUnknownKeysRefused:
             FleissKappaConfig.build_from_yaml(path)
 
 
-class TestHypothesisTestRenamedKey:
-    """n_permutations was renamed n_resamples; the old key names the new one."""
-
-    def test_old_argument_refused_with_new_name(self):
-        from interrater.analyzers.configs import HypothesisTestConfig
-        with pytest.raises(TypeError, match="n_permutations was renamed n_resamples"):
-            HypothesisTestConfig(n_permutations=5000)
-
-    def test_old_yaml_key_refused_with_new_name(self):
-        from interrater.analyzers.configs import FleissKappaConfig
-        with pytest.raises(TypeError, match="n_permutations was renamed n_resamples"):
-            FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_permutations": 5000}})
-
-    def test_old_key_not_offered_as_valid(self):
-        from interrater.analyzers.configs import FleissKappaConfig
-        with pytest.raises(ValueError) as err:
-            FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_resample": 5000}})
-        assert "n_permutations" not in str(err.value)
-
-    def test_new_key_read(self):
-        from interrater.analyzers.configs import HypothesisTestConfig
-        assert HypothesisTestConfig(n_resamples=4000).n_resamples == 4000
-
-
-
 class TestNoTestInsidePairwiseOrSubset:
     """
     Pairwise and subset analyses give an interval for each pair or subset and
@@ -1178,13 +1114,13 @@ class TestNoTestInsidePairwiseOrSubset:
     ], ids=["pairwise", "subset"])
     def test_refused_with_reason(self, cls, spec):
         with pytest.raises(ValueError, match="config_of_coefficient has a hypothesis_test") as info:
-            cls.build_from_dict({**spec, "config_of_coefficient": {"hypothesis_test": {"method": "permutation"}}})
+            cls.build_from_dict({**spec, "config_of_coefficient": {"hypothesis_test": {"tester_method": "within_rater_shuffle"}}})
         assert str(info.value).startswith(f"[{cls.__name__}] Error")
         assert "do not run one" in str(info.value)
 
     def test_analyzer_config_keeps_its_test(self):
         """On the analyzer itself the test still runs."""
-        cfg = FleissKappaConfig.build_from_dict({"hypothesis_test": {"method": "permutation"}})
+        cfg = FleissKappaConfig.build_from_dict({"hypothesis_test": {"tester_method": "within_rater_shuffle"}})
         assert cfg.hypothesis_test_config is not None
 
 
@@ -1196,13 +1132,13 @@ class TestNestedErrorChain:
 
     @pytest.mark.parametrize("build, chain", [
         (lambda: FleissKappaConfig.build_from_dict({"hypothesis_test": {"random_state": -5}}),
-         "[FleissKappaConfig] Error: [HypothesisTestConfig] Error: "),
+         "[FleissKappaConfig] Error: [WithinRaterShuffleTestConfig] Error: "),
         (lambda: FleissKappaConfig.build_from_dict({"injection": {"kind": "chance"}}),
          "[FleissKappaConfig] Error: [InjectorRegistry] Error: "),
         (lambda: SubsetPermutationConfig.build_from_dict({
             "coefficient_to_compute": "fleiss_kappa", "subset_k": [2],
             "config_of_coefficient": {"hypothesis_test": {"random_state": -5}}}),
-         "[SubsetPermutationConfig] Error: [FleissKappaConfig] Error: [HypothesisTestConfig] Error: "),
+         "[SubsetPermutationConfig] Error: [FleissKappaConfig] Error: [WithinRaterShuffleTestConfig] Error: "),
         (lambda: PairwisePermutationConfig.build_from_dict({
             "coefficient_to_compute": "cohen_kappa",
             "config_of_coefficient": {"n_resamples": -1}}),

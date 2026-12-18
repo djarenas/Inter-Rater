@@ -27,7 +27,8 @@ _SEMANTICS = {"raters": ["a", "b"], "n_subjects": 10,
               "categories": {"kind": "unordered", "names": ["x", "y"]}}
 
 # (owner in the message, call, misspelt key, key it is nearest to). A nested
-# config's owner is the chain, outer first: "FleissKappaConfig/HypothesisTestConfig"
+# config's owner is the chain, outer first, ending with the hypothesis test
+# leaf that tester_method picks: "FleissKappaConfig/WithinRaterShuffleTestConfig"
 CASES = [
     ("FleissKappaConfig",
      lambda: FleissKappaConfig.build_from_dict({"n_resample": 100}),
@@ -35,7 +36,7 @@ CASES = [
     ("SubsetPermutationConfig",
      lambda: SubsetPermutationConfig.build_from_dict({"subset_kk": 2}),
      "subset_kk", "subset_k"),
-    ("FleissKappaConfig/HypothesisTestConfig",
+    ("FleissKappaConfig/WithinRaterShuffleTestConfig",
      lambda: FleissKappaConfig.build_from_dict({"hypothesis_test": {"n_resample": 100}}),
      "n_resample", "n_resamples"),
     ("PermutationBootstrapMeanConfig",

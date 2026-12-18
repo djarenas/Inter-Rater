@@ -28,7 +28,6 @@ from interrater.analyzers.configs import (
     CongerKappaConfig,
     LightKappaConfig,
 )
-from interrater.analyzers.configs.hypothesis_test_config import HypothesisTestConfig
 from interrater.analyzers.configs.pairwise_permutation_config import PairwisePermutationConfig
 from interrater.analyzers.configs.subset_permutation_config import SubsetPermutationConfig
 from interrater.analyzers.configs.permutation_bootstrap_mean_config import PermutationBootstrapMeanConfig
@@ -191,8 +190,6 @@ THREE_RATER_INDEX = np.array([
 
 # -- Reusable config instances --------------------------------------------- #
 
-# A valid HypothesisTestConfig with defaults, used by AnalyzerConfig tests later.
-HYPOTHESIS_TEST_DEFAULTS = HypothesisTestConfig()
 
 
 
