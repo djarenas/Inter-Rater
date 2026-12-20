@@ -6,7 +6,7 @@ The package is in beta (see the PyPI classifier). Versions are numbered
 major.minor.patch, but until a stable release any version may contain
 breaking changes; they are listed under "Breaking".
 
-## [2.3.0] - 2026-12-18
+## [2.3.0] - 2026-12-20
 
 ### Breaking
 
@@ -55,8 +55,8 @@ breaking changes; they are listed under "Breaking".
 - Hypothesis tests are rebuilt around the choice of H₀. The
   `hypothesis_test` block takes `tester_method` (default
   `within_rater_shuffle`), which picks the test, its config and its result;
-  `method` and `scheme` are refused with "use tester_method". There is one
-  config, tester and result class per test, in the same tree
+  `method` and `scheme` are refused, with a message naming `tester_method`.
+  There is one config, tester and result class per test, in the same tree
   (`configs/hypothesis_test_configs/`, `analyzers/hypothesis_testers/`,
   `intermediates/results/hypothesis_test_results/`). The p-values do not
   change.

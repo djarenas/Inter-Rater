@@ -201,7 +201,8 @@ also needs `probabilities`, a mapping of each category to its
 probability. `parametric_null` and `bootstrap_wald` refuse `n_resamples`
 and `random_state` with the reason. A leaf refuses a coefficient it does not
 support (`SUPPORTED_COEFFICIENTS`), naming the testers that do. The old
-`method` and `scheme` keys are refused with "use tester_method".
+`method` and `scheme` keys are refused, with a message naming
+`tester_method`.
 
 ### PermutationBootstrapMeanConfig
 
