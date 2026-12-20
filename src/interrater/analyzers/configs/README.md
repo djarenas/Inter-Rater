@@ -184,11 +184,15 @@ coefficient's config, and the choice of test is the choice of H₀:
 | tester_method | H₀ | The coefficient is 0 under H₀ for |
 | --- | --- | --- |
 | `within_rater_shuffle` (default) | raters rate independently, each at their own rates | Cohen, Conger, Light |
-| `pool_and_redistribute` | raters rate independently, at shared rates | Fleiss, Scott, Krippendorff |
+| `pool_and_redistribute` | raters rate independently, at shared rates | Fleiss, Scott, Krippendorff, Cohen, Conger, Light |
 | `uniform_guess` | raters guess uniformly | every coefficient |
 | `fixed_probability_guess` | raters guess with the probabilities given | all but AC1 and Brennan-Prediger |
 | `parametric_null` | coefficient = 0, published null variance (for Fleiss and Scott it can reject slightly more often than alpha with few subjects; see `hypothesis_testers/README.md`) | Fleiss, Scott, Cohen only |
 | `bootstrap_wald` | coefficient = 0, SE from the analyzer's bootstrap | every coefficient |
+
+`within_rater_shuffle` needs each column to be one rater. If the columns are
+slots instead (counts per subject spread over columns, or different raters
+for different subjects in the same column), use `pool_and_redistribute`.
 
 Every leaf takes `alternative` ("greater" by default, "two-sided" or
 "less") and `alpha` (0.05). The leaves that draw their null take

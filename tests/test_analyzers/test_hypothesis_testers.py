@@ -197,7 +197,7 @@ ANALYZERS = {
 }
 EQUALS_ZERO = {
     "within_rater_shuffle": {"per_rater"},
-    "pool_and_redistribute": {"pooled", "krippendorff"},
+    "pool_and_redistribute": {"pooled", "krippendorff", "per_rater"},
     "uniform_guess": {"per_rater", "pooled", "krippendorff", "gwet",
                       "uniform"},
     "fixed_probability_guess": {"per_rater", "pooled", "krippendorff"},

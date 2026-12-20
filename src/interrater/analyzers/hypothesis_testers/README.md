@@ -38,7 +38,7 @@ p-value, the decision, the result.
 | `ParametricNullTester` | normal, mean and SD from `analyzer._null_variance()` (see below) | every coefficient it takes (Fleiss, Scott, Cohen) |
 | `BootstrapWaldTester` | normal, mean 0, SD of the analyzer's bootstrap draws | every coefficient |
 | `WithinRaterShuffleTester` | each rater's answers shuffled across subjects | per-rater chance: Cohen, Conger, Light |
-| `PoolAndRedistributeTester` | all answers pooled and dealt back | pooled chance: Fleiss, Scott; Krippendorff |
+| `PoolAndRedistributeTester` | all answers pooled and dealt back | pooled chance: Fleiss, Scott; Krippendorff; and per-rater chance (shared rates are a case of each rater's own) |
 | `UniformGuessTester` | a uniform category in each rated cell | every coefficient |
 | `FixedProbabilityGuessTester` | a category with the given probabilities in each rated cell | all but Gwet's AC1 and Brennan-Prediger |
 
@@ -50,6 +50,11 @@ at their own rates (Gwet's AC1 null mean 0.804)". The null mean of the
 statistic is not the criterion: under pooled shuffling Fleiss' kappa has
 a mean of about -1/(N-1) in finite samples (N the number of ratings), but
 its population value is 0.
+
+`WithinRaterShuffleTester` needs each column to be one rater: it keeps each
+column's rates. If the columns are slots (counts per subject spread over
+columns, or different raters for different subjects in the same column), use
+`pool_and_redistribute`.
 
 Every tester keeps the missing-data structure: a draw changes only rated
 cells, so every rater keeps their workload and every subject its number of

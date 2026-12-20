@@ -21,6 +21,9 @@ class WithinRaterShuffleTester(PermutationTester):
 
     H₀: raters rate independently, each at their own rates. That makes the
     coefficients with per-rater chance (Cohen, Conger, Light) 0.
+
+    Each column must be one rater. For slot columns (counts per subject, or
+    different raters in the same column), use pool_and_redistribute.
     """
 
     TESTER_METHOD: ClassVar[str] = "within_rater_shuffle"

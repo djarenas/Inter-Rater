@@ -21,13 +21,16 @@ class PoolAndRedistributeTester(PermutationTester):
 
     H₀: raters rate independently, at shared rates. That makes the
     coefficients with pooled chance (Fleiss, Scott) and Krippendorff's
-    alpha 0.
+    alpha 0, and also those with per-rater chance (Cohen, Conger, Light):
+    shared rates are a case of each rater's own.
     """
 
     TESTER_METHOD: ClassVar[str] = "pool_and_redistribute"
     CONFIG_CLASS: ClassVar[type] = PoolAndRedistributeTestConfig
     RESULT_CLASS: ClassVar[type] = PoolAndRedistributeTestResult
-    ZERO_FOR: ClassVar[frozenset[str]] = frozenset({"pooled", "krippendorff"})
+    ZERO_FOR: ClassVar[frozenset[str]] = frozenset(
+        {"pooled", "krippendorff", "per_rater"}
+    )
     _NULL_WORDS: ClassVar[str] = "raters rate independently, at shared rates"
 
     def _draws(self) -> Iterator[np.ndarray]:
