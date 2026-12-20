@@ -66,7 +66,7 @@ the README's CI bounds.
 | BrennanPredigerAnalyzer | Fleiss 1971, SR3, SR5 | Synthetic 2-rater (linear) | 4 |
 | KrippendorffAlphaAnalyzer | Gwet cont3x3, SR1 main | SR1 prelim (linear) | 3 |
 | CohenKappaAnalyzer | Gwet cont3x3, Synthetic 2-rater | Gwet cont3x3 (quadratic) | 3 |
-| ScottsAnalyzer | Synthetic 2-rater | — (not weightable) | 1 |
+| ScottPiAnalyzer | Synthetic 2-rater | — (not weightable) | 1 |
 | CongerKappaAnalyzer | SR1 prelim | — (not weightable) | 1 |
 | LightKappaAnalyzer | SR1 prelim | — (not weightable) | 1 |
 | PairwisePermutationAnalysis | SR1 prelim (corr. + indep.) | SR1 prelim (semantics weights) | 3 |
@@ -83,14 +83,14 @@ the README's CI bounds.
 | test_weighted.py | Weighted analysis (linear + quadratic) for group and individual-marginal analyzers, Gwet's AC2 against irrCAC, and weights declared in the semantics | 20 |
 | test_pairwise_permutation.py | Pairwise permutation analysis with both bootstrap methods | 4 |
 | test_missing_structure.py | The three shuffles keep SR1 main's missing-data design | 5 |
-| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 65 |
+| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 66 |
 | test_statistical_background.py | `example_data/Statistical_background/`: the committed tables reproduce, interrater gives the page's numbers, and a wrong page value fails | 3 |
 | test_made_up_ratings.py | `example_data/made_up_ratings.py`: counts come back exactly, names and ids are kept, short rows get empty slots, a subject rated once is refused | 4 |
 | test_external_validation.py | The package against five other implementations, from saved values | 20 |
 | test_synthetic_with_drops.py | The cleaner's drops on `Synthetic_with_drops`, pass by pass, and the worked example in `reports/README.md` | 6 |
 | conftest.py | Dataset-loading fixtures, shared analyzer config builders | -- |
 
-**Total: 156 tests.** Counts here are from `pytest --collect-only`; if you
+**Total: 157 tests.** Counts here are from `pytest --collect-only`; if you
 change a file, re-derive rather than adjust by hand.
 
 
@@ -127,7 +127,7 @@ Tests against datasets with externally published reference values.
 | Test | Analyzer | Expected | Source |
 |------|----------|----------|--------|
 | test_cohen_kappa | CohenKappaAnalyzer | 0.641 | V2 validated |
-| test_scotts_pi | ScottsAnalyzer | 0.641 | V2 validated, = Fleiss at n=2 |
+| test_scott_pi | ScottPiAnalyzer | 0.641 | V2 validated, = Fleiss at n=2 |
 
 ### BCa end to end (Fleiss 1971, B = 1000)
 
@@ -413,7 +413,7 @@ single number they share.
 | fast_bp_config | BrennanPredigerConfig | |
 | fast_krippendorff_config | KrippendorffAlphaConfig | |
 | fast_cohen_config | CohenKappaConfig | |
-| fast_scotts_config | ScottsConfig | |
+| fast_scott_pi_config | ScottPiConfig | |
 | fast_conger_config | CongerKappaConfig | |
 | fast_light_config | LightKappaConfig | |
 | bca_fleiss_config | FleissKappaConfig | **bca at B=1000**; the only BCa path here |

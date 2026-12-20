@@ -9,13 +9,13 @@ from .group_analyzer import GroupAnalyzer
 from ..intermediates.estimator_parts import EstimatorInput, NijMatrix, Weights
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
-from ..intermediates.results.analyzer_results.gwets_ac1_result import (
+from ..intermediates.results.analyzer_results.gwet_ac1_result import (
     KAPPA_MAX_NOT_COMPUTED,
 )
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.results import HypothesisTestResult, GwetsAC1Result
+    from ..intermediates.results import GwetAC1Result
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
     from .configs import GwetAC1Config
 
@@ -119,19 +119,6 @@ class GwetAC1Analyzer(GroupAnalyzer):
         # Validate config is GwetAC1Config
         self._validate_gwet_config()
 
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: raters rate independently, by permutation
-        (``_permutation_test``).
-
-        AC1 is not 0 under that null, so the printed result states the null
-        in words and gives the mean of the shuffles. The package does not
-        implement a parametric null for AC1.
-        """
-        return self._permutation_test()
-
     # Private helpers -------------------------------------------------------- #
 
     def _validate_gwet_config(self) -> None:
@@ -175,14 +162,14 @@ class GwetAC1Analyzer(GroupAnalyzer):
             weighted=self.weights is not None,
         )
 
-    def _result(self, point: float, ci) -> GwetsAC1Result:
+    def _result(self, point: float, ci) -> GwetAC1Result:
         """
         My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
-        from ..intermediates.results import GwetsAC1Result
+        from ..intermediates.results import GwetAC1Result
 
-        return GwetsAC1Result(
+        return GwetAC1Result(
             point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,

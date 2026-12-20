@@ -6,6 +6,197 @@ The package is in beta (see the PyPI classifier). Versions are numbered
 major.minor.patch, but until a stable release any version may contain
 breaking changes; they are listed under "Breaking".
 
+## [2.3.0] - 2026-12-20
+
+### Breaking
+
+- Scott's pi and Gwet's AC1 are named like the other coefficients, without
+  the possessive:
+  - `ScottsAnalyzer` → `ScottPiAnalyzer`, `ScottsConfig` → `ScottPiConfig`,
+    `ScottsPiResult` → `ScottPiResult`, `GwetsAC1Result` → `GwetAC1Result`.
+  - The coefficient key `"scotts_pi"` → `"scott_pi"`, in Python and in
+    YAML (`coefficient_to_compute`).
+  - Modules: `scotts_analyzer.py` → `scott_pi_analyzer.py`,
+    `scotts_config.py` → `scott_pi_config.py`, `scotts_pi_result.py` →
+    `scott_pi_result.py`, `gwets_ac1_result.py` → `gwet_ac1_result.py`.
+
+  The printed names ("Scott's π", "Gwet's AC1") are unchanged.
+- The top level now exports what a user builds, plus `Ratings`, `EMPTY`
+  and `NotComputed`. These 34 names moved out; import them from their
+  subpackage:
+  - `interrater.intermediates.results`: `PointEstimateResult`, the eight
+    per-coefficient results (`FleissKappaResult` and so on),
+    `PairwisePermutationResult`, `SubsetPermutationResult`,
+    `MultiKSubsetResult`, `HypothesisTestResult`, `AgreementParts`,
+    `CIResult` and its subclasses (`BootstrapCIResult`,
+    `PercentileBootstrapCIResult`, `BCABootstrapCIResult`,
+    `EmptyBootstrapCIResult`, `ParametricCIResult`).
+  - `interrater.intermediates.data_profiles`: `BalanceProfile`,
+    `RaterProfile`, `RaterSharedMatrix`, `AgreementProfile`,
+    `PrevalenceBiasIndex`.
+  - `interrater.reports`: `CleaningReport`, `MatchingReport`,
+    `DropReport`, `DropPass`, `CategoryReport`.
+  - `interrater.semantics`: `Categories`, `build_categories`.
+  - `interrater.injectors`: `RaterInjector`, `InjectorConfig`.
+
+- `RatingsSemantics` and the category classes are read-only once built,
+  as `Ratings` already was: setting or deleting an attribute raises, a
+  category set's `labels` is a read-only mapping, and a weighted set's
+  `weights` a read-only copy of the matrix given. Before, a Ratings could
+  be changed through its semantics (`ratings.semantics.raters = ...`)
+  and fail later, in an analyzer, with a shape error. Build a new object
+  to change one.
+
+- `PAIRWISE_PERMUTATION_COEFFICIENTS` and `SUBSET_PERMUTATION_COEFFICIENTS`
+  moved from `interrater.contracts` to
+  `interrater.analyzers.coefficient_support`. `contracts` now holds only
+  the data contracts, guards and print limits.
+
+- Hypothesis tests are rebuilt around the choice of H₀. The
+  `hypothesis_test` block takes `tester_method` (default
+  `within_rater_shuffle`), which picks the test, its config and its result;
+  `method` and `scheme` are refused, with a message naming `tester_method`.
+  There is one config, tester and result class per test, in the same tree
+  (`configs/hypothesis_test_configs/`, `analyzers/hypothesis_testers/`,
+  `intermediates/results/hypothesis_test_results/`). The p-values do not
+  change.
+- The printed H₀ follows the test: "H₀: <coefficient> = 0" only when the
+  test's null makes the coefficient 0 in the population, otherwise H₀ in
+  words with the null mean. Under `within_rater_shuffle`, Fleiss' kappa now
+  prints "H₀: raters rate independently, each at their own rates (Fleiss'
+  κ null mean -0.001)". The parenthesis names the tester method:
+  "(within_rater_shuffle: 5000 draws, seed 42)".
+- `HypothesisTestResult` is the base of the result tree. Its `method` and
+  `scheme` fields are gone (the class says which test ran, through
+  `TESTER_METHOD`), and so are the None fields of the test that did not
+  run; `null_hypothesis` is new.
+- `plot_null_distribution` is replaced by `HypothesisTestPlotter`
+  (`HypothesisTestPlotter.build_from_result(result, bins=...).draw(ax)`),
+  which draws every test.
+
+### Added
+
+- `analyses/bootstrap_vs_scipy/`: the package's percentile and BCa
+  intervals compared with `scipy.stats.bootstrap` on five datasets.
+- `analyses/paper_figures/`: one script per figure of the paper.
+- `example_data/SR1_OSF2018/SR1_main_extremal_injector_config.yaml`: one
+  added reviewer who always picks the majority category, on SR1's main
+  round (Fleiss' κ 0.744 with it, 0.619 without).
+
+- Three hypothesis tests: `uniform_guess` and `fixed_probability_guess`
+  (Monte Carlo: raters guess uniformly, or with the probabilities given) and
+  `bootstrap_wald` (z with the SE of the analyzer's bootstrap). Under
+  uniform guessing every coefficient is 0, Gwet's AC1 and Brennan-Prediger
+  included, so it is the test of "AC1 = 0" by a model of guessing.
+
+### Changed
+
+- The PyPI description no longer says the package is for systematic
+  reviews only: it names rating tasks without ground truth, with
+  systematic reviews as one example. Keywords add `content-analysis` and
+  `annotation`.
+- `guide/statistical_background.md` writes its equations in LaTeX and
+  uses one notation throughout: N subjects, n raters, K categories,
+  P_o and P_e.
+- Example data: a leftover `# weighting: quadratic` comment is removed
+  from `SR1_OSF2018/SR1_main_semantics.yaml` and
+  `Gwet_example/gwet_cont3x3_semantics.yaml`.
+- The README says how to fix printing on Windows when κ fails with
+  `UnicodeEncodeError`.
+- When a value matches nothing but only looks like a known one, such as
+  `−1` typed with a minus sign (U+2212) instead of a hyphen, or a
+  Cyrillic `о`, the cleaner's error names the character and its code
+  point, and the category or marker it looks like.
+- Errors from a config built inside another (a `hypothesis_test` block,
+  an `injection` step, or a pairwise or subset config's
+  `config_of_coefficient`) now carry the outer config's prefix, outer
+  first: `[SubsetPermutationConfig] Error: [FleissKappaConfig] Error:
+  [HypothesisTestConfig] Error: …`. Before, the outer prefixes were
+  missing, so the message did not say where in the YAML the problem
+  was.
+- The category classes' errors start with their own prefix, like every
+  other class: `[UnorderedCategories] Error: needs at least 2
+  categories`, where it read `UnorderedCategories needs at least 2
+  categories`. The ordered and weighted kinds no longer name themselves
+  twice (`[OrderedCategories] Error: OrderedCategories needs …`).
+
+- An analyzer computes its bootstrap draws once and keeps them, so the
+  interval and the bootstrap Wald test read the same array.
+
+### Fixed
+
+- Specific agreement was described as the share of rater pairs involving
+  the category that agree on it, which reads as a/(a+b+c); the value is
+  2a/(2a+b+c). The legend, the printed profile and the docstrings now
+  describe it correctly.
+- Cohen's `parametric_null` test and interval, with one rater on a
+  single category, printed z = inf and "reject". Kappa is 0 by
+  construction there and its null variance is 0, so both are now
+  refused, with a message pointing to the permutation test or a
+  bootstrap interval.
+- Comparing two results with `==` raised a ValueError: `BalanceProfile`
+  holds an array, and `==` on two arrays gives an array of True/False
+  values, not one. `BalanceProfile` and `RaterProfile` now compare by
+  value; `RaterProfile` used to compare by identity, so two equal
+  profiles were not equal.
+- `repr` of a result printed `n_per_subject`, one number per subject.
+  `BalanceProfile` now shows the number of subjects and how many had
+  each number of raters.
+- The analyzer, permutation and injector configs opened YAML files in the
+  system's default encoding, so on Windows a file with a non-ASCII
+  character failed to load. They now read UTF-8, as the semantics and
+  cleaner configs already did.
+- Four docstring examples in the analyzer and injector configs used a
+  class without importing it.
+- `from interrater import *` imported matplotlib, which `import
+  interrater` avoids. The plotting names are now left out of `__all__`;
+  they still import by name and show in `dir(interrater)`.
+- When the insufficient-data drops removed every rater and subject, the
+  cleaner blamed the categories ("never chosen by anybody"), or, with
+  `unused_categories: keep`, said it needed 2 raters. It now says the
+  drops left nothing, with the minimums, the counts left and the dropped
+  raters, and whether lowering the minimums can help.
+- `missing_values` and category `names` given as one string were split
+  into characters: `missing_values: NA` became the markers `N` and `A`,
+  and `names: xy` the categories `x` and `y`. A string is now refused,
+  never split, at commas or anywhere else, since a name may hold a
+  comma; the error suggests the list, as in `Did you mean ["NA"]?`. A
+  single name holding a comma, such as YAML's `["x, y"]`, gets a hint
+  in the fewer-than-two-categories error.
+- A `value_map` key that matched a declared category but mapped it
+  elsewhere (`no: maybe` with `no` a category) silently turned every
+  such answer into the other category, leaving a category nobody could
+  choose but K still counted. The cleaner now refuses it and says how to
+  merge categories instead. A key that only restates its own category
+  is still allowed.
+- A negative `random_state` passed the analyzer and hypothesis-test
+  configs, then failed inside NumPy when the analysis ran, with no
+  prefix ("expected non-negative integer"). Both configs now refuse it,
+  as the injector configs already did.
+- BCa's acceleration could come from rounding alone: jackknife values
+  differing by a few machine epsilons (twenty 0.0 and one 3.1e-15) gave
+  a = -0.155. Values closer than 1e-12 of their size now count as
+  identical, and give no acceleration.
+- `example_data/SR1_OSF2018/SR1_main_pairwise_permutation_config.yaml`
+  added a contrarian rater through an `injection` block, so this
+  pairwise example gave 10 pairs instead of SR1's 6. The block is
+  removed: mean Cohen's κ over the 6 real pairs is 0.607 [0.538, 0.674].
+- A `hypothesis_test` inside a pairwise or subset config's
+  `config_of_coefficient` was accepted and silently ignored: those
+  analyses run no test. It is now refused, with where to put it instead.
+- With every rating in one category, Fleiss', Scott's, Cohen's, Conger's
+  and Light's kappa and Krippendorff's alpha returned a NaN point
+  estimate with an empty interval. Chance agreement is complete there
+  and the coefficient is 0/0, so the analyzer now stops with that reason
+  and names the two coefficients defined there (Gwet's AC1 and
+  Brennan-Prediger, both 1).
+
+- A `hypothesis_test` block on a config that is not one coefficient's (for
+  example `IndividualMarginalConfig`) was silently ignored; it is refused.
+- The permutation test printed "H₀: κ = 0" for Fleiss' kappa, Scott's pi
+  and Krippendorff's alpha under the within-rater shuffle, whose null does
+  not make them 0 when raters use categories at different rates.
+
 ## [2.2.0] - 2026-12-13
 
 ### Breaking

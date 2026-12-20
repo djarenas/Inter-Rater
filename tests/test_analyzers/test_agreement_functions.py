@@ -36,7 +36,7 @@ from interrater.analyzers.agreement_functions.group_agreement import (
     gwet_ac1,
     observed_agreement,
     percent_agreement,
-    scotts_pi,
+    scott_pi,
 )
 
 # -- individual_marginals --------------------------------------------------- #
@@ -369,30 +369,30 @@ class TestGroupCoefficients:
         assert abs(brennan_prediger(_input(PERFECT_NIJ)) - 1.0) < TOL
 
 
-class TestScottsPi:
+class TestScottPi:
     """I test Scott's pi: unweighted only, rejects non-identity weights."""
 
-    def test_scotts_pi_balanced(self):
+    def test_scott_pi_balanced(self):
         # Same chance term as Fleiss (unweighted). fleiss = 5/8.
-        assert abs(scotts_pi(_input(BALANCED_NIJ)) - 5 / 8) < TOL
+        assert abs(scott_pi(_input(BALANCED_NIJ)) - 5 / 8) < TOL
 
-    def test_scotts_pi_equals_fleiss_unweighted(self):
+    def test_scott_pi_equals_fleiss_unweighted(self):
         # For unweighted data, Scott's pi = Fleiss' kappa.
         assert abs(
-            scotts_pi(_input(BALANCED_NIJ)) - fleiss_kappa(_input(BALANCED_NIJ))
+            scott_pi(_input(BALANCED_NIJ)) - fleiss_kappa(_input(BALANCED_NIJ))
         ) < TOL
 
-    def test_scotts_pi_with_identity_weights(self):
+    def test_scott_pi_with_identity_weights(self):
         wi = Weights.identity(2)
-        assert abs(scotts_pi(_input(BALANCED_NIJ, wi)) - 5 / 8) < TOL
+        assert abs(scott_pi(_input(BALANCED_NIJ, wi)) - 5 / 8) < TOL
 
-    def test_scotts_pi_rejects_non_identity_weights(self):
+    def test_scott_pi_rejects_non_identity_weights(self):
         wq = Weights.quadratic(3)
         with pytest.raises(ValueError, match="nominal"):
-            scotts_pi(_input(THREE_CAT_NIJ, wq))
+            scott_pi(_input(THREE_CAT_NIJ, wq))
 
-    def test_scotts_pi_degenerate_is_nan(self):
-        assert math.isnan(scotts_pi(_input(DEGENERATE_NIJ)))
+    def test_scott_pi_degenerate_is_nan(self):
+        assert math.isnan(scott_pi(_input(DEGENERATE_NIJ)))
 
 
 class TestGroupWeighted:

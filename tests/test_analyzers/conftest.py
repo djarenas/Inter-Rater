@@ -23,12 +23,11 @@ from interrater.analyzers.configs import (
     GwetAC1Config,
     BrennanPredigerConfig,
     KrippendorffAlphaConfig,
-    ScottsConfig,
+    ScottPiConfig,
     CohenKappaConfig,
     CongerKappaConfig,
     LightKappaConfig,
 )
-from interrater.analyzers.configs.hypothesis_test_config import HypothesisTestConfig
 from interrater.analyzers.configs.pairwise_permutation_config import PairwisePermutationConfig
 from interrater.analyzers.configs.subset_permutation_config import SubsetPermutationConfig
 from interrater.analyzers.configs.permutation_bootstrap_mean_config import PermutationBootstrapMeanConfig
@@ -95,7 +94,7 @@ TWO_RATER_K = 2
 
 FLEISS_1971_EXPECTED = {
     "fleiss_kappa":        0.430244520060141,
-    "scotts_pi":           0.430244520060141,
+    "scott_pi":           0.430244520060141,
     "gwet_ac1":            0.447884515844564,
     "brennan_prediger":    4.0 / 9.0,
     "krippendorff_alpha":  0.433409828282029,
@@ -105,7 +104,7 @@ TWO_RATER_EXPECTED = {
     "cohen_kappa":         2.0 / 5.0,
     "conger_kappa":        2.0 / 5.0,
     "fleiss_kappa":        13.0 / 33.0,
-    "scotts_pi":           13.0 / 33.0,
+    "scott_pi":           13.0 / 33.0,
     "gwet_ac1":            41.0 / 101.0,
     "brennan_prediger":    2.0 / 5.0,
     "krippendorff_alpha":  14.0 / 33.0,
@@ -191,8 +190,6 @@ THREE_RATER_INDEX = np.array([
 
 # -- Reusable config instances --------------------------------------------- #
 
-# A valid HypothesisTestConfig with defaults, used by AnalyzerConfig tests later.
-HYPOTHESIS_TEST_DEFAULTS = HypothesisTestConfig()
 
 
 
@@ -228,9 +225,9 @@ def fleiss_config_parametric():
 
 
 @pytest.fixture
-def scotts_config_parametric():
-    """ScottsConfig with ci_method='parametric_null' -- no bootstrap."""
-    return ScottsConfig(ci_method="parametric_null")
+def scott_pi_config_parametric():
+    """ScottPiConfig with ci_method='parametric_null' -- no bootstrap."""
+    return ScottPiConfig(ci_method="parametric_null")
 
 
 @pytest.fixture

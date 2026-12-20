@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .permutation_config import PermutationConfig
-from ...contracts import SUBSET_PERMUTATION_COEFFICIENTS
+from ..coefficient_support import SUBSET_PERMUTATION_COEFFICIENTS
 
 if TYPE_CHECKING:
     from .analyzer_config import AnalyzerConfig
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[SubsetPermutationConfig] Error"
 
 # Refused by name: listed among the subset coefficients until 2.1.0
-_SCOTTS_PI_NOT_FOR_SUBSETS = (
+_SCOTT_PI_NOT_FOR_SUBSETS = (
     "Scott's pi is defined for exactly two raters, so it has no subsets: "
     "with more raters it is Fleiss' kappa under another name. Use "
     "coefficient_to_compute: fleiss_kappa for subsets, or pairwise "
@@ -44,7 +44,7 @@ class SubsetPermutationConfig(PermutationConfig):
       analyzer at run time, when it has the data in front of it).
 
     I enforce that:
-    - coefficient_to_compute is in ``contracts.SUBSET_PERMUTATION_COEFFICIENTS``
+    - coefficient_to_compute is in ``coefficient_support.SUBSET_PERMUTATION_COEFFICIENTS``
     - config_of_coefficient is the correct config type for that coefficient
     - subset_k is provided and structurally valid (>= 2 for every k)
 
@@ -58,7 +58,7 @@ class SubsetPermutationConfig(PermutationConfig):
     ----------
     coefficient_to_compute : str
         Must be one of: "fleiss_kappa", "gwet_ac1", "brennan_prediger",
-        "krippendorff_alpha". Not "scotts_pi": it is two-rater only.
+        "krippendorff_alpha". Not "scott_pi": it is two-rater only.
     config_of_coefficient : AnalyzerConfig
         The nested config matching the coefficient
         (FleissKappaConfig, GwetAC1Config, etc.)
@@ -87,8 +87,8 @@ class SubsetPermutationConfig(PermutationConfig):
         """Validate subset permutation configuration."""
 
         # Scott's pi is refused by name, before the parent's generic message
-        if self.coefficient_to_compute == "scotts_pi":
-            raise ValueError(f"{_ERROR_PREFIX}: {_SCOTTS_PI_NOT_FOR_SUBSETS}")
+        if self.coefficient_to_compute == "scott_pi":
+            raise ValueError(f"{_ERROR_PREFIX}: {_SCOTT_PI_NOT_FOR_SUBSETS}")
 
         # Parent validation
         try:
@@ -169,9 +169,14 @@ class SubsetPermutationConfig(PermutationConfig):
         if config_class is not None:
             coc = data_dict.get("config_of_coefficient")
             if isinstance(coc, dict):
-                data_dict["config_of_coefficient"] = (
-                    config_class.build_from_dict(coc)
-                )
+                # Built here, before cls() runs, so its errors get this
+                # class's prefix in front, as cls()'s own errors do
+                try:
+                    data_dict["config_of_coefficient"] = (
+                        config_class.build_from_dict(coc)
+                    )
+                except (TypeError, ValueError) as error:
+                    raise type(error)(f"{_ERROR_PREFIX}: {error}") from error
 
         return cls(**data_dict)
 

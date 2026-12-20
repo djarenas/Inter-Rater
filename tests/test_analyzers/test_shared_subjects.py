@@ -33,7 +33,7 @@ from interrater.analyzers.permutation_analysis.pairwise_permutation_analysis imp
 from interrater.analyzers.permutation_analysis.subset_permutation_analysis import (
     SubsetPermutationAnalysis,
 )
-from interrater.contracts import (
+from interrater.analyzers.coefficient_support import (
     PAIRWISE_PERMUTATION_COEFFICIENTS,
     SUBSET_PERMUTATION_COEFFICIENTS,
 )
@@ -46,7 +46,7 @@ from fixtures.through_cleaner import clean_ratings
 
 CONFIGS = {
     "cohen_kappa": C.CohenKappaConfig,
-    "scotts_pi": C.ScottsConfig,
+    "scott_pi": C.ScottPiConfig,
     "conger_kappa": C.CongerKappaConfig,
     "gwet_ac1": C.GwetAC1Config,
     "fleiss_kappa": C.FleissKappaConfig,

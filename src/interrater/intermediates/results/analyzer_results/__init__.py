@@ -4,8 +4,8 @@ Single-coefficient results: one point estimate, one interval, one dataset.
 
 from .point_estimate_result import PointEstimateResult
 from .fleiss_kappa_result import FleissKappaResult
-from .scotts_pi_result import ScottsPiResult
-from .gwets_ac1_result import GwetsAC1Result
+from .scott_pi_result import ScottPiResult
+from .gwet_ac1_result import GwetAC1Result
 from .brennan_prediger_result import BrennanPredigerResult
 from .krippendorff_alpha_result import KrippendorffAlphaResult
 from .cohen_kappa_result import CohenKappaResult
@@ -20,8 +20,8 @@ COEFFICIENT_RESULTS: dict[str, type[PointEstimateResult]] = {
     cls.COEFFICIENT_NAME: cls
     for cls in (
         FleissKappaResult,
-        ScottsPiResult,
-        GwetsAC1Result,
+        ScottPiResult,
+        GwetAC1Result,
         BrennanPredigerResult,
         KrippendorffAlphaResult,
         CohenKappaResult,
@@ -47,8 +47,8 @@ __all__ = [
     "result_class_for",
     "PointEstimateResult",
     "FleissKappaResult",
-    "ScottsPiResult",
-    "GwetsAC1Result",
+    "ScottPiResult",
+    "GwetAC1Result",
     "BrennanPredigerResult",
     "KrippendorffAlphaResult",
     "CohenKappaResult",

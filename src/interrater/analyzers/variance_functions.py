@@ -9,20 +9,23 @@ cited in the docstrings.
 
 These exist for:
 - Parametric null CIs (ci_method="parametric_null")
-- Parametric hypothesis tests (method="parametric_null")
+- Parametric hypothesis tests (tester_method: parametric_null)
 - Reproducing published results that used these formulas
 
 Note on bias correction:
-    Fleiss, Nee & Landis (1979) Eq. 17 includes a bias correction of
-    1/(N*(n-1)) added to kappa before computing the z-statistic. This
-    corrects for the slight negative bias in kappa under the null. The
-    correction is O(1/N) and negligible for large N, but is included in the
-    Fleiss and Scott hypothesis_test() for exactness. The variance formula
-    itself (Eq. 12) does not include the bias correction. It is applied at
-    the z-test level.
+    Fleiss, Nee & Landis (1979) Eq. 17 adds a bias correction of
+    1/(N*(n-1)) to kappa before computing the z-statistic, for the slight
+    negative bias of kappa under the null. The package applies it as
+    published, as the null mean of the Fleiss and Scott parametric null
+    test. FNL's bias term approximates E[chi-square] by N - 1, which
+    overstates the bias for small N, so the test can reject slightly more
+    often than alpha. The permutation tests do not rely on it. The variance
+    formula itself (Eq. 12) does not include the correction.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -33,6 +36,51 @@ _ERROR_PREFIX = "[variance_functions] Error"
 FLEISS_NULL_VARIANCE_REFERENCE = "Fleiss, Nee & Landis (1979), Eq. 12"
 COHEN_NULL_VARIANCE_REFERENCE = "Fleiss, Cohen & Everitt (1969), Eq. 9"
 COHEN_UNWEIGHTED_NULL_VARIANCE_REFERENCE = "Fleiss, Cohen & Everitt (1969), Eq. 14"
+
+
+@dataclass(frozen=True, kw_only=True)
+class NullVariance:
+    """
+    A coefficient's published variance under H₀, with its mean and source.
+
+    Attributes
+    ----------
+    variance : float
+        The variance under H₀.
+    mean : float
+        The coefficient's mean under H₀: -1/(N(n-1)) for Fleiss' kappa and
+        Scott's pi (Fleiss, Nee & Landis 1979, Eq. 17; it overstates the
+        bias for small N, see the module note), 0 for Cohen's kappa.
+    reference : str
+        Where the variance comes from, as results print it.
+    """
+
+    variance: float
+    mean: float
+    reference: str
+
+
+def parametric_null_problem(
+    balance_profile, weighted: bool, allow_weights: bool
+) -> str | None:
+    """
+    Why a published null variance cannot be used on these data, or None.
+
+    The variances assume every subject has the same number of raters. Only
+    some have a weighted form (``allow_weights``).
+    """
+    if not balance_profile.is_balanced:
+        counts = balance_profile.n_per_subject
+        return (
+            f"assumes every subject has the same number of raters; these "
+            f"data have {int(counts.min())} to {int(counts.max())}"
+        )
+    if weighted and not allow_weights:
+        return (
+            "uses an unweighted null variance, but the semantics declares a "
+            "weighted kind"
+        )
+    return None
 
 
 def fleiss_null_variance(
@@ -213,6 +261,8 @@ def cohen_null_variance(
         If n_subjects is not positive.
         If weight_matrix has wrong shape.
         If denominator is zero (perfect marginal concentration).
+        If the variance is zero: one rater used a single category, so kappa
+        is 0 by construction and there is no null spread to test against.
 
     References
     ----------
@@ -301,6 +351,16 @@ def cohen_null_variance(
             f"{_ERROR_PREFIX}: denominator is zero. This happens when "
             f"Pe_w = 1, i.e. chance agreement is perfect because all "
             f"probability mass concentrates on one category."
+        )
+    # One rater on a single category makes the numerator exactly zero; in
+    # floating point it comes out as rounding noise of either sign, and a
+    # z built on it would be infinite or NaN.
+    if numerator <= 1e-12:
+        raise ValueError(
+            f"{_ERROR_PREFIX}: the null variance is zero. This happens when "
+            f"one rater used a single category: kappa is then 0 by "
+            f"construction and has no null spread to test against. Use the "
+            f"permutation test, or a bootstrap interval."
         )
 
     return numerator / denominator

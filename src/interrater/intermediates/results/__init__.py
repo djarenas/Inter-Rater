@@ -2,7 +2,7 @@
 
 from .panel_result import PanelResult
 from .agreement_parts import AgreementParts
-from .hypothesis_test_result import HypothesisTestResult
+from .hypothesis_test_results import HypothesisTestResult
 
 from .ci_results import (
     CIResult,
@@ -16,8 +16,8 @@ from .ci_results import (
 from .analyzer_results import (
     PointEstimateResult,
     FleissKappaResult,
-    ScottsPiResult,
-    GwetsAC1Result,
+    ScottPiResult,
+    GwetAC1Result,
     BrennanPredigerResult,
     KrippendorffAlphaResult,
     CohenKappaResult,
@@ -43,8 +43,8 @@ __all__ = [
     "ParametricCIResult",
     "PointEstimateResult",
     "FleissKappaResult",
-    "ScottsPiResult",
-    "GwetsAC1Result",
+    "ScottPiResult",
+    "GwetAC1Result",
     "BrennanPredigerResult",
     "KrippendorffAlphaResult",
     "CohenKappaResult",

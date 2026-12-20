@@ -65,7 +65,7 @@ class PermutationResult(PanelResult):
     Attributes
     ----------
     coefficient_name : str
-        Which coefficient was computed: "cohen_kappa", "scotts_pi",
+        Which coefficient was computed: "cohen_kappa", "scott_pi",
         "conger_kappa", etc.
     (Inherited from PanelResult: balance_profile, the full panel before
     subsetting; rater_profile, the panel's raters in position order,

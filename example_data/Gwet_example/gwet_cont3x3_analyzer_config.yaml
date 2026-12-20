@@ -7,8 +7,7 @@ rater_jackknife: false
 balanced_data_only: false
 
 hypothesis_test:
-  method: permutation
-  scheme: within_rater_shuffle
+  tester_method: within_rater_shuffle
   n_resamples: 5000
   alpha: 0.05
   random_state: 42

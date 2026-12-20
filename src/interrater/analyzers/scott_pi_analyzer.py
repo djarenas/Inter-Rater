@@ -7,33 +7,34 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .group_analyzer import GroupAnalyzer
+from .variance_functions import NullVariance
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
     from ..intermediates.estimator_parts import Weights
-    from ..intermediates.results import ScottsPiResult, HypothesisTestResult
-    from .configs import ScottsConfig
+    from ..intermediates.results import ScottPiResult
+    from .configs import ScottPiConfig
     from ..intermediates.data_profiles.balance_profile import BalanceProfile
     from ..intermediates.data_profiles.rater_profile import RaterProfile
 
 from ..intermediates.estimator_parts import EstimatorInput, NijMatrix
 from ..intermediates.not_computed import NotComputed
 from ..intermediates.results import AgreementParts
-from ..intermediates.results.analyzer_results.scotts_pi_result import (
+from ..intermediates.results.analyzer_results.scott_pi_result import (
     KAPPA_MAX_NOT_COMPUTED,
 )
 from .agreement_functions.group_agreement import (
     category_proportions,
     chance_fleiss,
     observed_agreement,
-    scotts_pi,
+    scott_pi,
 )
 from ..intermediates.results.ci_results import ParametricCIResult
 
-_ERROR_PREFIX = "[ScottsAnalyzer] Error"
+_ERROR_PREFIX = "[ScottPiAnalyzer] Error"
 
 
-class ScottsAnalyzer(GroupAnalyzer):
+class ScottPiAnalyzer(GroupAnalyzer):
     """
     I am the analyzer for Scott's pi coefficient.
 
@@ -48,7 +49,7 @@ class ScottsAnalyzer(GroupAnalyzer):
 
     For more than two raters, use FleissKappaAnalyzer.
 
-    My constructor checks that the config is a ScottsConfig, that the ratings
+    My constructor checks that the config is a ScottPiConfig, that the ratings
     have exactly two raters after any injection, and that parametric_null is
     asked for only on balanced data. I supply the coefficient
     (``_estimate_from_input``), my result (``_result``), and the parametric
@@ -68,7 +69,7 @@ class ScottsAnalyzer(GroupAnalyzer):
         Always None: Scott's pi has no weighted form (from Analyzer).
     estimator_input : EstimatorInput
         What my coefficient is computed from (from Analyzer).
-    config : ScottsConfig
+    config : ScottPiConfig
         The analysis configuration for Scott's pi.
 
     References
@@ -81,7 +82,7 @@ class ScottsAnalyzer(GroupAnalyzer):
     """
 
     # Label in hypothesis test results
-    _COEFFICIENT_KEY = "scotts_pi"
+    _COEFFICIENT_KEY = "scott_pi"
 
     # Attribute declarations
 
@@ -92,11 +93,11 @@ class ScottsAnalyzer(GroupAnalyzer):
     weights: Weights | None
     estimator_input: EstimatorInput
     # Checked at this level
-    config: ScottsConfig
+    config: ScottPiConfig
 
     # Constructors ----------------------------------------------------------- #
 
-    def __init__(self, ratings: Ratings, config: ScottsConfig) -> None:
+    def __init__(self, ratings: Ratings, config: ScottPiConfig) -> None:
         """
         Run the parent's checks, then check the config type, the two raters
         and parametric_null.
@@ -105,112 +106,41 @@ class ScottsAnalyzer(GroupAnalyzer):
         ----------
         ratings : Ratings
             The ratings data to analyze. Must have exactly 2 raters.
-        config : ScottsConfig
+        config : ScottPiConfig
             The analysis configuration for Scott's pi.
 
         Raises
         ------
         TypeError
-            If ratings is not a Ratings object, or config is not ScottsConfig.
+            If ratings is not a Ratings object, or config is not ScottPiConfig.
         ValueError
             If the ratings, after any injection, do not have exactly 2 raters,
             or parametric_null is asked for on unbalanced data.
         """
         # Call parent __init__ (validates ratings and config, applies the
         # injection, checks the group config and balance constraint)
-        # Wrap to propagate errors with ScottsAnalyzer context
+        # Wrap to propagate errors with ScottPiAnalyzer context
         try:
             super().__init__(ratings, config)
         except (TypeError, ValueError) as e:
             raise type(e)(f"{_ERROR_PREFIX}: {str(e)}") from e
 
         # Validate config type
-        self._validate_scotts_config()
+        self._validate_scott_pi_config()
 
         # Exactly 2 raters, checked after the injection, which can add raters
         self._validate_two_raters_from_ratings(self.ratings)
         self._refuse_parametric_null_if_invalid(allow_weights=False)
 
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: π = 0 by the method in config.hypothesis_test_config:
-        "parametric_null" (``_parametric_null_test``) or "permutation"
-        (``_permutation_test``).
-        """
-        if self._hypothesis_test_config().method == "parametric_null":
-            return self._parametric_null_test()
-        return self._permutation_test()
-
-    def _parametric_null_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: π = 0 with Fleiss' null variance.
-
-        Scott's pi equals Fleiss' kappa at two raters, so it uses the same
-        null variance: Fleiss, Nee & Landis (1979) Eq. 12, with the bias
-        correction of Eq. 17. The result object names the parametric choice.
-
-        FNL's bias term approximates E[chi-square] by N - 1, which overstates
-        the bias for small N, so this test can reject slightly more often
-        than alpha. The permutation test does not rely on it.
-        """
-        from ..intermediates.results import HypothesisTestResult
-        from .variance_functions import (
-            FLEISS_NULL_VARIANCE_REFERENCE,
-            fleiss_null_variance,
-        )
-
-        ht_config = self._hypothesis_test_config()
-        nij = self.estimator_input.nij
-        point = scotts_pi(self.estimator_input)
-        pj = category_proportions(nij)
-
-        n_subjects = nij.n_subjects
-        # Balanced: _refuse_parametric_null_if_invalid refused anything else
-        n_raters = int(nij.n_per_subject[0])
-
-        # Fleiss, Nee & Landis (1979), Eq. 12
-        var_null = fleiss_null_variance(pj, n_subjects, n_raters)
-        se_null = np.sqrt(var_null)
-
-        # Bias correction from Fleiss, Nee & Landis (1979), Eq. 17
-        bias_correction = 1.0 / (n_subjects * (n_raters - 1))
-        z = (point + bias_correction) / se_null
-        p_value = self._parametric_p_value(z, ht_config.alternative)
-
-        return HypothesisTestResult(
-            coefficient_name=self._COEFFICIENT_KEY,
-            weights_type=self._weights_kind(),
-            weight_matrix=self._weight_matrix(),
-            point_estimate=point,
-            method="parametric_null",
-            alternative=ht_config.alternative,
-            p_value=p_value,
-            alpha=ht_config.alpha,
-            reject_null=self._reject_null(p_value, ht_config.alpha),
-            z_statistic=z,
-            null_variance=var_null,
-            null_variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
-            # A parametric test draws no permutations
-            null_distribution=None,
-            n_resamples=None,
-            scheme=None,
-            random_state=None,
-            n_usable=None,
-            n_at_or_above=None,
-            n_at_or_below=None,
-        )
-
     # Private helpers -------------------------------------------------------- #
 
-    def _validate_scotts_config(self) -> None:
-        """Validate that self.config is a ScottsConfig."""
-        from .configs import ScottsConfig
+    def _validate_scott_pi_config(self) -> None:
+        """Validate that self.config is a ScottPiConfig."""
+        from .configs import ScottPiConfig
 
-        if not isinstance(self.config, ScottsConfig):
+        if not isinstance(self.config, ScottPiConfig):
             raise TypeError(
-                f"{_ERROR_PREFIX}: config must be ScottsConfig, "
+                f"{_ERROR_PREFIX}: config must be ScottPiConfig, "
                 f"got {type(self.config).__name__}"
             )
 
@@ -229,7 +159,7 @@ class ScottsAnalyzer(GroupAnalyzer):
 
         The only coefficient-specific step in my resampling.
         """
-        return scotts_pi(data)
+        return scott_pi(data)
 
     def _agreement_parts(self, nij: NijMatrix) -> AgreementParts:
         """
@@ -244,6 +174,32 @@ class ScottsAnalyzer(GroupAnalyzer):
             weighted=False,
         )
 
+    def _null_variance(self) -> NullVariance:
+        """
+        Fleiss, Nee & Landis (1979): the variance of Eq. 12 and the mean
+        -1/(N(n-1)) of Eq. 17. For balanced data, which the parametric null
+        tester checks.
+
+        FNL's bias term approximates E[chi-square] by N - 1, which overstates
+        the bias for small N, so the test can reject slightly more often than
+        alpha. The permutation tests do not rely on it.
+        """
+        from .variance_functions import (
+            FLEISS_NULL_VARIANCE_REFERENCE,
+            fleiss_null_variance,
+        )
+
+        nij = self.estimator_input.nij
+        n_subjects = nij.n_subjects
+        n_raters = int(nij.n_per_subject[0])
+        return NullVariance(
+            variance=fleiss_null_variance(
+                category_proportions(nij), n_subjects, n_raters
+            ),
+            mean=-1.0 / (n_subjects * (n_raters - 1)),
+            reference=FLEISS_NULL_VARIANCE_REFERENCE,
+        )
+
     def _parametric_null_interval(self, point: float) -> ParametricCIResult:
         """
         The interval from the Fleiss, Nee & Landis (1979) null variance
@@ -256,20 +212,10 @@ class ScottsAnalyzer(GroupAnalyzer):
         whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
-        from .variance_functions import (
-            FLEISS_NULL_VARIANCE_REFERENCE,
-            fleiss_null_variance,
-        )
 
-        nij = self.estimator_input.nij
-        n_subjects = nij.n_subjects
         # Balanced: _refuse_parametric_null_if_invalid refused anything else
-        n_raters = int(nij.n_per_subject[0])
-
-        var_null = fleiss_null_variance(
-            category_proportions(nij), n_subjects, n_raters
-        )
-        se_null = np.sqrt(var_null)
+        record = self._null_variance()
+        se_null = np.sqrt(record.variance)
         z_crit = stats.norm.ppf(1.0 - self.config.alpha / 2.0)
 
         lower = point - z_crit * se_null
@@ -285,17 +231,17 @@ class ScottsAnalyzer(GroupAnalyzer):
                 if np.isfinite(lower) and np.isfinite(upper) else None
             ),
             variance_source="null",
-            variance_reference=FLEISS_NULL_VARIANCE_REFERENCE,
+            variance_reference=record.reference,
         )
 
-    def _result(self, point: float, ci) -> ScottsPiResult:
+    def _result(self, point: float, ci) -> ScottPiResult:
         """
         My result: the point and interval ``estimate()`` (or a
         permutation analysis) computed, with my parts, ceiling and profiles.
         """
-        from ..intermediates.results import ScottsPiResult
+        from ..intermediates.results import ScottPiResult
 
-        return ScottsPiResult(
+        return ScottPiResult(
             point_estimate=point,
             confidence_interval=ci,
             balance_profile=self.balance_profile,

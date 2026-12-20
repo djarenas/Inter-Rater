@@ -305,6 +305,33 @@ class TestCleanerConfigValidation:
         assert "na" in cfg.value_map
 
 
+
+class TestMissingValuesMustBeAList:
+    """'NA' used to become the two markers N and A, silently."""
+
+    @pytest.mark.parametrize("written, example", [
+        ("NA", 'Did you mean ["NA"]?'),
+        ("NA, N/A", 'Did you mean ["NA", "N/A"]?'),
+        ("[NA, .]", 'Did you mean ["NA", "."]?'),
+    ])
+    def test_string_refused_with_the_list_to_write(self, written, example):
+        with pytest.raises(TypeError, match="missing_values must be a list, got the string") as info:
+            CleanerConfig(missing_values=written)
+        assert "never split into a list" in str(info.value)
+        assert example in str(info.value)
+
+    def test_string_refused_through_build_from_dict(self):
+        with pytest.raises(TypeError, match=r"\[CleanerConfig\] Error: missing_values must be a list"):
+            CleanerConfig.build_from_dict({"missing_values": "NA"})
+
+    def test_quoted_list_named(self):
+        with pytest.raises(TypeError, match="a list inside quotes"):
+            CleanerConfig(missing_values="[NA, .]")
+
+    def test_a_list_of_one_still_works(self):
+        assert CleanerConfig(missing_values=["NA"]).missing_values == ("NA",)
+
+
 class TestCleanerConfigFromDict:
     """build_from_dict delegates to sub-objects and rejects unknowns."""
 
@@ -533,6 +560,33 @@ class TestConfigAgainstSemantics:
         cfg = CleanerConfig(value_map={"inc": "INCLUDE"})  # "INCLUDE" != "include"
         with pytest.raises(ValueError, match="does not have"):
             RatingsCleaner(clean_df, semantics, cfg)
+
+    @pytest.mark.parametrize("value_map", [
+        {"include": "exclude"},
+        {"Include": "exclude"},
+        {"include ": "exclude"},
+    ], ids=["plain", "case", "space"])
+    def test_value_map_key_shadowing_a_category_refused(self, clean_df, semantics, value_map):
+        """
+        Every 'include' would become 'exclude', leaving a declared category
+        nobody can choose, still counted in K.
+        """
+        with pytest.raises(ValueError, match="'include' is a declared category") as info:
+            RatingsCleaner(clean_df, semantics, CleanerConfig(value_map=value_map))
+        assert "could never be chosen" in str(info.value)
+
+    def test_value_map_key_restating_its_category_allowed(self, clean_df, semantics):
+        """Include -> include matches 'include' anyway; it changes nothing."""
+        cfg = CleanerConfig(value_map={"Include": "include"})
+        RatingsCleaner(clean_df, semantics, cfg)
+
+    def test_value_map_key_apart_from_category_when_case_sensitive(self):
+        """Under case_sensitive, 'Include' is not 'include', so the map is a repair."""
+        frame = pd.DataFrame({"ann": ["include", "Include", "exclude"], "bob": ["include", "exclude", "exclude"]})
+        sem = RatingsSemantics(raters=["ann", "bob"], categories=UnorderedCategories(("include", "exclude")))
+        cfg = CleanerConfig(case_sensitive=True, value_map={"Include": "exclude"})
+        ratings = RatingsCleaner(frame, sem, cfg).ratings
+        assert ratings.category_index.tolist() == [[0, 0], [1, 1], [1, 1]]
 
     def test_missing_marker_is_category(self, clean_df, semantics):
         """'include' cannot both be a category and mean nothing."""
@@ -842,6 +896,46 @@ class TestEncoding:
             RatingsCleaner(df, sem, cfg)
 
 
+
+class TestLookalikeUnknowns:
+    """
+    An unknown value that only looks like a known one is named in the error:
+    printed, a minus sign looks like a hyphen and a Cyrillic o like a Latin
+    one. The cleaner still stops; nothing is repaired for the user.
+    """
+
+    _SEM = RatingsSemantics(
+        raters=["a", "b"], categories=UnorderedCategories(("1", "-1", "o", "yes")),
+    )
+
+    def _error(self, bad, **config):
+        df = pd.DataFrame({"a": ["1", "-1", bad, "o", "yes"], "b": ["1", "-1", "1", "o", "yes"]})
+        with pytest.raises(ValueError, match="neither a declared category") as info:
+            RatingsCleaner(df, self._SEM, CleanerConfig(**config))
+        return str(info.value)
+
+    @pytest.mark.parametrize("bad, character, looks_like", [
+        ("\u22121", "U+2212 MINUS SIGN", "'-1'"),
+        ("\u043e", "U+043E CYRILLIC SMALL LETTER O", "'o'"),
+        ("\uff11", "U+FF11 FULLWIDTH DIGIT ONE", "'1'"),
+        ("y\u0435s", "U+0435 CYRILLIC SMALL LETTER IE", "'yes'"),
+    ])
+    def test_names_the_character_and_the_lookalike(self, bad, character, looks_like):
+        message = self._error(bad)
+        assert f"contains {character}, which is not ASCII" in message
+        assert f"looks like the declared category {looks_like}" in message
+
+    def test_looks_like_a_missing_marker(self):
+        message = self._error("N\u0410", missing_values=("NA",))
+        assert "U+0410 CYRILLIC CAPITAL LETTER A" not in message  # folded to lower case
+        assert "U+0430 CYRILLIC SMALL LETTER A" in message
+        assert "looks like the missing-value marker 'NA'" in message
+
+    def test_plain_unknown_gets_no_note(self):
+        """An ASCII unknown differs visibly, so the message is unchanged."""
+        assert "not ASCII" not in self._error("maybe")
+
+
 # ============================================================================ #
 #  Unused categories                                                           #
 # ============================================================================ #
@@ -1043,9 +1137,9 @@ class TestDrops:
             "bob": [None,      "exclude"],
         })
         sem = RatingsSemantics(raters=["ann", "bob"], categories=two_cat)
-        # ann has 1 rating, bob has 1 -> both dropped -> 0 subjects
-        # -> all categories unused -> "never chosen" error
-        with pytest.raises(ValueError, match="never chosen"):
+        # ann has 1 rating, bob has 1 -> both dropped -> 0 subjects;
+        # the error names the drops, not the categories left unchosen
+        with pytest.raises(ValueError, match="left 0 of 2 raters and 0 of 2 subjects"):
             RatingsCleaner(df, sem)
 
     def test_drop_report_details(self):
@@ -1066,6 +1160,49 @@ class TestDrops:
         assert d.n_raters_dropped == 1
         assert d.n_subjects_dropped == 0
         assert d.dropped_nothing is False
+
+
+class TestDropsLeaveNothing:
+    """
+    When the drops remove every rater and subject, the error says so. It used
+    to blame the categories: with nobody left, each looked never chosen.
+    """
+
+    _CATS = UnorderedCategories(("x", "y"))
+    _SEM = RatingsSemantics(raters=["a", "b", "c"], categories=_CATS)
+
+    @staticmethod
+    def _clean(df, unused, min_per_rater=MIN_RATINGS_PER_RATER):
+        policy = InsufficientDataPolicy(min_ratings_per_rater=min_per_rater)
+        cfg = CleanerConfig(unused_categories=unused, insufficient_data_drops=policy)
+        return RatingsCleaner(df, TestDropsLeaveNothing._SEM, cfg)
+
+    @pytest.mark.parametrize("unused", ["error", "keep"])
+    def test_every_rater_below_a_raised_minimum(self, unused):
+        df = pd.DataFrame({"a": ["x", "y", "x"], "b": ["x", "x", "y"], "c": ["y", "y", "x"]})
+        with pytest.raises(ValueError, match=r"left 0 of 3 raters and 0 of 3 subjects") as info:
+            self._clean(df, unused, min_per_rater=10)
+        assert "Lower the minimums" in str(info.value)
+        assert "never chosen" not in str(info.value)
+
+    @pytest.mark.parametrize("unused", ["error", "keep"])
+    def test_every_subject_rated_once(self, unused):
+        df = pd.DataFrame({"a": ["x", None, None], "b": [None, "y", None], "c": [None, None, "x"]})
+        with pytest.raises(ValueError, match=r"left 0 of 3 raters and 0 of 3 subjects") as info:
+            self._clean(df, unused)
+        assert "already at their floor" in str(info.value)
+
+    @pytest.mark.parametrize("unused", ["error", "keep"])
+    def test_drops_that_cascade_to_nothing(self, unused):
+        """b and c go first; then each subject has one rating, so a goes too."""
+        df = pd.DataFrame({
+            "a": ["x", "y", "x", "y"],
+            "b": ["x", None, None, None],
+            "c": [None, "y", None, None],
+        })
+        with pytest.raises(ValueError, match=r"left 0 of 3 raters and 0 of 4 subjects") as info:
+            self._clean(df, unused)
+        assert "'a': 0, 'b': 1, 'c': 1" in str(info.value)
 
 
 # ============================================================================ #

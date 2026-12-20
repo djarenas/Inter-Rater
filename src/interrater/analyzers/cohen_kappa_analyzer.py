@@ -7,10 +7,11 @@ import numpy as np
 from .individual_marginal_analyzer import IndividualMarginalAnalyzer
 
 from ..data_objects.ratings import Ratings
-from ..intermediates.results import CohenKappaResult, HypothesisTestResult
+from ..intermediates.results import CohenKappaResult
 from ..intermediates.data_profiles.balance_profile import BalanceProfile
 from ..intermediates.data_profiles.rater_profile import RaterProfile
 from .configs import CohenKappaConfig
+from .variance_functions import NullVariance
 
 from ..intermediates.estimator_parts import Weights
 from ..intermediates.estimator_parts.estimator_input import EstimatorInput
@@ -132,74 +133,6 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         self._validate_cohen_config()
         self._validate_n_raters()
 
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: kappa = 0 by the method in config.hypothesis_test_config:
-        "parametric_null" (``_parametric_null_test``) or "permutation"
-        (``_permutation_test``).
-        """
-        if self._hypothesis_test_config().method == "parametric_null":
-            return self._parametric_null_test()
-        return self._permutation_test()
-
-    def _parametric_null_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: kappa = 0 with the Fleiss, Cohen & Everitt (1969) null
-        variance.
-
-        No bias correction: the Fleiss, Nee & Landis (1979) correction
-        +1/(N(n-1)) was
-        derived for Fleiss' kappa, not for Cohen's.
-        """
-        from .variance_functions import cohen_null_variance
-
-        ht_config = self._hypothesis_test_config()
-        point = cohen_kappa(self.estimator_input)
-
-        p_a, p_b = self._compute_marginals()
-        n_subjects = self._get_n_subjects()
-        weight_matrix = (
-            self.weights.matrix if self.weights is not None else None
-        )
-
-        var_null = cohen_null_variance(
-            p_a, p_b, n_subjects, weight_matrix
-        )
-        se_null = np.sqrt(var_null)
-
-        # No bias correction.
-        # The +1/(N(n-1)) correction in Fleiss, Nee & Landis (1979) Eq. 17
-        # was derived
-        # for Fleiss' kappa and does not apply to Cohen's kappa.
-        z = point / se_null
-
-        p_value = self._parametric_p_value(z, ht_config.alternative)
-
-        return HypothesisTestResult(
-            coefficient_name=self._COEFFICIENT_KEY,
-            weights_type=self._weights_kind(),
-            weight_matrix=self._weight_matrix(),
-            point_estimate=point,
-            method="parametric_null",
-            alternative=ht_config.alternative,
-            p_value=p_value,
-            alpha=ht_config.alpha,
-            reject_null=self._reject_null(p_value, ht_config.alpha),
-            z_statistic=z,
-            null_variance=var_null,
-            null_variance_reference=self._null_variance_reference(),
-            # A parametric test draws no permutations
-            null_distribution=None,
-            n_resamples=None,
-            scheme=None,
-            random_state=None,
-            n_usable=None,
-            n_at_or_above=None,
-            n_at_or_below=None,
-        )
-
     # Private helpers -------------------------------------------------------- #
 
     def _validate_cohen_config(self) -> None:
@@ -308,6 +241,25 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         """
         return cohen_kappa(data)
 
+    def _null_variance(self) -> NullVariance:
+        """
+        Fleiss, Cohen & Everitt (1969): the variance under H₀, weighted or
+        not, with mean 0.
+        """
+        from .variance_functions import cohen_null_variance
+
+        p_a, p_b = self._compute_marginals()
+        weight_matrix = (
+            self.weights.matrix if self.weights is not None else None
+        )
+        return NullVariance(
+            variance=cohen_null_variance(
+                p_a, p_b, self._get_n_subjects(), weight_matrix
+            ),
+            mean=0.0,
+            reference=self._null_variance_reference(),
+        )
+
     def _parametric_null_interval(self, point: float) -> ParametricCIResult:
         """
         The interval from the Fleiss, Cohen & Everitt (1969) null variance,
@@ -319,17 +271,9 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
         so whenever it is printed; see its docstring for why that matters.
         """
         from scipy import stats
-        from .variance_functions import cohen_null_variance
 
-        p_a, p_b = self._compute_marginals()
-        weight_matrix = (
-            self.weights.matrix if self.weights is not None else None
-        )
-
-        var_null = cohen_null_variance(
-            p_a, p_b, self._get_n_subjects(), weight_matrix
-        )
-        se_null = np.sqrt(var_null)
+        record = self._null_variance()
+        se_null = np.sqrt(record.variance)
         z_crit = stats.norm.ppf(1.0 - self.config.alpha / 2.0)
 
         lower = point - z_crit * se_null
@@ -345,7 +289,7 @@ class CohenKappaAnalyzer(IndividualMarginalAnalyzer):
                 if np.isfinite(lower) and np.isfinite(upper) else None
             ),
             variance_source="null",
-            variance_reference=self._null_variance_reference(),
+            variance_reference=record.reference,
         )
 
     def _null_variance_reference(self) -> str:

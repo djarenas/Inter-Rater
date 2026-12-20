@@ -1,4 +1,4 @@
-"""Result for Gwet's AC1 analysis, weighted (AC2) or not."""
+"""Result for Scott's pi analysis."""
 
 from __future__ import annotations
 
@@ -6,11 +6,9 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-import numpy as np
-
 from ...not_computed import NotComputed
 from ..agreement_parts import AgreementParts
-from .point_estimate_result import GWET_2016_UNBALANCED_LABEL, PointEstimateResult
+from .point_estimate_result import PointEstimateResult
 
 if TYPE_CHECKING:
     from ...data_profiles.balance_profile import BalanceProfile
@@ -18,46 +16,47 @@ if TYPE_CHECKING:
     from ...data_profiles.agreement_profile import AgreementProfile
     from ..ci_results.ci_result import CIResult
 
-_ERROR_PREFIX = "[GwetsAC1Result] Error"
+_ERROR_PREFIX = "[ScottPiResult] Error"
 _TOL = 1e-9
+# Printed on unbalanced data, where my formula is an approximation
+UNBALANCED_DATA_LABEL = "approximation (unbalanced data)"
 
 # Why kappa_max is not computed for me. The analyzer passes it in.
 KAPPA_MAX_NOT_COMPUTED = (
-    "Gwet's AC1 takes chance from category shares pooled over all raters, "
-    "which perfect agreement can always match, so the maximum is always 1"
+    "Scott's pi corrects with category shares pooled over both raters, "
+    "so perfect agreement is always possible and the maximum is always 1"
 )
 
 
 @dataclass(frozen=True, kw_only=True)
-class GwetsAC1Result(PointEstimateResult):
+class ScottPiResult(PointEstimateResult):
     """
-    I am Gwet's AC1, with additional context. With weights I am AC2, the
-    weighted AC1, and my printed data line says so.
+    I am Scott's pi, with additional context.
 
     I inherit point_estimate, confidence_interval, parts, kappa_max and
     agreement_profile from PointEstimateResult, and balance_profile,
     rater_profile, ci_method, weights_type, weight_matrix and
     random_state from PanelResult.
 
-    balance_profile tells users and visualizers whether the data was
-    balanced.
+    Scott's pi takes exactly two raters, and every subject is rated at
+    least twice, so both raters rate every subject: the data is always
+    balanced and is_exact is always True. is_exact is kept for
+    consistency with Fleiss' kappa.
 
-    When is_exact is True, the data was balanced (constant raters per
-    subject), where every reference gives the same formula. When False,
-    I am Gwet's formula for missing ratings: Po and p_j averaged per
-    subject, each subject divided by its own rater count (Gwet 2016,
-    Appendix A). Not an approximation; my printed form names the source.
+    At two raters Scott's pi equals Fleiss' kappa. It keeps its own
+    result for historical reasons, as ScottPiAnalyzer explains: to honour
+    Scott's (1955) contribution and the papers that cite him, and to give
+    a clear two-rater entry point.
 
-    My parts are Po and Pe, weighted as I am, and Pe must be Gwet's
-    chance term on the category shares in my agreement profile (weighted
-    by my matrix when I am), so the parts and the profile must come
-    from the same data. kappa_max is always NotComputed: this chance term
-    puts no limit below 1 on agreement.
+    My parts are Po and Pe, unweighted, and Pe must be the sum of
+    squared category shares in my agreement profile, so the parts and
+    the profile must come from the same data. kappa_max is always
+    NotComputed: pooled shares put no limit below 1 on agreement.
 
     References
     ----------
-    Gwet, K. L. (2016). Educational and Psychological Measurement, 76(4),
-        609--637.
+    Scott, W. A. (1955). Reliability of content analysis: The case of
+        nominal scale coding. Public Opinion Quarterly, 19(3), 321--325.
 
     Attributes
     ----------
@@ -71,7 +70,7 @@ class GwetsAC1Result(PointEstimateResult):
     parts : AgreementParts | NotComputed
         The observed and chance terms the point estimate is built from
         (from PointEstimateResult). For me: always AgreementParts, Po
-        and Pe, weighted exactly when I am.
+        and Pe, unweighted.
     kappa_max : float | NotComputed
         The largest value the coefficient could reach given the
         marginals it corrects for (from PointEstimateResult). For me:
@@ -81,43 +80,43 @@ class GwetsAC1Result(PointEstimateResult):
         and the prevalence and bias indices where they apply (from
         PointEstimateResult).
     balance_profile : BalanceProfile
-        How many ratings each subject has (from PanelResult). For me: my
-        is_exact is True exactly when this profile is balanced.
+        How many ratings each subject has (from PanelResult). For me:
+        always balanced.
     rater_profile : RaterProfile
         Who the raters are, how much each rated, how much each pair
         overlapped (from PanelResult).
     ci_method : str
-        The interval method (from PanelResult). For me: "percentile" or
-        "bca".
+        The interval method (from PanelResult). For me: "percentile",
+        "bca" or "parametric_null".
     weights_type : str
         The weighting: "identity" (unweighted), "linear", "quadratic" or
-        "custom" (from PanelResult). For me: "identity" (AC1), or
-        "linear", "quadratic" or "custom" (AC2).
+        "custom" (from PanelResult). For me: always "identity".
     weight_matrix : list[list[float]] | None
         The weight matrix that was used, as nested lists; None exactly
-        when weights_type is "identity" (from PanelResult).
+        when weights_type is "identity" (from PanelResult). For me:
+        always None.
     random_state : int | None
         The seed the analysis was run with; None exactly when my
         interval is parametric, which uses no random numbers (from
-        PanelResult). For me: never None, since this coefficient has no
-        parametric interval.
+        PanelResult).
 
     Properties
     ----------
     is_exact : bool
-        True when the data is balanced; False when Gwet's (2016) formula
-        for missing ratings was used.
+        Always True: the data is always balanced (see above).
     """
 
     # Attribute declarations
 
     # What I am called: the config name, my printed name and my symbol.
     # Every other place that names this coefficient reads these.
-    COEFFICIENT_NAME: ClassVar[str] = "gwet_ac1"
-    PRINTED_NAME:     ClassVar[str] = "Gwet's AC1"
-    SYMBOL:           ClassVar[str] = "AC1"
-    CHANCE_MODEL:     ClassVar[str] = "gwet"
-    _ACCEPTS_WEIGHTS: ClassVar[bool] = True
+    COEFFICIENT_NAME: ClassVar[str] = "scott_pi"
+    PRINTED_NAME:     ClassVar[str] = "Scott's π"
+    SYMBOL:           ClassVar[str] = "π"
+    CHANCE_MODEL:     ClassVar[str] = "pooled"
+    _CI_METHODS: ClassVar[frozenset[str]] = frozenset(
+        {"percentile", "bca", "parametric_null"}
+    )
 
     # Inherited from parent class PanelResult
     balance_profile: BalanceProfile
@@ -137,7 +136,7 @@ class GwetsAC1Result(PointEstimateResult):
     # Constructor ------------------------------------------------------------ #
 
     def __post_init__(self) -> None:
-        """Validate Gwet's AC1 result attributes."""
+        """Validate Scott's pi result attributes."""
 
         # Call parent validation (profiles, interval method, weighting,
         # point estimate and interval)
@@ -146,42 +145,28 @@ class GwetsAC1Result(PointEstimateResult):
         except (ValueError, TypeError) as exc:
             raise type(exc)(f"{_ERROR_PREFIX}: {exc}") from exc
 
-        self._check_parts_fit_gwet()
+        self._check_parts_fit_scott()
 
-    def _check_parts_fit_gwet(self) -> None:
-        """Po and Pe are always there, weighted as I am, Pe from my profile."""
+    def _check_parts_fit_scott(self) -> None:
+        """Po and Pe are always there, unweighted, Pe from my profile."""
         if not isinstance(self.parts, AgreementParts) or self.parts.kind != "agreement":
             raise TypeError(
                 f"{_ERROR_PREFIX}: parts must be agreement parts (Po and Pe), "
                 f"got {self.parts!r}"
             )
-        weighted = self.weights_type != "identity"
-        if self.parts.weighted != weighted:
+        if self.parts.weighted:
             raise ValueError(
-                f"{_ERROR_PREFIX}: parts.weighted is {self.parts.weighted} but "
-                f"weights_type is '{self.weights_type}'"
+                f"{_ERROR_PREFIX}: parts must be unweighted; Scott's pi has "
+                f"no weighted form"
             )
         if not isinstance(self.kappa_max, NotComputed):
             raise TypeError(
-                f"{_ERROR_PREFIX}: kappa_max must be NotComputed for Gwet's "
-                f"AC1 ({KAPPA_MAX_NOT_COMPUTED}), got {self.kappa_max!r}"
+                f"{_ERROR_PREFIX}: kappa_max must be NotComputed for Scott's "
+                f"pi ({KAPPA_MAX_NOT_COMPUTED}), got {self.kappa_max!r}"
             )
         if math.isnan(self.parts.chance):
             return
-        shares = list(self.agreement_profile.prevalence.values())
-        n_categories = len(shares)
-        pe = sum(p * (1 - p) for p in shares) / (n_categories - 1)
-        if weighted:
-            if self.weight_matrix is None:
-                return
-            matrix = np.asarray(self.weight_matrix, dtype=float)
-            if matrix.shape != (n_categories, n_categories):
-                raise ValueError(
-                    f"{_ERROR_PREFIX}: weight_matrix is {matrix.shape[0]}x"
-                    f"{matrix.shape[1]} but the agreement profile has "
-                    f"{n_categories} categories"
-                )
-            pe *= float(matrix.sum()) / n_categories
+        pe = sum(p * p for p in self.agreement_profile.prevalence.values())
         if abs(pe - self.parts.chance) > _TOL:
             raise ValueError(
                 f"{_ERROR_PREFIX}: Pe is {self.parts.chance:.6f}, but the "
@@ -197,18 +182,12 @@ class GwetsAC1Result(PointEstimateResult):
         return "κ_max not computed (pooled shares)"
 
     def _data_line(self) -> str:
-        exact = "exact formula" if self.is_exact else GWET_2016_UNBALANCED_LABEL
-        weights = self._weights_phrase(self.weights_type)
-        if self.weights_type != "identity":
-            weights += " (AC2)"
-        return (
-            f"{self._subjects_phrase()}; {self._raters_phrase()}; "
-            f"{weights}; {exact}"
-        )
+        exact = "exact formula" if self.is_exact else UNBALANCED_DATA_LABEL
+        return f"{self._subjects_phrase()}; {self._raters_phrase()}; {exact}"
 
     def summary(self) -> dict:
         """
-        Return point estimate, CI, bootstrap diagnostics, and AC1-specific
+        Return point estimate, CI, bootstrap diagnostics, and Scott-specific
         metadata.
 
         Returns
@@ -226,10 +205,7 @@ class GwetsAC1Result(PointEstimateResult):
     @property
     def is_exact(self) -> bool:
         """
-        Whether the data was balanced, where every reference agrees on AC1.
-
-        Returns True if data was balanced (constant raters per subject).
-        Returns False on unbalanced data, where I am Gwet's (2016) formula
-        for missing ratings.
+        Whether this is the exact Scott formula: always True, since two
+        raters who both rate every subject give balanced data.
         """
         return self.balance_profile.is_balanced

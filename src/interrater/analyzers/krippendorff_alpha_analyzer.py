@@ -18,7 +18,7 @@ from ..intermediates.results.analyzer_results.krippendorff_alpha_result import (
 
 if TYPE_CHECKING:
     from ..data_objects.ratings import Ratings
-    from ..intermediates.results import HypothesisTestResult, KrippendorffAlphaResult
+    from ..intermediates.results import KrippendorffAlphaResult
     from ..intermediates.data_profiles import BalanceProfile, RaterProfile
     from ..intermediates.estimator_parts import Weights
     from .configs import KrippendorffAlphaConfig
@@ -138,17 +138,6 @@ class KrippendorffAlphaAnalyzer(GroupAnalyzer):
 
         # Validate config is KrippendorffAlphaConfig
         self._validate_ka_config()
-
-    # Public API ------------------------------------------------------------- #
-
-    def hypothesis_test(self) -> HypothesisTestResult:
-        """
-        Test H₀: alpha = 0 by permutation (``_permutation_test``).
-
-        The package does not implement a parametric null for Krippendorff's
-        alpha.
-        """
-        return self._permutation_test()
 
     # Private helpers -------------------------------------------------------- #
 

@@ -183,3 +183,17 @@ class RaterProfile:
             "fill_rate": round(self.fill_rate, 4),
             "rater_overlap": self.rater_overlap.shared.tolist(),
         }
+
+    # Comparison ------------------------------------------------------------ #
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, RaterProfile):
+            return NotImplemented
+        return (
+            self.rater_names == other.rater_names
+            and self.n_subjects == other.n_subjects
+            and np.array_equal(self.n_per_rater, other.n_per_rater)
+            and self.rater_overlap == other.rater_overlap
+        )
+
+    __hash__ = None  # type: ignore[assignment]

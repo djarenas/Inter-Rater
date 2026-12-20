@@ -56,9 +56,10 @@ class AgreementProfile:
         Gwet's chance terms use; on unbalanced data it differs from a plain
         share of all ratings (see ``analyzers/agreement_functions/README.md``).
     specific_agreement : dict[str, float]
-        For each category j, the share of rater pairs involving j that
-        agree on j: Sum_i n_ij(n_ij - 1) / Sum_i n_ij(n_i - 1). NaN for a
-        category nobody used. Unweighted, even for weighted coefficients.
+        For each category j, of the ratings in j, the share the other
+        rater of a pair matched: Sum_i n_ij(n_ij - 1) / Sum_i n_ij(n_i - 1).
+        NaN for a category nobody used. Unweighted, even for weighted
+        coefficients.
         On balanced data, Po = Sum_j p_j * specific_agreement_j; on
         unbalanced data that identity does not hold, because Po averages
         per subject and this pools pairs.
@@ -258,7 +259,7 @@ class AgreementProfile:
         lines += [
             "",
             "  How often raters agreed on each category "
-            "(share of rater pairs involving it that agree on it)",
+            "(of its ratings, the share the other rater of a pair matched)",
             header,
             row("", [self.specific_agreement[c] for c in names], label_width),
             "",

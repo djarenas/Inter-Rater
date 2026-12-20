@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 _ERROR_PREFIX = "[BalanceProfile] Error"
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class BalanceProfile:
     """
     I describe whether ratings are balanced and how they are distributed.
@@ -160,3 +160,19 @@ class BalanceProfile:
             result["subject_counts"] = dict(self.subject_counts)
 
         return result
+
+    # Comparison and display ------------------------------------------------ #
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, BalanceProfile):
+            return NotImplemented
+        return np.array_equal(self.n_per_subject, other.n_per_subject)
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        # The counts, not one number per subject
+        return (
+            f"BalanceProfile(n_subjects={self.n_subjects}, "
+            f"subject_counts={self.subject_counts})"
+        )

@@ -18,8 +18,8 @@ re-inspecting the raw arrays.
 - `prevalence` -- the package's p_j, averaged per subject: the same numbers
   Fleiss', Scott's and Gwet's chance terms use, so the profile explains the
   coefficient rather than describing different data.
-- `specific_agreement` -- for each category, the share of rater pairs
-  involving it that agree on it. Unweighted. On balanced data,
+- `specific_agreement` -- for each category, of the ratings in it, the
+  share the other rater of a pair matched. Unweighted. On balanced data,
   Po = Sum_j p_j * s_j; on unbalanced data that identity does not hold,
   because Po averages per subject and this pools pairs.
 - `rater_marginals` -- each rater's shares, as Cohen's and Conger's chance

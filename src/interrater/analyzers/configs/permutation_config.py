@@ -44,8 +44,8 @@ class PermutationConfig(ABC):
     ----------
     coefficient_to_compute : str
         The name of the coefficient: "fleiss_kappa", "cohen_kappa",
-        "scotts_pi", "conger_kappa", etc. Must be one of the known
-        coefficients in contracts.
+        "scott_pi", "conger_kappa", etc. Must be one of the known
+        coefficients in coefficient_support.
     config_of_coefficient : AnalyzerConfig
         The nested config (FleissKappaConfig, CohenKappaConfig, etc.) that
         specifies analytical decisions: n_resamples, alpha, random_state,
@@ -97,7 +97,7 @@ class PermutationConfig(ABC):
 
     def __post_init__(self) -> None:
         """Validate permutation configuration."""
-        from ... import contracts as _c
+        from .. import coefficient_support as _c
 
         from .analyzer_config import AnalyzerConfig
 
@@ -128,6 +128,18 @@ class PermutationConfig(ABC):
                 f"{_ERROR_PREFIX}: config_of_coefficient must be an "
                 f"AnalyzerConfig (FleissKappaConfig, CohenKappaConfig, "
                 f"etc.), got {type(self.config_of_coefficient).__name__}"
+            )
+
+        # A test there would never run: pairwise and subset analyses give an
+        # interval for each pair or subset, not a test
+        if self.config_of_coefficient.hypothesis_test_config is not None:
+            raise ValueError(
+                f"{_ERROR_PREFIX}: config_of_coefficient has a "
+                f"hypothesis_test, but pairwise and subset analyses do not "
+                f"run one: they give an interval for each pair or subset. "
+                f"Remove hypothesis_test here; to test the whole panel, give "
+                f"it to the coefficient's own analyzer config instead (e.g. "
+                f"FleissKappaConfig)."
             )
 
         # Validate subset_k type if provided.
@@ -299,11 +311,11 @@ class PermutationConfig(ABC):
         from .fleiss_kappa_config import FleissKappaConfig
         from .gwet_ac1_config import GwetAC1Config
         from .krippendorff_alpha_config import KrippendorffAlphaConfig
-        from .scotts_config import ScottsConfig
+        from .scott_pi_config import ScottPiConfig
 
         return {
             "cohen_kappa": CohenKappaConfig,
-            "scotts_pi": ScottsConfig,
+            "scott_pi": ScottPiConfig,
             "conger_kappa": CongerKappaConfig,
             "gwet_ac1": GwetAC1Config,
             "fleiss_kappa": FleissKappaConfig,
@@ -375,7 +387,7 @@ class PermutationConfig(ABC):
         """
         import yaml
 
-        with open(path) as f:
+        with open(path, "r", encoding="utf-8") as f:
             data_dict = yaml.safe_load(f)
 
         # Uses the build_from_dict defined by the child classes

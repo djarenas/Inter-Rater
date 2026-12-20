@@ -26,8 +26,8 @@ PREVALENCE_LABEL = (
     "(the specific agreement chance alone would give)"
 )
 SPECIFIC_AGREEMENT_LABEL = (
-    "specific agreement: share of rater pairs involving\n"
-    "the category that agree on it"
+    "specific agreement: of the ratings in the category,\n"
+    "the share the other rater of a pair matched"
 )
 
 
@@ -52,13 +52,14 @@ class AgreementProfilePlotter:
 
     Method 2: draw_specific_agreement. Shows two bars per category: its
     prevalence (the share of ratings in it, averaged over subjects) and its
-    specific agreement (the share of rater pairs involving it that agree on
-    it). A category nobody used has no specific agreement and is marked n/a.
+    specific agreement (of its ratings, the share the other rater of a pair
+    matched). A category nobody used has no specific agreement and is marked
+    n/a.
 
     The prevalence bar is useful as it quantifies chance. If raters applied
     the overall shares p_j to every subject, the null model of Fleiss (1971,
-    p. 380), a rater pair involving category j would agree on it with
-    probability p_j. Therefore, a common category can get high specific
+    p. 380), the other rater of a pair would match a rating in category j
+    with probability p_j. Therefore, a common category can get high specific
     agreement by chance alone; each category's specific agreement should be
     compared to its prevalence, and not against zero.
 

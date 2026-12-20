@@ -198,7 +198,7 @@ def _bins_for(values: np.ndarray, bins: int | str) -> tuple:
     A coefficient on small data takes few distinct values (Brennan-Prediger
     depends only on raw agreement), and automatic bins then leave
     empty gaps between them. With bins='auto' and few distinct values, each
-    value gets its own bar instead. Shared with plot_null_distribution.
+    value gets its own bar instead. Shared with HypothesisTestPlotter.
     """
     distinct = _distinct(values)
     if not (isinstance(bins, str) and bins == "auto"

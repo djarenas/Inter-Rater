@@ -14,6 +14,10 @@ _ERROR_PREFIX = "[BCABootstrapCIResult] Error"
 # Values recomputed from my inputs must match mine to this
 _TOL = 1e-12
 
+# Jackknife values closer than this, relative to their size, are identical
+# up to rounding, and give no acceleration (see compute_acceleration)
+_JACKKNIFE_NOISE = 1e-12
+
 
 @dataclass(frozen=True, kw_only=True)
 class BCABootstrapCIResult(BootstrapCIResult):
@@ -186,13 +190,16 @@ class BCABootstrapCIResult(BootstrapCIResult):
 
         Notes
         -----
-        Identical values are caught by their range, not by their deviations
-        from the mean. The mean of identical floats can be one ulp off
-        (twenty copies of 0.6 average to 0.5999999999999999), leaving
-        deviations near 1e-16. ``a`` divides one such tiny number by another,
-        so it would come out ordinary-looking and BCa would correct for skew
-        that is not there. The range of identical values is exactly zero, and
-        the cut-off is a few ulps of the values' size.
+        Values identical up to rounding are caught by their range, not by
+        their deviations from the mean. The mean of identical floats can be
+        one ulp off (twenty copies of 0.6 average to 0.5999999999999999), and
+        a leave-one-out value can differ from the rest by rounding alone
+        (twenty 0.0 and one 3.1e-15). ``a`` divides one such tiny number by
+        another, so it would come out ordinary-looking (-0.155 there) and BCa
+        would correct for skew that is not there. The cut-off is 1e-12 of the
+        values' size, or of 1 when they are smaller: thousands of times
+        rounding noise, and far below the spread of any real jackknife, which
+        is near 1e-6 even with a million subjects.
         """
         values = BootstrapCIResult.usable_draws(jackknife_estimates)
         if values.size < 2:
@@ -200,7 +207,7 @@ class BCABootstrapCIResult(BootstrapCIResult):
 
         # See Notes: the gate is on the spread of the values themselves.
         scale = float(np.max(np.abs(values)))
-        noise_floor = float(np.finfo(np.float64).eps) * max(scale, 1.0) * 8.0
+        noise_floor = _JACKKNIFE_NOISE * max(scale, 1.0)
         if float(np.ptp(values)) <= noise_floor:
             return None
 

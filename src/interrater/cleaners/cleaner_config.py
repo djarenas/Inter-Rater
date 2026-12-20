@@ -108,6 +108,8 @@ class CleanerConfig:
         self.frame_layout = frame_layout if frame_layout is not None else FrameLayout()
         self.case_sensitive    = case_sensitive
         self.strip_whitespace  = strip_whitespace
+        if isinstance(missing_values, str):
+            raise TypeError(_missing_values_is_a_string(missing_values))
         self.missing_values    = tuple(
             _DEFAULT_MISSING_VALUES if missing_values is None
             else missing_values
@@ -406,3 +408,28 @@ class CleanerConfig:
             f"    rare_threshold    = {self.rare_threshold}\n"
             f")"
         )
+
+
+def _missing_values_is_a_string(value: str) -> str:
+    """
+    The error for ``missing_values`` given as one string, not a list.
+
+    A string is never split into markers: ``"NA"`` would become ``N`` and
+    ``A``, and any cell holding either would silently count as missing.
+    """
+    text = value.strip()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1]
+    parts = [p.strip() for p in text.split(",") if p.strip()] or [value]
+    quoted = (
+        " It looks like a list inside quotes: remove the quotes."
+        if value.strip().startswith("[") else ""
+    )
+    # Double quotes: ["NA"] reads the same in YAML and in Python
+    suggestion = "[" + ", ".join(f'"{p}"' for p in parts) + "]"
+    return (
+        f"{_ERROR_PREFIX}: missing_values must be a list, got the string "
+        f"{value!r}. Did you mean {suggestion}?{quoted} In interrater's YAMLs "
+        f"and configs, a string is never split into a list, at commas or "
+        f"anywhere else."
+    )

@@ -57,6 +57,9 @@ pip install interrater
 
 Python 3.10 or later. Depends on numpy, scipy, pandas, pyyaml and matplotlib.
 
+Results print Greek letters such as κ. On Windows, if printing fails with
+`UnicodeEncodeError`, set the environment variable `PYTHONUTF8=1`.
+
 ## Quickstart
 
 An analysis needs three things: your ratings, a declaration of what they mean,

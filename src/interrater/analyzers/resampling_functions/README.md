@@ -74,7 +74,7 @@ The functions here do not check this; the callers do. `Ratings` refuses
 subjects rated once, and subset permutation restricts each subset to its pool
 before resampling.
 
-## The five functions
+## The seven functions
 
 ### Subject-Level Resampling
 
@@ -106,7 +106,7 @@ These generate null distributions by shuffling without replacement. Conceptually
 
 All three keep the missing-data structure exactly: they move only answers that were given, and put them back only into cells that were rated. No answer lands on a subject its rater was not shown, every rater keeps their workload, and every subject keeps its number of ratings. Which cells are empty is the design of the study; a generic routine that fills the gaps, or drops incomplete rows, tests a different study from yours, and nothing in its output says so.
 
-`within_rater_shuffle` and `pool_and_redistribute` are the schemes for testing H₀: raters rate independently (`HypothesisTestConfig.scheme`). For the kappa family and alpha that is coefficient = 0; AC1 and Brennan-Prediger are not 0 under it. `within_subject_shuffle` is not a scheme for this test: it keeps the agreement, so it cannot test independence.
+`within_rater_shuffle` and `pool_and_redistribute` draw the nulls of the testers of the same names (`tester_method`): raters who rate independently, each at their own rates or at shared rates. `within_subject_shuffle` is not a tester: it keeps the agreement, so it cannot test independence.
 
 #### `within_rater_shuffle(category_index, n_resamples=5000, random_state=42)`
 
@@ -122,7 +122,7 @@ Shuffle category assignments within each subject's row. Preserves per-subject ca
 
 **Null hypothesis:** "The pattern of which rater chose which category within a subject is random."
 
-**Note:** This shuffle keeps each subject's set of answers, and with it the agreement, so it cannot test H₀: coefficient = 0. For group coefficients that discard rater identity (Fleiss, Scott, AC1, Brennan-Prediger, Krippendorff) the coefficient does not change at all; for Cohen, Conger and Light the null distribution sits near the pooled coefficient (Scott, Fleiss). It was removed as a `HypothesisTestConfig` scheme in 2.1.0. Its null is about the raters: it suits statistics the shuffle can move, such as the spread of coefficients across rater pairs or subsets, or the gap between an individual-marginal and a pooled coefficient (Cohen − Scott).
+**Note:** This shuffle keeps each subject's set of answers, and with it the agreement, so it cannot test H₀: coefficient = 0. For group coefficients that discard rater identity (Fleiss, Scott, AC1, Brennan-Prediger, Krippendorff) the coefficient does not change at all; for Cohen, Conger and Light the null distribution sits near the pooled coefficient (Scott, Fleiss). It was removed as a hypothesis test scheme in 2.1.0. Its null is about the raters: it suits statistics the shuffle can move, such as the spread of coefficients across rater pairs or subsets, or the gap between an individual-marginal and a pooled coefficient (Cohen − Scott).
 
 #### `pool_and_redistribute(category_index, n_resamples=5000, random_state=42)`
 
@@ -132,9 +132,25 @@ Pool all non-missing ratings and redistribute them randomly into the cells that 
 
 **Use for:** The strongest null -- breaks both subject-rater pairing and rater-level marginals.
 
+### Monte Carlo Resampling
+
+These draw new answers from a model rather than reuse the observed ones. Each draw puts a new category in every rated cell and leaves empty cells empty, so the missing-data structure is kept as in the shuffles.
+
+#### `uniform_guess(category_index, n_categories, n_resamples=5000, random_state=42)`
+
+Every rated cell gets a category drawn uniformly from the K declared categories.
+
+**Null hypothesis:** "Raters guess uniformly." Every coefficient is 0 under it, Gwet's AC1 and Brennan-Prediger included.
+
+#### `fixed_probability_guess(category_index, probabilities, n_resamples=5000, random_state=42)`
+
+Every rated cell gets a category drawn with the given probabilities (in category order).
+
+**Null hypothesis:** "Raters guess independently with these probabilities." Every coefficient is 0 under it except AC1 and Brennan-Prediger, whose chance terms assume uniform guessing.
+
 ## Generator Design (Iterators)
 
-All five functions return **generators** (Iterators), not lists. Each time you iterate, the function yields one resample.
+All seven functions return **generators** (Iterators), not lists. Each time you iterate, the function yields one resample.
 
 **Why generators?**
 
@@ -165,6 +181,7 @@ resampling_functions/
   __init__.py
   subject_resampling.py       # subject_bootstrap, subject_jackknife
   permutation_resampling.py   # within_rater_shuffle, within_subject_shuffle, pool_and_redistribute
+  monte_carlo_resampling.py   # uniform_guess, fixed_probability_guess
   README.md
 ```
 

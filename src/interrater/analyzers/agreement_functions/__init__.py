@@ -17,7 +17,7 @@ from .group_agreement import (
     gwet_ac1,
     observed_agreement,
     percent_agreement,
-    scotts_pi,
+    scott_pi,
 )
 
 from .individual_marginals import (
@@ -50,7 +50,7 @@ __all__ = [
     "chance_brennan_prediger",
     "percent_agreement",
     "fleiss_kappa",
-    "scotts_pi",
+    "scott_pi",
     "gwet_ac1",
     "brennan_prediger",
     "rater_marginals",

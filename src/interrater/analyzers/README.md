@@ -26,7 +26,7 @@ Analyzer (ABC)
   │   ├── BrennanPredigerAnalyzer    (weighted form)
   │   ├── KrippendorffAlphaAnalyzer  (weighted form)
   │   ├── GwetAC1Analyzer            (weighted form, AC2)
-  │   └── ScottsAnalyzer
+  │   └── ScottPiAnalyzer
   │
   └── IndividualMarginalAnalyzer (ABC)
       │   Coefficients that keep rater identity.
@@ -76,9 +76,9 @@ rates. Therefore, each branch requires some tweaks in its logic.
 - Supply only what is specific to their coefficient: the coefficient itself
   (`_estimate_from_input`, one line calling its agreement function), the
   result it is packaged into (`_result`), its label in hypothesis test
-  results (`_COEFFICIENT_KEY`), its `hypothesis_test`, and, for Cohen, Scott
-  and Fleiss, the null-variance interval and test
-  (`_parametric_null_interval`, `_parametric_null_test`)
+  results (`_COEFFICIENT_KEY`), and, for Cohen, Scott and Fleiss, its
+  published null variance (`_null_variance`), which the parametric
+  interval and the parametric null test both read
 
 
 ## The estimate() flow
@@ -121,18 +121,14 @@ print(result.confidence_interval)
 
 ## The hypothesis_test() flow
 
-`hypothesis_test()` is abstract on `Analyzer`; each leaf states which
-methods its coefficient supports:
+`hypothesis_test()` is written once, on `Analyzer`. The constructor builds a
+tester from `config.hypothesis_test_config` (one tester per
+`tester_method`), and the tester checks the data then, so a test that cannot
+run on these ratings is refused before anything is computed.
+`hypothesis_test()` calls the tester's `run()`. See `hypothesis_testers/`.
 
-- **Permutation**, every coefficient: `_permutation_test`, written once on
-  `Analyzer`. It shuffles the ratings with the scheme in the config, calls
-  `_estimate_from_input` on each shuffle, and counts the shuffles at or
-  beyond the observed value.
-- **Parametric null**, Fleiss, Scott and Cohen only: each leaf's
-  `_parametric_null_test`, with its published null variance.
-
-A leaf without a parametric null calls `_permutation_test` and nothing else;
-its config has already refused `parametric_null`.
+The bootstrap draws are computed once and kept (`_bootstrap_draws`), so the
+interval and the bootstrap Wald test read the same array.
 
 
 ## Confidence interval methods
@@ -186,8 +182,9 @@ See `agreement_functions/README.md`.
 ### `resampling_functions/`
 
 Generators that yield resamples: subject bootstrap and jackknife (yielding
-EstimatorInputs) and the three permutation shuffles (yielding arrays). All
-return iterators; this saves memory during resamples (one held at a time).
+EstimatorInputs), the three permutation shuffles and the two Monte Carlo
+guessing draws (yielding arrays). All return iterators; this saves memory
+during resamples (one held at a time).
 
 See `resampling_functions/README.md`.
 
@@ -206,6 +203,15 @@ would report this on the analyzer's own result, is refused for now.
 
 See `permutation_analysis/README.md`.
 
+### `hypothesis_testers/`
+
+One tester per `tester_method`, in a tree that matches the hypothesis test
+configs and results: the z-tests (parametric null, bootstrap Wald) and the
+tests that draw their null (permutation, Monte Carlo). The choice of tester
+is the choice of H₀, and each result states its H₀.
+
+See `hypothesis_testers/README.md`.
+
 ### `configs/`
 
 Frozen dataclass configurations for every analyzer. The config hierarchy
@@ -218,6 +224,14 @@ See `configs/README.md`.
 
 ## Other modules
 
+### `coefficient_support.py`
+
+Which coefficients each analysis method accepts, as sets of coefficient
+names: `PAIRWISE_PERMUTATION_COEFFICIENTS`,
+`SUBSET_PERMUTATION_COEFFICIENTS`, `ALL_COEFFICIENTS`,
+`PARAMETRIC_NULL_COEFFICIENTS` and `WEIGHTED_PARAMETRIC_NULL_COEFFICIENTS`.
+The configs check against them.
+
 ### `ci_methods.py`
 
 `percentile_ci()` and `bca_ci()`, both returning a `BootstrapCIResult`. See
@@ -227,9 +241,10 @@ worked example in Efron & Tibshirani (1986) in
 
 ### `variance_functions.py`
 
-Closed-form variance formulas from the statistical literature. Used for
-parametric null CIs and hypothesis tests. Not needed for bootstrap
-approaches.
+Closed-form variance formulas from the statistical literature, the
+`NullVariance` record an analyzer returns from `_null_variance()`, and the
+balance and weights rule they share (`parametric_null_problem`). Used for
+parametric null CIs and the parametric null test.
 
 
 ## Design principles
@@ -238,9 +253,10 @@ approaches.
 profiles and weights in its constructor. After that nothing changes it;
 `estimate()` and `hypothesis_test()` only read what it holds.
 
-**Data objects are frozen.** Ratings and configs are frozen dataclasses. An
-analyzer that injects raters builds a new Ratings; the one it was given is
-never changed.
+**Data objects are read-only.** Ratings and its semantics refuse any
+change once built, and configs are frozen dataclasses. An analyzer that
+injects raters builds a new Ratings; the one it was given is never
+changed.
 
 **Validation flows upward.** Each class calls `super().__init__()` first
 and wraps it, so a parent's error carries every prefix above it. Each level

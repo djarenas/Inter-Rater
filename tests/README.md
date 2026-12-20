@@ -1,11 +1,11 @@
 # Tests
 
-2543 tests across nine packages and three top-level files, run with `pytest tests/`.
+2868 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2022 functions expand to 2543 collected tests.
+each run separately; right now 2110 functions expand to 2868 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -19,7 +19,7 @@ any failure points at the layer that broke, not at something that depends on it.
 everything at once.
 
 
-## test_semantics/ (93 tests)
+## test_semantics/ (122 tests)
 
 Tests for the semantic metadata layer: categories and ratings semantics.
 Built bottom-up along the dependency chain:
@@ -29,8 +29,8 @@ Built bottom-up along the dependency chain:
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_categories.py | CategoriesBaseValidation (min names, empty, duplicates, unknown label), UnorderedCategories (construction, n_categories, index_of, label_for, to_dict round-trip, equality), OrderedCategories (quadratic/linear, invalid weighting, weight matrix properties, to_dict, equality), WeightedCategories (construction, wrong shape, not symmetric, diagonal not one, out of range, to_dict, equality), build_categories factory (dispatches unordered/ordered/weighted) | 57 |
-| test_ratings_semantics.py | Construction (from names, from count, properties, n_subjects, unique_subjects), type guards (string/bool raters, non-string names, non-categories, bool n_subjects, non-bool unique_subjects), validation (min raters, duplicates, blanks, n_subjects floor), public API (index_of_rater, to_dict/build_from_dict round-trip, build_from_dict missing keys), equality | 36 |
+| test_categories.py | CategoriesBaseValidation (min names, empty, duplicates, unknown label), UnorderedCategories (construction, n_categories, index_of, label_for, to_dict round-trip, equality), OrderedCategories (quadratic/linear, invalid weighting, weight matrix properties, to_dict, equality), WeightedCategories (construction, wrong shape, not symmetric, diagonal not one, out of range, to_dict, equality), build_categories factory (dispatches unordered/ordered/weighted), category names are text, names must be a list (a string refused with "Did you mean"), weights file, read-only (attributes, labels and weights cannot be changed) | 80 |
+| test_ratings_semantics.py | Construction (from names, from count, properties, n_subjects, unique_subjects), type guards (string/bool raters, non-string names, non-categories, bool n_subjects, non-bool unique_subjects), validation (min raters, duplicates, blanks, n_subjects floor), public API (index_of_rater, to_dict/build_from_dict round-trip, build_from_dict missing keys), unknown keys, equality, read-only | 42 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics instances | -- |
 
 
@@ -49,7 +49,7 @@ small enough that every property can be verified by counting on fingers.
 | conftest.py | Shared fixtures: SIMPLE (3x2, fully crossed) and GAPPY (4x3, with empties) datasets, category objects, semantics, Ratings instances | -- |
 
 
-## test_cleaners/ (144 tests)
+## test_cleaners/ (167 tests)
 
 Tests for the configuration objects and the cleaning pipeline that turns a
 messy DataFrame into a validated Ratings with a CleaningReport receipt.
@@ -61,11 +61,11 @@ RatingsCleaner pipeline.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_scruffy.py | The cleaner on deliberately damaged ratings (`fixtures/scruffy_ratings_generator.py`: wrong case, stray spaces, shorthand, unknown strings), checked against the generator's own record of the damage | 11 |
-| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged), error prefix (each config names itself; build_from_dict chains) | 133 |
+| test_cleaners.py | FrameLayout (defaults, validation, build_from_dict, equality), InsufficientDataPolicy (defaults, validation, bool trap, below-floor, invalid method, build_from_dict, equality), CleanerConfig (defaults, validation, type guards, empty key, double-claim, build_from_dict flat/nested, YAML, equality, repr), RatingsCleaner (type guards, happy path, config vs semantics, column matching, encoding, unused categories, drops, report), rare_threshold (default, validation, round trip, equality, used by the report, data unchanged), missing_values must be a list, lookalike characters named in unknown values, a value_map key that shadows a category, drops that leave nothing, error prefix (each config names itself; build_from_dict chains) | 156 |
 | conftest.py | Shared fixtures: UnorderedCategories (K=2), RatingsSemantics (ann, bob), CLEAN_DF (4x2 no problems), MESSY_DF (4x2 with null/missing/typo), default CleanerConfig | -- |
 
 
-## test_intermediates/ (797 tests)
+## test_intermediates/ (802 tests)
 
 Tests for the intermediates layer: estimator parts, data profiles, utility
 functions, and the full analysis-result hierarchy. One test file per
@@ -79,7 +79,7 @@ Built bottom-up along the dependency chain:
     CIResult -> BootstrapCIResult / ParametricCIResult
     PointEstimateResult -> 8 coefficient results
     PermutationResult -> PairwisePermutationResult -> SubsetPermutationResult -> MultiKSubsetResult
-    HypothesisTestResult
+    HypothesisTestResult -> NormalTheoryTestResult / SimulatedNullTestResult -> one leaf per tester
 
 **The `ci_results` sub-package has no test file of its own in this package.**
 `CIResult` and its two subclasses are exercised where they are produced:
@@ -92,12 +92,13 @@ appear here only as inputs, built by the `_ci()` helper at the top of
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_estimator_parts.py | NijMatrix (construction, validation, properties, build_from_dataframe, equality, error prefix), Weights (identity/linear/quadratic/custom, validation, equality, error prefix), EstimatorInput (construction, validation, properties, subsetting, equality, error prefix) | 109 |
-| test_data_profiles.py | BalanceProfile (n_per_subject validation and own copy; is_balanced, subject_counts and raters_per_subject derived from it, so they cannot be passed or disagree; max_raters_per_subject, summary, error prefix), RaterSharedMatrix (shape, values, symmetry, self-counts, equality, error prefix), RaterProfile (names, integer counts within the subjects, overlap diagonal, fill rate derived, build_from_ratings, summary) | 66 |
+| test_data_profiles.py | BalanceProfile (n_per_subject validation and own copy; is_balanced, subject_counts and raters_per_subject derived from it, so they cannot be passed or disagree; max_raters_per_subject, summary, equality, a short repr, error prefix), RaterSharedMatrix (shape, values, symmetry, self-counts, equality, error prefix), RaterProfile (names, integer counts within the subjects, overlap diagonal, fill rate derived, build_from_ratings, summary, equality) | 74 |
 | test_agreement_parts.py | AgreementParts: observed and chance terms rebuild the coefficient, agreement vs disagreement kinds, validation | 19 |
 | test_agreement_profile.py | AgreementProfile: prevalence equals the p_j the chance terms use, per-category agreement, per-rater marginals | 18 |
 | test_prevalence_bias_index.py | PrevalenceBiasIndex (Byrt, Bishop and Carlin 1993): the four cells, prevalence and bias indices, positive category and rater order | 11 |
 | test_not_computed.py | NotComputed: carries a reason, no truth value, repr, equality | 8 |
-| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), HypothesisTestResult (keyword-only and no defaults, each method's fields, coefficient and weighting, == and repr, __str__, summary, counts, scheme and seed, null variance reference), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottsPiResult, GwetsAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all, numbers from numpy (accepted wherever a Python number is, bool still refused, summary() gives plain floats), BootstrapCIResult.notes() (fallback, method never ran, failed draws, same phrases as the printed form), Krippendorff's data line says subjects are resampled, not pairs, chance model (each class declares a known one, the base none, both kinds of summary() carry it) | 566 |
+| test_analysis_results.py | PanelResult checks on point results (no weighted form, matrix rule, parametric null), PointEstimateResult (construction, validation including random_state (None exactly for a parametric interval), point_outside_interval, __str__, summary), PermutationResult (construction, inheritance, validation, parents checked first, summary, error prefix), PairwisePermutationResult (construction, validation including each pair's seed, accessor, __str__, summary), SubsetPermutationResult (construction, validation, accessor, __str__, summary), MultiKSubsetResult (construction, validation, container protocol, __str__, summary), FleissKappaResult, ScottPiResult, GwetAC1Result, BrennanPredigerResult, KrippendorffAlphaResult (balance required, ci_method sets, is_exact logic), CohenKappaResult (weights_type validation), CongerKappaResult (always unweighted), LightKappaResult (n_pairs = C(n,2), pairs keyed by position), IndividualMarginalResult (Light included), agreement profile names the rater profile's raters, error prefixes for all, numbers from numpy (accepted wherever a Python number is, bool still refused, summary() gives plain floats), BootstrapCIResult.notes() (fallback, method never ran, failed draws, same phrases as the printed form), Krippendorff's data line says subjects are resampled, not pairs, chance model (each class declares a known one, the base none, both kinds of summary() carry it) | 469 |
+| test_hypothesis_test_results.py | HypothesisTestResult and its branches, one leaf per tester: the leaves match the configs, abstract classes refused, NaN point refused (numpy too), reject agrees with p, z and p follow from the SE and null mean (normal theory), counts fit the draws and p follows from them (simulated null), == and repr leave the draws out, __str__ (H₀, p, tester method, decision), summary, null_reference, probabilities read-only | 94 |
 | conftest.py | Shared fixtures: BALANCED_NIJ (4x3x3, all rows sum to 3), UNBALANCED_NIJ (4x2, variable row sums), SIMPLE_INDEX (2x3, for index-based tests), SIMPLE_SHARED (3x3 symmetric, for shared-matrix tests) | -- |
 
 
@@ -127,7 +128,7 @@ during cleaning and analysis.
 | conftest.py | Shared fixtures: DropPass instances, MatchingReport instances | -- |
 
 
-## test_analyzers/ (892 tests)
+## test_analyzers/ (1115 tests)
 
 Tests for the analyzer layer: the classes that wire agreement functions,
 CI methods, bootstrap loops, and hypothesis tests into a single `estimate()`
@@ -139,7 +140,7 @@ call. Built bottom-up along the inheritance tree:
     │   ├── BrennanPredigerAnalyzer (weighted form)
     │   ├── KrippendorffAlphaAnalyzer (weighted form)
     │   ├── GwetAC1Analyzer (weighted form, AC2)
-    │   └── ScottsAnalyzer
+    │   └── ScottPiAnalyzer
     └── IndividualMarginalAnalyzer (ABC)
         ├── CohenKappaAnalyzer (weighted form)
         ├── CongerKappaAnalyzer
@@ -147,18 +148,20 @@ call. Built bottom-up along the inheritance tree:
 
 | File | What it tests | Tests |
 |------|---------------|-------|
-| test_configs.py | AnalyzerConfig (defaults, custom, CI methods, random_state (None refused), frozen, validation, error prefix, summary, build_from_dict), HypothesisTestConfig (defaults, custom, methods/schemes, frozen, validation, error prefix), GroupCoefficientConfig (defaults, type guards, error prefix), FleissKappaConfig / ScottsConfig / GwetAC1Config / BrennanPredigerConfig / KrippendorffAlphaConfig (defaults, parametric_null accepted or rejected per coefficient, parametric_null warning, error prefix), IndividualMarginalConfig (defaults, validation, error prefix), CohenKappaConfig / CongerKappaConfig / LightKappaConfig (defaults, parametric_null, auto-correction, error prefix), PermutationBootstrapMeanConfig (methods, validation, error prefix), PermutationConfig / PairwisePermutationConfig / SubsetPermutationConfig (construction, validation, build_from_dict, cross-validation, error prefix), HypothesisTestConfig's renamed n_permutations key (refused with the new name, not offered as valid) | 205 |
+| test_configs.py | AnalyzerConfig (defaults, custom, CI methods, random_state (None refused), frozen, validation, error prefix, summary, build_from_dict), the hypothesis test inside a coefficient's config (built for its coefficient, default tester_method, error chain, old keys refused, another coefficient's test refused, refused without a coefficient, summary), GroupCoefficientConfig (defaults, type guards, error prefix), FleissKappaConfig / ScottPiConfig / GwetAC1Config / BrennanPredigerConfig / KrippendorffAlphaConfig (defaults, parametric_null accepted or rejected per coefficient, parametric_null warning, error prefix), IndividualMarginalConfig (defaults, validation, error prefix), CohenKappaConfig / CongerKappaConfig / LightKappaConfig (defaults, parametric_null, auto-correction, error prefix), PermutationBootstrapMeanConfig (methods, validation, error prefix), PermutationConfig / PairwisePermutationConfig / SubsetPermutationConfig (construction, validation, build_from_dict, cross-validation, error prefix) | 201 |
+| test_hypothesis_test_configs.py | HypothesisTestConfig and its leaves: every leaf registered, build_from_dict picks the leaf (default within_rater_shuffle), abstract classes refused, a leaf without SUPPORTED_COEFFICIENTS refused, old method and scheme keys refused, unknown keys with a suggestion, alternative and alpha, coefficients each leaf supports (parametric null: Fleiss, Scott, Cohen), draw settings refused with a reason (parametric null, bootstrap Wald), draw count and seed, probabilities (required, positive, sum to 1, read-only), summary, YAML | 117 |
+| test_hypothesis_testers.py | HypothesisTester and its leaves: every leaf registered and matching the configs, build picks the leaf, config and coefficient checked, abstract classes refused, NaN point refused, H₀ says "= 0" exactly where the null makes the coefficient 0, weights named; parametric null (published variance, Fleiss bias as the null mean, unbalanced and weighted data refused, weighted Cohen accepted); bootstrap Wald (SE from the interval's draws, computed once, refused without draws); simulated null (draws, counts and ties, seed, null mean near 0 where 0); fixed probabilities (categories checked, AC1 not 0 under skewed guessing); Monte Carlo draws (empty cells kept, reproducible, probabilities used, bad input refused) | 99 |
 | test_agreement_functions.py | Fleiss' kappa (observed agreement, category proportions, chance, kappa value, unweighted/linear/quadratic weights, NijMatrix/EstimatorInput paths), Krippendorff's alpha, Cohen's kappa, Brennan-Prediger, Scott's pi, Gwet's AC1, Conger's kappa, Light's kappa (point estimates against hand-computed expected values from Fleiss 1971, Light 1971 Figure 6 and 2-rater datasets) | 127 |
-| test_analyzer_classes.py | Error prefixes (all 8 leaf analyzers), permutation tests record scheme and seed (all 8), parametric results name their variance, Scott refuses an injected third rater, class hierarchy (parent class and `_ACCEPTS_WEIGHTS`), config type validation (wrong config rejected for each analyzer), no counts constructor on any analyzer, rater constraints (2-rater enforcement for Scott's/Cohen), hypothesis test guards, smoke estimates (point estimate + CI for all 8), balance profile propagation, CI method in result, seed in result and printout, ParametricCIResult disclosure (config warning, construction warning, validation-before-warning, bootstrap path stays silent) and its method fields (CIResult's method checks) | 254 |
-| test_ci_methods.py | Error prefixes, percentile_ci (normal, edge alpha, sorted, empty, scalar), compute_acceleration (formula, sign, degenerate input, noise gate), bca_ci (normal, edge cases, jackknife required, fallback to percentile and its disclosure), the bootstrap intervals check themselves (counts, percentile and BCa bounds, z0, acceleration, empty, abstract parent), TestEfronLawSchool (reproduces the published acceleration, z0, and central 90% interval from Efron & Tibshirani 1986 Example 3), cross-method consistency | 68 |
+| test_analyzer_classes.py | Error prefixes (all 8 leaf analyzers), simulated-null tests record tester method and seed (all 8), parametric results name their variance, Scott refuses an injected third rater, class hierarchy (parent class and `_ACCEPTS_WEIGHTS`), config type validation (wrong config rejected for each analyzer), no counts constructor on any analyzer, rater constraints (2-rater enforcement for Scott's/Cohen), hypothesis test guards, smoke estimates (point estimate + CI for all 8), balance profile propagation, CI method in result, seed in result and printout, ParametricCIResult disclosure (config warning, construction warning, validation-before-warning, bootstrap path stays silent) and its method fields (CIResult's method checks) | 260 |
+| test_ci_methods.py | Error prefixes, percentile_ci (normal, edge alpha, sorted, empty, scalar), compute_acceleration (formula, sign, degenerate input, noise gate), bca_ci (normal, edge cases, jackknife required, fallback to percentile and its disclosure), the bootstrap intervals check themselves (counts, percentile and BCa bounds, z0, acceleration, empty, abstract parent), TestEfronLawSchool (reproduces the published acceleration, z0, and central 90% interval from Efron & Tibshirani 1986 Example 3), cross-method consistency | 71 |
 | test_permutation_analysis.py | PermutationAnalysis (construction, validation, weights, _compute_ci, all 7 estimators), PairwisePermutationAnalysis (construction, observed values, per-pair bootstrap, mean bootstrap correlated/independent, result fields, Fleiss 1971 15-pair), SubsetPermutationAnalysis (construction, observed values, measurable pool per subset, per-subset bootstrap, mean bootstrap, result fields, distribution threshold), MultiKSubsetResult (construction, validation, container API, __str__, summary) | 131 |
 | test_resampling_functions.py | subject_bootstrap (count, shape, rows-from-original, K and weights kept, reproducibility, seeds), subject_jackknife (count, shape, leave-one-out, K and weights kept), within_rater_shuffle / within_subject_shuffle / pool_and_redistribute (count, shape, multiset preservation, missing values, reproducibility, changes data, None seed refused), True refused as a count | 68 |
 | test_shared_subjects.py | A point and its interval describe the same subjects: pairs and subsets resample the pool they were computed on (the measurable pool), on balanced and partially crossed data | 12 |
-| test_variance_functions.py | fleiss_null_variance (K=2 equal/skewed, K=3 uniform, hand-computed, validation), cohen_null_variance unweighted/weighted (symmetric, asymmetric, identity=None, positive, validation), cross-consistency (Fleiss=Cohen for 2-rater identical marginals) | 27 |
+| test_variance_functions.py | fleiss_null_variance (K=2 equal/skewed, K=3 uniform, hand-computed, validation), cohen_null_variance unweighted/weighted (symmetric, asymmetric, identity=None, positive, validation), cross-consistency (Fleiss=Cohen for 2-rater identical marginals) | 29 |
 | conftest.py | Shared fixtures: Fleiss 1971 (NijMatrix + expanded Ratings), 2-rater (10x2, K=2), 3-rater (10x3, K=2), expected-value dicts, minimal configs for all 8 coefficients, PairwisePermutationConfig instances | -- |
 
 
-## test_example_data/ (156 tests)
+## test_example_data/ (157 tests)
 
 Integration tests. Every other package tests one layer with data built for the
 purpose; this package loads the datasets shipped in `example_data/` and runs
@@ -191,7 +194,7 @@ with their provenance and shapes, are in `example_data/README.md`.
 | test_pairwise_permutation.py | PairwisePermutationAnalysis on SR1 prelim: per-pair point estimates, per-pair intervals, and the mean bootstrap | 4 |
 | test_subset_permutation.py | SubsetPermutationAnalysis on SR1 main at k=3 and k=2, including the regression that pins subset bootstrapping to the measurable pool rather than to complete cases | 5 |
 | test_missing_structure.py | The three shuffles on SR1 main's partially crossed design (half the cells empty): every draw keeps the empty cells in place, and each shuffle keeps what it promises -- each reviewer's answer mix, each abstract's answers, or the overall mix | 5 |
-| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 65 |
+| test_example_configs.py | Every YAML shipped in `example_data/` loads with the current code, one test per file, found by globbing, subfolders included | 66 |
 | test_statistical_background.py | `example_data/Statistical_background/`: the committed tables reproduce, interrater gives the statistical background page's numbers, and a wrong page value fails | 3 |
 | test_made_up_ratings.py | `example_data/made_up_ratings.py`: counts come back exactly, names and ids are kept, short rows get empty slots, a subject rated once is refused | 4 |
 | test_synthetic_with_drops.py | `example_data/Synthetic_with_drops/`: the cleaner drops eve and three abstracts in pass 1, fay and one abstract in pass 2, gil and one abstract in pass 3, and nothing in pass 4; what each casualty held; the 25 x 5 kept; and the printed report in `reports/README.md` is this run's, verbatim | 6 |
@@ -200,7 +203,7 @@ with their provenance and shapes, are in `example_data/README.md`.
 | README.md | Which datasets are validated against which source, and what each test asserts | -- |
 
 
-## test_visualizers/ (74 tests)
+## test_visualizers/ (88 tests)
 
 Tests for the plots, on the Agg backend. Each test reads the figure back
 (legend labels, tick labels, bar heights, captions) and checks that it states
@@ -210,25 +213,27 @@ how it looks.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_plot_bootstrap_distribution.py | Draws, point and interval drawn; for BCa also the percentile interval and z0 and a in words; one bar per value on discrete data | 12 |
-| test_plot_null_distribution.py | Shuffles, observed value, the tail counted toward p coloured, the p-value's arithmetic in the caption | 12 |
+| test_hypothesis_test_plotter.py | Every tester draws; the title is the result's H₀; the box gives p with its arithmetic (draws) or z (z-tests); the red draws are exactly those counted toward p; observed value and null mean in the legend; bins only for draws | 26 |
 | test_plot_permutation.py | Pairwise and subset plots: the legend says the independent mean's interval ignores the correlation between combinations sharing raters, wherever it is drawn | 10 |
 | test_rater_profile_plotter.py | draw_overlap (shared counts, white diagonal outside the colouring, thin-pair label) and draw_counts (subjects per rater), built from ratings or a result | 17 |
 | test_balance_profile_plotter.py | One bar per rater count from fewest to most, built from ratings or a result | 9 |
 | test_agreement_profile_plotter.py | draw_rater_marginals (each rater's shares, by category) and draw_specific_agreement (prevalence and specific agreement, values written, n/a for an unused category); with two raters, specific agreement equals p_pos and p_neg of Byrt, Bishop & Carlin (1993, p. 428); built from ratings or a coefficient's result, a permutation result refused | 14 |
 
 
-## test_exports.py (3 tests)
+## test_exports.py (7 tests)
 
 At the top of `tests/`, because it tests the package as a whole: every name
-in `interrater.__all__` imports, once; everything an analysis hands back
-(results, intervals, tests, profiles) is exported at the top level; and
-`import interrater` does not load matplotlib.
+in `interrater.__all__` imports, once; what an analysis hands back
+(results, intervals, tests, profiles, reports) is not at the top level but
+imports from its subpackage, while `NotComputed` is at the top; neither
+`import interrater` nor `from interrater import *` loads matplotlib; and
+the plotting names, left out of `__all__`, still import by name.
 
 
-## test_dataclasses_keyword_only.py (64 tests)
+## test_dataclasses_keyword_only.py (90 tests)
 
 At the top, because it covers the whole package: every dataclass in
-`interrater` (63 of them) takes keyword arguments only, one test each, so a
+`interrater` (89 of them) takes keyword arguments only, one test each, so a
 new class written without `kw_only=True` fails. One more test checks that the
 walk found them, so an empty walk cannot pass.
 

@@ -338,8 +338,8 @@ def main() -> int:
                         # BCa only. z0 is estimated from the draws and so
                         # moves with the seed; the acceleration comes from
                         # the jackknife and should not.
-                        "acceleration":    ci.acceleration,
-                        "bias_correction": ci.bias_correction,
+                        "acceleration":    getattr(ci, "acceleration", None),
+                        "bias_correction": getattr(ci, "bias_correction", None),
                     })
                     done += 1
 

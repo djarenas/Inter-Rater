@@ -26,7 +26,7 @@ from interrater.analyzers.configs import (
     GwetAC1Config,
     BrennanPredigerConfig,
     KrippendorffAlphaConfig,
-    ScottsConfig,
+    ScottPiConfig,
     CohenKappaConfig,
     CongerKappaConfig,
     LightKappaConfig,
@@ -339,9 +339,9 @@ def fast_cohen_config():
 
 
 @pytest.fixture(scope="session")
-def fast_scotts_config():
-    """ScottsConfig for integration CI checks."""
-    return _integration_config(ScottsConfig)
+def fast_scott_pi_config():
+    """ScottPiConfig for integration CI checks."""
+    return _integration_config(ScottPiConfig)
 
 
 @pytest.fixture(scope="session")

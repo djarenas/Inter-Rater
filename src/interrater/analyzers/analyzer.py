@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -141,6 +142,16 @@ class Analyzer(ABC):
             weights=self.weights, subject_ids=None,
         )
 
+        # The hypothesis tester checks its data now, so a test that cannot
+        # run on these ratings is refused before anything is computed
+        from .hypothesis_testers import HypothesisTester
+
+        ht_config = self.config.hypothesis_test_config
+        self._tester = (
+            None if ht_config is None
+            else HypothesisTester.build(self, ht_config)
+        )
+
     # Public API ------------------------------------------------------------- #
 
     def estimate(self) -> PanelResult:
@@ -161,46 +172,36 @@ class Analyzer(ABC):
             holding point estimate, confidence interval, and relevant metadata.
         """
         point = self._estimate_from_input(self.estimator_input)
+        self._refuse_undefined_point(point)
 
         if self.config.ci_method == "parametric_null":
             ci = self._parametric_null_interval(point)
         else:
             ci = self._compute_ci(
-                self._bootstrap_distribution(), point, self._jackknife_estimates
+                self._bootstrap_draws, point, self._jackknife_estimates
             )
 
         return self._result(point, ci)
 
-    @abstractmethod
     def hypothesis_test(self) -> HypothesisTestResult:
         """
-        Test the null hypothesis that the agreement coefficient equals zero.
+        Run the test in ``config.hypothesis_test_config``.
 
-        The method, scheme and alternative come from
-        ``config.hypothesis_test_config``.
-
-        Each leaf class implements this method with the
-        methods that are available for its coefficient:
-        - "permutation": every coefficient, through ``_permutation_test``
-        - "parametric_null": only Fleiss, Scott and Cohen, which have a
-          published null variance, each in its own ``_parametric_null_test``
-
-        Returns
-        -------
-        HypothesisTestResult
-            Test statistic, p-value, and metadata.
+        The tester, built in my constructor from the config's
+        tester_method, does the work; see analyzers/hypothesis_testers/.
 
         Raises
         ------
-        NotImplementedError
-            If called on the abstract base class.
         ValueError
             If config.hypothesis_test_config is None.
         """
-        raise NotImplementedError(
-            f"{_ERROR_PREFIX}: hypothesis_test() must be implemented by subclass, "
-            f"got {type(self).__name__}"
-        )
+        if self._tester is None:
+            raise ValueError(
+                f"[{type(self).__name__}] Error: hypothesis_test_config is "
+                f"None. Set hypothesis_test in your config to use hypothesis "
+                f"testing."
+            )
+        return self._tester.run()
 
     def apply_injection(self) -> None:
         """
@@ -233,6 +234,33 @@ class Analyzer(ABC):
                     f"{_ERROR_PREFIX} in apply_injection: "
                     f"injection step {type(step).__name__} failed: {e}"
                 ) from e
+
+    def _refuse_undefined_point(self, point: float) -> None:
+        """
+        Stop when the coefficient itself is undefined on these ratings.
+
+        A NaN point would otherwise reach the result, with an interval that
+        has no draws. The usual cause is every rating in one category: chance
+        agreement is then complete and a kappa-type coefficient divides 0 by
+        0. Gwet's AC1 and Brennan-Prediger are defined there (both give 1).
+        """
+        if np.isfinite(point):
+            return
+        prefix = f"[{type(self).__name__}] Error"
+        codes = self.estimator_input.category_index
+        used = np.unique(codes[codes >= 0])
+        if used.size == 1:
+            name = self.ratings.semantics.categories.names[int(used[0])]
+            raise ValueError(
+                f"{prefix}: the coefficient is undefined on these ratings: "
+                f"every rating is in one category ({name!r}), so agreement by "
+                f"chance is complete and the coefficient divides 0 by 0. Gwet's "
+                f"AC1 and Brennan-Prediger are defined here (both give 1)."
+            )
+        raise ValueError(
+            f"{prefix}: the coefficient is undefined on these ratings (it "
+            f"came out as NaN), so there is no estimate to report."
+        )
 
     # Resampling ------------------------------------------------------------- #
 
@@ -272,6 +300,15 @@ class Analyzer(ABC):
         return dataclasses.replace(
             self.estimator_input, category_index=category_index
         )
+
+    @cached_property
+    def _bootstrap_draws(self) -> np.ndarray:
+        """
+        My bootstrap distribution, computed once and kept.
+
+        The interval and the bootstrap Wald test read the same array.
+        """
+        return self._bootstrap_distribution()
 
     def _bootstrap_distribution(self) -> np.ndarray:
         """
@@ -388,90 +425,6 @@ class Analyzer(ABC):
     Set by each leaf.
     """
 
-    def _hypothesis_test_config(self):
-        """
-        The hypothesis test settings in my config; ValueError if there are none.
-        """
-        ht_config = self.config.hypothesis_test_config
-        if ht_config is None:
-            raise ValueError(
-                f"[{type(self).__name__}] Error: hypothesis_test_config is None. "
-                f"Set hypothesis_test_config in your config to use hypothesis testing."
-            )
-        return ht_config
-
-    def _permutation_test(self) -> HypothesisTestResult:
-        """
-        Test H0: coefficient = 0 by permutation. Any coefficient can use it.
-
-        The ratings are shuffled ``n_resamples`` times by the scheme in my
-        hypothesis test config, my coefficient is computed on each shuffle,
-        and the p-value counts the shuffles at or beyond the observed value
-        (``_permutation_p_value``).
-        """
-        from ..intermediates.results import HypothesisTestResult
-        from .resampling_functions.permutation_resampling import (
-            pool_and_redistribute,
-            within_rater_shuffle,
-        )
-
-        # Check that the config object arrives with valid hypothesis test
-        # settings, and that the method asked for is permutation.
-        ht_config = self._hypothesis_test_config()
-        prefix = f"[{type(self).__name__}] Error"
-        if ht_config.method != "permutation":
-            raise ValueError(
-                f"{prefix}: hypothesis test method '{ht_config.method}' is not "
-                f"available for this coefficient. Use method='permutation'."
-            )
-
-        scheme_map = {
-            "within_rater_shuffle": within_rater_shuffle,
-            "pool_and_redistribute": pool_and_redistribute,
-        }
-        scheme_fn = scheme_map.get(ht_config.scheme)
-        if scheme_fn is None:
-            raise ValueError(
-                f"{prefix}: unknown permutation scheme '{ht_config.scheme}'. "
-                f"Expected one of: {set(scheme_map.keys())}."
-            )
-
-        point = self._estimate_from_input(self.estimator_input)
-        null_distribution = np.array([
-            self._estimate_from_input(self._with_category_index(permuted_array))
-            for permuted_array in scheme_fn(
-                self.estimator_input.category_index,
-                n_resamples=ht_config.n_resamples,
-                random_state=ht_config.random_state,
-            )
-        ])
-        counts = self._permutation_p_value(
-            null_distribution, point, ht_config.alternative
-        )
-
-        return HypothesisTestResult(
-            coefficient_name=self._COEFFICIENT_KEY,
-            weights_type=self._weights_kind(),
-            weight_matrix=self._weight_matrix(),
-            point_estimate=point,
-            method="permutation",
-            alternative=counts["alternative"],
-            p_value=counts["p_value"],
-            alpha=ht_config.alpha,
-            reject_null=self._reject_null(counts["p_value"], ht_config.alpha),
-            # A permutation test has no null variance
-            z_statistic=None,
-            null_variance=None,
-            null_variance_reference=None,
-            null_distribution=null_distribution,
-            n_resamples=ht_config.n_resamples,
-            scheme=ht_config.scheme,
-            random_state=ht_config.random_state,
-            n_usable=counts["n_usable"],
-            n_at_or_above=counts["n_at_or_above"],
-            n_at_or_below=counts["n_at_or_below"],
-        )
-
     def _agreement_profile(self):
         """
         My agreement profile, from my ratings. Every result carries one.
@@ -514,44 +467,27 @@ class Analyzer(ABC):
 
     def _refuse_parametric_null_if_invalid(self, *, allow_weights: bool) -> None:
         """
-        Refuse parametric_null where its formula does not apply.
+        Refuse ``ci_method: parametric_null`` where its formula does not apply.
 
         The null variances behind it (Fleiss, Nee & Landis 1979 for Fleiss
         and Scott; Fleiss, Cohen & Everitt 1969 for Cohen) assume every
         subject has the same number of raters. The Fleiss one also has no
-        weighted form, while Cohen's does, hence ``allow_weights``. Checked
-        at construction, the first point where the method asked for, the
-        balance of the data and the weights are all known; both the
-        interval and the hypothesis test are covered.
-
-        The analyzer object looks at the config and, if the data or the
-        weights do not allow a parametric null, refuses with a clear error.
+        weighted form, while Cohen's does, hence ``allow_weights``. The
+        parametric null test checks the same rule in its tester.
         """
-        asked = []
-        if self.config.ci_method == "parametric_null":
-            asked.append("ci_method='parametric_null'")
-        ht = self.config.hypothesis_test_config
-        if ht is not None and ht.method == "parametric_null":
-            asked.append("hypothesis test method='parametric_null'")
-        if not asked:
+        if self.config.ci_method != "parametric_null":
             return
-        what = " and ".join(asked)
-        prefix = f"[{type(self).__name__}] Error"
+        from .variance_functions import parametric_null_problem
 
-        profile = self.balance_profile
-        if not profile.is_balanced:
-            counts = profile.n_per_subject
+        problem = parametric_null_problem(
+            self.balance_profile,
+            weighted=getattr(self, "weights", None) is not None,
+            allow_weights=allow_weights,
+        )
+        if problem is not None:
             raise ValueError(
-                f"{prefix}: {what} assumes every subject has the same number of "
-                f"raters; these data have {int(counts.min())} to "
-                f"{int(counts.max())}. Use ci_method='percentile' or 'bca', "
-                f"or hypothesis test method='permutation'."
-            )
-        if not allow_weights and getattr(self, "weights", None) is not None:
-            raise ValueError(
-                f"{prefix}: {what} uses an unweighted null variance, but the semantics "
-                f"declares a weighted kind. Use ci_method='percentile' or "
-                f"'bca', or hypothesis test method='permutation'."
+                f"[{type(self).__name__}] Error: ci_method='parametric_null' "
+                f"{problem}. Use ci_method='percentile' or 'bca'."
             )
 
     def _weights_kind(self) -> str:
@@ -563,73 +499,3 @@ class Analyzer(ABC):
         """The weight matrix for the result, as plain nested lists; None when unweighted."""
         weights = getattr(self, "weights", None)
         return None if weights is None else weights.matrix.tolist()
-
-    def _reject_null(self, p_value: float, alpha: float) -> bool:
-        """Decide the test as a plain Python bool, with context if it fails."""
-        try:
-            return bool(p_value < alpha)
-        except Exception as exc:
-            raise type(exc)(
-                f"[{type(self).__name__}] Error: could not compare "
-                f"p_value={p_value!r} with alpha={alpha!r}: {exc}"
-            ) from exc
-
-    def _permutation_p_value(
-        self, null_distribution: np.ndarray, point: float, alternative: str
-    ) -> dict:
-        """
-        Count the permutations at or beyond the observed point, and the p-value.
-
-        Draws that came out NaN are skipped and counted, as the bootstrap
-        does. This prevents NaNs from being compared as False with
-        everything, which would push the p-value down.
-
-        Returns the keyword arguments HypothesisTestResult records:
-        p_value, n_usable, n_at_or_above, n_at_or_below and alternative.
-        The formula is ``HypothesisTestResult.compute_permutation_p_value``,
-        which the result uses to check them.
-        """
-        from ..intermediates.results.hypothesis_test_result import (
-            HypothesisTestResult,
-        )
-
-        null = np.asarray(null_distribution, dtype=float)
-        usable = null[~np.isnan(null)]
-        if usable.size == 0:
-            raise ValueError(
-                f"[{type(self).__name__}] Error: every permutation gave an "
-                f"undefined coefficient (NaN), so there is no null "
-                f"distribution to compare with."
-            )
-
-        # A permutation can give exactly the observed coefficient, for example
-        # by reproducing the same counts, and still differ from the point in
-        # the last digits, from rounding. Values within a small
-        # tolerance of the point count as ties: 100 machine epsilons times
-        # |point|, as in scipy.stats.permutation_test, but never less than
-        # 100 epsilons.
-        tol = 100 * np.finfo(float).eps * max(abs(point), 1.0)
-        n_at_or_above = int(np.sum(usable >= point - tol))
-        n_at_or_below = int(np.sum(usable <= point + tol))
-        n_usable = int(usable.size)
-
-        return {
-            "p_value": HypothesisTestResult.compute_permutation_p_value(
-                n_at_or_above, n_at_or_below, n_usable, alternative
-            ),
-            "alternative": alternative,
-            "n_usable": n_usable,
-            "n_at_or_above": n_at_or_above,
-            "n_at_or_below": n_at_or_below,
-        }
-
-    @staticmethod
-    def _parametric_p_value(z: float, alternative: str) -> float:
-        """The normal-theory p-value of z for the given alternative."""
-        from scipy import stats
-
-        if alternative == "greater":
-            return float(stats.norm.sf(z))
-        if alternative == "less":
-            return float(stats.norm.cdf(z))
-        return float(min(1.0, 2.0 * stats.norm.sf(abs(z))))

@@ -114,6 +114,69 @@ class TestCategoryNamesAreText:
             UnorderedCategories(("a", None, "b"))
 
 
+
+
+class TestErrorPrefix:
+    """Every kind's errors start with its own prefix, once, like every class."""
+
+    @pytest.mark.parametrize("make, prefix", [
+        (lambda: UnorderedCategories(["x"]), "[UnorderedCategories] Error: "),
+        (lambda: OrderedCategories(["x"]), "[OrderedCategories] Error: "),
+        (lambda: OrderedCategories(["x", "y"], weighting="cubic"), "[OrderedCategories] Error: "),
+        (lambda: WeightedCategories(["x", "y"], weights=np.ones((3, 3))), "[WeightedCategories] Error: "),
+        (lambda: UnorderedCategories([True, False]), "[UnorderedCategories] Error: "),
+    ])
+    def test_prefix_once(self, make, prefix):
+        with pytest.raises(ValueError) as info:
+            make()
+        message = str(info.value)
+        assert message.startswith(prefix)
+        assert message.count("] Error") == 1
+
+
+class TestNamesMustBeAList:
+    """
+    A string is never split into names, at commas or anywhere else: a name
+    may hold a comma, and splitting would make categories nobody declared.
+    """
+
+    @pytest.mark.parametrize("cls", [UnorderedCategories, OrderedCategories])
+    @pytest.mark.parametrize("written, example", [
+        ("x, y", 'Did you mean ["x", "y"]?'),
+        ("xy", 'Write each name as its own item, such as ["x", "y"].'),
+        ("[a, b]", 'Did you mean ["a", "b"]?'),
+    ])
+    def test_string_refused_with_the_list_to_write(self, cls, written, example):
+        with pytest.raises(ValueError, match=rf"\[{cls.__name__}\] Error: names must be a list, got the string") as info:
+            cls(written)
+        assert "never split into a list" in str(info.value)
+        assert example in str(info.value)
+
+    def test_quoted_list_named(self):
+        with pytest.raises(ValueError, match="a list inside quotes"):
+            UnorderedCategories("[x, y]")
+
+    def test_string_refused_through_build_categories(self):
+        with pytest.raises(ValueError, match="names must be a list"):
+            build_categories({"kind": "unordered", "names": "x, y"})
+
+    def test_one_name_with_a_comma_gets_a_hint(self):
+        """YAML's ["x, y"] is one name; the count error says how to write two."""
+        names = yaml.safe_load('names: ["x, y"]')["names"]
+        with pytest.raises(ValueError, match="at least 2 categories") as info:
+            UnorderedCategories(names)
+        assert "not split at commas" in str(info.value)
+        assert 'write each as its own item: ["x", "y"]' in str(info.value)
+
+    @pytest.mark.parametrize("written", [
+        'names: ["depression, with psychosis", none]',
+        "names:\n  - depression, with psychosis\n  - none",
+    ])
+    def test_a_name_may_hold_a_comma(self, written):
+        names = yaml.safe_load(written)["names"]
+        assert UnorderedCategories(names).names == ("depression, with psychosis", "none")
+
+
 # -- UnorderedCategories ----------------------------------------------------- #
 
 
@@ -415,4 +478,40 @@ class TestWeightsFile:
     def test_missing_file_says_where_it_looked(self, tmp_path):
         with pytest.raises(FileNotFoundError, match="read from the folder of the semantics file"):
             build_categories(_weighted_spec(weights_file="nowhere.yaml"), base_dir=tmp_path)
+
+
+class TestReadOnly:
+    """Once built, categories cannot change: names, labels, weighting, weights."""
+
+    @pytest.mark.parametrize("make, attr, value", [
+        (lambda: UnorderedCategories(("x", "y")), "names", ("x",)),
+        (lambda: OrderedCategories(("x", "y", "z")), "weighting", "linear"),
+        (lambda: WeightedCategories(("x", "y"), weights=np.eye(2)), "weights", np.ones((2, 2))),
+    ], ids=["unordered", "ordered", "weighted"])
+    def test_attribute_cannot_be_set(self, make, attr, value):
+        cats = make()
+        with pytest.raises(AttributeError, match=rf"\[{type(cats).__name__}\] Error: .* read-only, so {attr} cannot be set"):
+            setattr(cats, attr, value)
+
+    def test_attribute_cannot_be_deleted(self):
+        with pytest.raises(AttributeError, match="cannot be deleted"):
+            del UnorderedCategories(("x", "y")).names
+
+    def test_labels_cannot_be_edited(self):
+        cats = UnorderedCategories(("x", "y"), labels={"x": "X"})
+        with pytest.raises(TypeError):
+            cats.labels["x"] = "Z"
+        assert cats.label_for("x") == "X"
+
+    def test_weights_cannot_be_edited(self):
+        cats = WeightedCategories(("x", "y"), weights=[[1.0, 0.5], [0.5, 1.0]])
+        with pytest.raises(ValueError, match="read-only"):
+            cats.weights[0, 1] = 0.9
+
+    def test_weights_copied_from_the_caller(self):
+        """A later edit to the caller's array does not reach the categories."""
+        given = np.array([[1.0, 0.5], [0.5, 1.0]])
+        cats = WeightedCategories(("x", "y"), weights=given)
+        given[0, 1] = given[1, 0] = 0.1
+        assert cats.weights[0, 1] == 0.5
 
