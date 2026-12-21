@@ -1,5 +1,11 @@
 # interrater
 
+[![Tests](https://github.com/djarenas/Inter-Rater/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/djarenas/Inter-Rater/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/interrater)](https://pypi.org/project/interrater/)
+[![Python](https://img.shields.io/pypi/pyversions/interrater)](https://pypi.org/project/interrater/)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](https://github.com/djarenas/Inter-Rater/blob/master/LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.3630831.svg)](https://doi.org/10.5281/zenodo.3630831)
+
 Agreement between raters, for any rating task where there is no ground
 truth to check against. For example: systematic review screening, content
 coding, annotation quality, evaluation panels.
@@ -18,9 +24,10 @@ pipeline you can re-run from config files, result files that carry the details
 behind it, and plots you can produce directly from those results, this package
 is for you.
 
-Several good libraries compute a kappa in a few lines of R or Python. What
-is harder to find is a reproducible pipeline, a record of each run, and a
-check that the number means what you think it means.
+Several good libraries compute a kappa in a few lines: irr and irrCAC in R;
+statsmodels, scikit-learn and krippendorff in Python. What is harder to
+find is a reproducible pipeline, a record of each run, and a check that the
+number means what you think it means.
 
 Exact Fleiss' kappa, for example, assumes every subject was rated the same
 number of times; if yours were not, the formula does not apply, but a
