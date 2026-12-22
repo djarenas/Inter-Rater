@@ -117,6 +117,12 @@ class TestHypothesisTestConfig:
         with pytest.raises(ValueError, match="did you mean 'alpha'"):
             build("within_rater_shuffle", alpah=0.1)
 
+    def test_misspelled_tester_method_gets_a_suggestion(self):
+        with pytest.raises(ValueError, match="did you mean 'tester_method'"):
+            HypothesisTestConfig.build_from_dict(
+                {"tester_metod": "uniform_guess"}, "fleiss_kappa"
+            )
+
     def test_hidden_fields_are_not_offered_as_valid_keys(self):
         with pytest.raises(ValueError) as info:
             build("parametric_null", alpah=0.1)

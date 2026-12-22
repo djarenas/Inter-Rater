@@ -121,10 +121,17 @@ class TestWhatThePlotSays:
 
     @pytest.mark.parametrize("method", METHODS)
     def test_box_gives_p_and_decision(self, method):
-        result = _test(method, alternative="two-sided")
+        result = _test(method, agreement=0.3, alternative="two-sided")
         box = _box(HypothesisTestPlotter.build_from_result(result).draw())
         assert f"two-sided p = {result.p_value:.4f}" in box
         assert "at alpha = 0.05" in box
+
+    def test_tiny_p_is_not_printed_as_zero(self):
+        result = _test("parametric_null", alternative="two-sided")
+        assert result.p_value < 0.0001
+        box = _box(HypothesisTestPlotter.build_from_result(result).draw())
+        assert "two-sided p < 0.0001" in box
+        assert "p = 0.0000" not in box
 
     def test_draws_box_shows_the_counts(self):
         result = _test("within_rater_shuffle")

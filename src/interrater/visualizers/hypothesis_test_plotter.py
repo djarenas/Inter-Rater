@@ -131,9 +131,13 @@ class HypothesisTestPlotter:
             label=f"null mean {center:.3f}",
         )
         decision = "reject" if result.reject_null else "fail to reject"
+        if result.p_value < 0.0001:
+            p_text = f"{result.alternative} p < 0.0001"
+        else:
+            p_text = f"{result.alternative} p = {result.p_value:.4f}"
         _text_box(
             ax,
-            f"{result.alternative} p = {result.p_value:.4f}\n"
+            f"{p_text}\n"
             f"{self._p_arithmetic()}\n"
             f"{decision} at alpha = {result.alpha}",
         )

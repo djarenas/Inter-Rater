@@ -155,7 +155,8 @@ class HypothesisTestConfig:
         hidden = set(leaf._NOT_APPLICABLE)
         refuse_unknown_keys(
             {k: v for k, v in data.items() if k not in hidden},
-            {f.name for f in fields(leaf)} - {"coefficient_name"} - hidden,
+            ({f.name for f in fields(leaf)} - {"coefficient_name"} - hidden)
+            | {"tester_method"},
             leaf.__name__,
         )
         return leaf(coefficient_name=coefficient_name, **data)

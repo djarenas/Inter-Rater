@@ -7,8 +7,8 @@ type: software
 authors:
   - family-names: Arenas
     given-names: Daniel J.
-version: 2.3.0
-date-released: 2026-12-20
+version: 2.3.1
+date-released: 2026-12-22
 repository-code: "https://github.com/djarenas/Inter-Rater"
 license: GPL-3.0-or-later
 doi: 10.5281/zenodo.3630831

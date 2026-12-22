@@ -18,9 +18,11 @@ Note on bias correction:
     negative bias of kappa under the null. The package applies it as
     published, as the null mean of the Fleiss and Scott parametric null
     test. FNL's bias term approximates E[chi-square] by N - 1, which
-    overstates the bias for small N, so the test can reject slightly more
-    often than alpha. The permutation tests do not rely on it. The variance
-    formula itself (Eq. 12) does not include the correction.
+    overstates the bias for small N. With that and the normal approximation,
+    the test rejects more often than alpha at small N (see
+    hypothesis_testers/README.md). The permutation tests do not rely on
+    either. The variance formula itself (Eq. 12) does not include the
+    correction.
 """
 
 from __future__ import annotations

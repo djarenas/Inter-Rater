@@ -22,8 +22,8 @@ class ParametricNullTester(NormalTheoryTester):
     (``_null_variance()``): Fleiss, Scott and Cohen.
 
     For Fleiss and Scott the null mean is Fleiss, Nee & Landis's bias term,
-    -1/(N(n-1)), which overstates the bias for small N, so the test can
-    reject slightly more often than alpha.
+    -1/(N(n-1)), which overstates the bias for small N. With that and the
+    normal approximation, the test rejects more often than alpha at small N.
     """
 
     TESTER_METHOD: ClassVar[str] = "parametric_null"

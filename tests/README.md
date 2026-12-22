@@ -1,11 +1,11 @@
 # Tests
 
-2868 tests across nine packages and three top-level files, run with `pytest tests/`.
+2870 tests across nine packages and three top-level files, run with `pytest tests/`.
 
 Every count in this file is a **collected** count -- what `pytest` prints, not
 what you get by counting `def test_` in the source. The two differ because
 `@pytest.mark.parametrize` runs one function once per input and pytest counts
-each run separately; right now 2110 functions expand to 2868 collected tests.
+each run separately; right now 2112 functions expand to 2870 collected tests.
 Collected is the number used throughout because it is the number you can check
 in one command, so it cannot drift unnoticed:
 
@@ -128,7 +128,7 @@ during cleaning and analysis.
 | conftest.py | Shared fixtures: DropPass instances, MatchingReport instances | -- |
 
 
-## test_analyzers/ (1115 tests)
+## test_analyzers/ (1116 tests)
 
 Tests for the analyzer layer: the classes that wire agreement functions,
 CI methods, bootstrap loops, and hypothesis tests into a single `estimate()`
@@ -149,7 +149,7 @@ call. Built bottom-up along the inheritance tree:
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_configs.py | AnalyzerConfig (defaults, custom, CI methods, random_state (None refused), frozen, validation, error prefix, summary, build_from_dict), the hypothesis test inside a coefficient's config (built for its coefficient, default tester_method, error chain, old keys refused, another coefficient's test refused, refused without a coefficient, summary), GroupCoefficientConfig (defaults, type guards, error prefix), FleissKappaConfig / ScottPiConfig / GwetAC1Config / BrennanPredigerConfig / KrippendorffAlphaConfig (defaults, parametric_null accepted or rejected per coefficient, parametric_null warning, error prefix), IndividualMarginalConfig (defaults, validation, error prefix), CohenKappaConfig / CongerKappaConfig / LightKappaConfig (defaults, parametric_null, auto-correction, error prefix), PermutationBootstrapMeanConfig (methods, validation, error prefix), PermutationConfig / PairwisePermutationConfig / SubsetPermutationConfig (construction, validation, build_from_dict, cross-validation, error prefix) | 201 |
-| test_hypothesis_test_configs.py | HypothesisTestConfig and its leaves: every leaf registered, build_from_dict picks the leaf (default within_rater_shuffle), abstract classes refused, a leaf without SUPPORTED_COEFFICIENTS refused, old method and scheme keys refused, unknown keys with a suggestion, alternative and alpha, coefficients each leaf supports (parametric null: Fleiss, Scott, Cohen), draw settings refused with a reason (parametric null, bootstrap Wald), draw count and seed, probabilities (required, positive, sum to 1, read-only), summary, YAML | 117 |
+| test_hypothesis_test_configs.py | HypothesisTestConfig and its leaves: every leaf registered, build_from_dict picks the leaf (default within_rater_shuffle), abstract classes refused, a leaf without SUPPORTED_COEFFICIENTS refused, old method and scheme keys refused, unknown keys with a suggestion (a misspelled tester_method too), alternative and alpha, coefficients each leaf supports (parametric null: Fleiss, Scott, Cohen), draw settings refused with a reason (parametric null, bootstrap Wald), draw count and seed, probabilities (required, positive, sum to 1, read-only), summary, YAML | 118 |
 | test_hypothesis_testers.py | HypothesisTester and its leaves: every leaf registered and matching the configs, build picks the leaf, config and coefficient checked, abstract classes refused, NaN point refused, H₀ says "= 0" exactly where the null makes the coefficient 0, weights named; parametric null (published variance, Fleiss bias as the null mean, unbalanced and weighted data refused, weighted Cohen accepted); bootstrap Wald (SE from the interval's draws, computed once, refused without draws); simulated null (draws, counts and ties, seed, null mean near 0 where 0); fixed probabilities (categories checked, AC1 not 0 under skewed guessing); Monte Carlo draws (empty cells kept, reproducible, probabilities used, bad input refused) | 99 |
 | test_agreement_functions.py | Fleiss' kappa (observed agreement, category proportions, chance, kappa value, unweighted/linear/quadratic weights, NijMatrix/EstimatorInput paths), Krippendorff's alpha, Cohen's kappa, Brennan-Prediger, Scott's pi, Gwet's AC1, Conger's kappa, Light's kappa (point estimates against hand-computed expected values from Fleiss 1971, Light 1971 Figure 6 and 2-rater datasets) | 127 |
 | test_analyzer_classes.py | Error prefixes (all 8 leaf analyzers), simulated-null tests record tester method and seed (all 8), parametric results name their variance, Scott refuses an injected third rater, class hierarchy (parent class and `_ACCEPTS_WEIGHTS`), config type validation (wrong config rejected for each analyzer), no counts constructor on any analyzer, rater constraints (2-rater enforcement for Scott's/Cohen), hypothesis test guards, smoke estimates (point estimate + CI for all 8), balance profile propagation, CI method in result, seed in result and printout, ParametricCIResult disclosure (config warning, construction warning, validation-before-warning, bootstrap path stays silent) and its method fields (CIResult's method checks) | 260 |
@@ -203,7 +203,7 @@ with their provenance and shapes, are in `example_data/README.md`.
 | README.md | Which datasets are validated against which source, and what each test asserts | -- |
 
 
-## test_visualizers/ (88 tests)
+## test_visualizers/ (89 tests)
 
 Tests for the plots, on the Agg backend. Each test reads the figure back
 (legend labels, tick labels, bar heights, captions) and checks that it states
@@ -213,7 +213,7 @@ how it looks.
 | File | What it tests | Tests |
 |------|---------------|-------|
 | test_plot_bootstrap_distribution.py | Draws, point and interval drawn; for BCa also the percentile interval and z0 and a in words; one bar per value on discrete data | 12 |
-| test_hypothesis_test_plotter.py | Every tester draws; the title is the result's H₀; the box gives p with its arithmetic (draws) or z (z-tests); the red draws are exactly those counted toward p; observed value and null mean in the legend; bins only for draws | 26 |
+| test_hypothesis_test_plotter.py | Every tester draws; the title is the result's H₀; the box gives p with its arithmetic (draws) or z (z-tests), and p < 0.0001 rather than 0.0000; the red draws are exactly those counted toward p; observed value and null mean in the legend; bins only for draws | 27 |
 | test_plot_permutation.py | Pairwise and subset plots: the legend says the independent mean's interval ignores the correlation between combinations sharing raters, wherever it is drawn | 10 |
 | test_rater_profile_plotter.py | draw_overlap (shared counts, white diagonal outside the colouring, thin-pair label) and draw_counts (subjects per rater), built from ratings or a result | 17 |
 | test_balance_profile_plotter.py | One bar per rater count from fewest to most, built from ratings or a result | 9 |

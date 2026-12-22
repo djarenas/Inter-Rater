@@ -181,8 +181,9 @@ class ScottPiAnalyzer(GroupAnalyzer):
         tester checks.
 
         FNL's bias term approximates E[chi-square] by N - 1, which overstates
-        the bias for small N, so the test can reject slightly more often than
-        alpha. The permutation tests do not rely on it.
+        the bias for small N. With that and the normal approximation, the
+        test rejects more often than alpha at small N. The permutation tests
+        do not rely on either.
         """
         from .variance_functions import (
             FLEISS_NULL_VARIANCE_REFERENCE,

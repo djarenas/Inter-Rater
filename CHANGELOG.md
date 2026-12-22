@@ -6,6 +6,24 @@ The package is in beta (see the PyPI classifier). Versions are numbered
 major.minor.patch, but until a stable release any version may contain
 breaking changes; they are listed under "Breaking".
 
+## [2.3.1] - 2026-12-22
+
+### Fixed
+
+- The caveat on the Fleiss and Scott `parametric_null` test gave its size
+  as "about 0.06 to 0.07" and put the excess down to Fleiss, Nee & Landis's
+  bias term. Over 36 settings (15 to 40 subjects, 2 to 4 raters, 2 or 3
+  categories) the test rejects at 0.047 to 0.078 at alpha = 0.05 (median
+  0.064). With the null mean -1/(Nn - 1) it rejects at 0.047 to 0.070
+  (median 0.056), so the normal approximation at small N is the rest. The
+  testers README and the docstrings now say so, and the simulation is in
+  `analyses/parametric_null_size/`.
+- The hypothesis-test figure printed "p = 0.0000" for a z-test with a very
+  small p-value. It now prints "p < 0.0001".
+- A misspelled `tester_method` key (`tester_metod`, say) got no "did you
+  mean", because the list of valid keys left `tester_method` out. It is in
+  the list now.
+
 ## [2.3.0] - 2026-12-20
 
 ### Breaking

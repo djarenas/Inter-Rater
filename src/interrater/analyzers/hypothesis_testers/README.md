@@ -64,10 +64,13 @@ ratings.
 
 The null mean is Fleiss, Nee & Landis's (1979, Eq. 17) bias term,
 -1/(N(n-1)), applied as published. It approximates E[chi-square] by N - 1,
-which overstates the bias for small N, so the test can reject slightly more
-often than alpha: about 0.06 to 0.07 at alpha = 0.05 ("greater") with 15
-to 40 subjects and 2 to 4 raters, in simulation. The tests that draw their
-null do not rely on it.
+which overstates the bias for small N. With that and the normal
+approximation, the test rejects more often than alpha at small N: 0.047 to
+0.078 (median 0.064) at alpha = 0.05 ("greater"), over 15 to 40 subjects,
+2 to 4 raters and 2 or 3 categories. With the null mean -1/(Nn - 1) it is
+0.047 to 0.070 (median 0.056), so the bias term is only part of the cause.
+The simulation is in `analyses/parametric_null_size/`. The tests that draw
+their null do not rely on either.
 
 ## Data checks
 
