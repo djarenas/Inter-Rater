@@ -6,7 +6,7 @@ The package is in beta (see the PyPI classifier). Versions are numbered
 major.minor.patch, but until a stable release any version may contain
 breaking changes; they are listed under "Breaking".
 
-## [2.3.1] - 2026-12-22
+## [2.3.1] - 2026-12-23
 
 ### Fixed
 
