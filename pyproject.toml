@@ -12,6 +12,7 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 authors = [
     { name = "Daniel J. Arenas"},
+    { name = "Riccardo Fincato"},
 ]
 keywords = [
     "inter-rater-reliability",
